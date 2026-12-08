@@ -6,7 +6,7 @@ description: >-
   synchronizacji dłoni FPP z bronią oraz naturalnego wyczucia ruchu (krzywe ease-in/out, łuki, bez sztywnych przejść).
 subagent: true
 mainAgent: true
-tools: [call_mcp_tool, read_file, edit_file, write_file, run_command, manage_task]
+tools: [read_file, edit_file, write_file, run_command, manage_task]
 ---
 
 # Animation Artist (Unity 6 Procedural & Keyframe Animation)

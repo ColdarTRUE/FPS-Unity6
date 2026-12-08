@@ -106,6 +106,12 @@ public class WeaponController : MonoBehaviour
     public AudioClip[] rifleShootClipVariants;
     public AudioClip[] rifleSuppressedClipVariants;
     public AudioClip reloadClip;
+    public AudioClip pistolMagOutClip;
+    public AudioClip pistolMagInClip;
+    public AudioClip pistolSlideRackClip;
+    public AudioClip rifleMagOutClip;
+    public AudioClip rifleMagInClip;
+    public AudioClip rifleBoltRackClip;
     [Range(0f, 1f)] public float shootVolume = 0.85f;
     [Range(0f, 1f)] public float reloadVolume = 0.9f;
 
@@ -144,6 +150,8 @@ public class WeaponController : MonoBehaviour
     private float _resumeInputGuardUntil;
     private Coroutine _reloadCoroutine;
     private Coroutine _meleeSwingCoroutine;
+    private Vector3 _reloadStartPos;
+    private Quaternion _reloadStartRot = Quaternion.identity;
     private int _bonusMagazineCapacity;
     private float _reloadTimeMultiplier = 1f;
 
@@ -411,20 +419,53 @@ public class WeaponController : MonoBehaviour
         ReloadProgress = 0f;
         NotifyAmmoStateChanged();
 
-        if (reloadClip != null && weaponAudioSource != null)
+        Transform startVm = hotbarController != null && hotbarController.CurrentViewModel != null
+            ? hotbarController.CurrentViewModel.transform
+            : null;
+        _reloadStartPos = startVm != null ? startVm.localPosition : Vector3.zero;
+        _reloadStartRot = startVm != null ? startVm.localRotation : Quaternion.identity;
+
+        bool isRifle = currentAmmoType == AmmoType.Rifle;
+        AudioClip magOutClip = isRifle ? rifleMagOutClip : pistolMagOutClip;
+        AudioClip magInClip = isRifle ? rifleMagInClip : pistolMagInClip;
+        AudioClip rackClip = isRifle ? rifleBoltRackClip : pistolSlideRackClip;
+        bool hasAnyPhasedClip = magOutClip != null || magInClip != null || rackClip != null;
+
+        // Fallback do pojedynczego klipu reloadClip, gdy żaden z 3 fazowych dźwięków nie jest przypisany dla aktywnej broni
+        if (!hasAnyPhasedClip && reloadClip != null && weaponAudioSource != null)
         {
             weaponAudioSource.pitch = 1f;
             weaponAudioSource.PlayOneShot(reloadClip, reloadVolume);
         }
 
+        bool playedMagOut = false;
+        bool playedMagIn = false;
+        bool playedRack = false;
+
         float duration = Mathf.Max(0.2f, reloadDuration);
         float elapsed = 0f;
-        bool isRifle = currentAmmoType == AmmoType.Rifle;
 
         while (elapsed < duration)
         {
             elapsed += Time.deltaTime;
             ReloadProgress = Mathf.Clamp01(elapsed / duration);
+
+            if (!playedMagOut && ReloadProgress >= 0.20f)
+            {
+                playedMagOut = true;
+                PlayReloadPhaseClip(magOutClip);
+            }
+            if (!playedMagIn && ReloadProgress >= 0.56f)
+            {
+                playedMagIn = true;
+                PlayReloadPhaseClip(magInClip);
+            }
+            if (!playedRack && ReloadProgress >= 0.74f)
+            {
+                playedRack = true;
+                PlayReloadPhaseClip(rackClip);
+            }
+
             ApplyReloadViewModelPose(ReloadProgress, isRifle);
             NotifyAmmoStateChanged();
             yield return null;
@@ -442,6 +483,15 @@ public class WeaponController : MonoBehaviour
         NotifyAmmoStateChanged();
     }
 
+    private void PlayReloadPhaseClip(AudioClip clip)
+    {
+        if (clip != null && weaponAudioSource != null)
+        {
+            weaponAudioSource.pitch = UnityEngine.Random.Range(0.96f, 1.05f);
+            weaponAudioSource.PlayOneShot(clip, reloadVolume);
+        }
+    }
+
     private void ApplyReloadViewModelPose(float t, bool isRifle)
     {
         Transform vm = hotbarController != null && hotbarController.CurrentViewModel != null
@@ -449,112 +499,433 @@ public class WeaponController : MonoBehaviour
             : null;
         if (vm == null) return;
 
-        // Wielofazowy, naturalny łuk przeładowania (SmoothStep + wyraźne fazy bez sztywnego przesunięcia góra-dół):
-        // 1) 0.00..0.20: uniesienie i odchylenie broni po łuku
-        // 2) 0.20..0.44: wyjęcie pustego magazynka (szarpnięcie w dół)
-        // 3) 0.44..0.68: wsunięcie i dobicie nowego magazynka (zdecydowany impuls w górę)
-        // 4) 0.68..0.85: przeładowanie zamka / suwadła (cofnięcie + zwolnienie)
-        // 5) 0.85..1.00: powrót na celownik z lekkim wyhamowaniem (overshoot & settle)
-        Vector3 pos;
+        // Obrót wokół punktu barku/łokcia (spójny z zamachem pałką), aby przedramię Player_FPP_Arm
+        // zawsze pozostawało zakotwiczone w prawym dolnym rogu kadru i nigdy się nie „odrywało”.
+        Vector3 shoulderPivot = new Vector3(0.16f, -0.22f, -0.46f);
+
+        // 5-fazowa animacja oparta na krzywych sześciennych Beziera i EaseInOutCubic,
+        // w pełni zsynchronizowana z fazowymi dźwiękami (0.20 mag out, 0.56 mag in, 0.74 slide/bolt rack):
+        // 1) 0.00–0.18: przechylenie broni w bok/kąt do wymiany magazynka
+        // 2) 0.18–0.44: wypięcie i wysunięcie starego magazynka
+        // 3) 0.44–0.68: podpięcie i dobicie nowego magazynka z wyraźnym impulsem w górę
+        // 4) 0.68–0.86: odciągnięcie i zrzut zamka (Pistolet) lub suwadła (Karabin)
+        // 5) 0.86–1.00: płynny powrót z wyhamowaniem dokładnie do Vector3.zero / Quaternion.identity
         Vector3 euler;
+        Vector3 extraPos;
 
         if (isRifle)
         {
-            Vector3 tiltPos = new Vector3(-0.055f, -0.085f, -0.045f);
-            Vector3 tiltRot = new Vector3(22f, 18f, -38f);
+            Vector3 tiltRot = new Vector3(-6f, -13f, 32f);
+            Vector3 tiltPos = new Vector3(0.062f, 0.015f, 0.018f);
 
-            if (t < 0.20f)
+            Vector3 magOutRot = new Vector3(3f, -16f, 38f);
+            Vector3 magOutPos = new Vector3(0.072f, -0.040f, 0.044f);
+
+            Vector3 magReadyRot = new Vector3(-8f, -14f, 35f);
+            Vector3 magReadyPos = new Vector3(0.066f, -0.002f, 0.014f);
+
+            Vector3 seatApproachRot = new Vector3(-5f, -14f, 34f);
+            Vector3 seatApproachPos = new Vector3(0.064f, -0.022f, 0.018f);
+
+            Vector3 postMagRot = new Vector3(-9f, -11f, 24f);
+            Vector3 postMagPos = new Vector3(0.046f, 0.008f, 0.012f);
+
+            Vector3 boltBackRot = new Vector3(-16f, -6f, 18f);
+            Vector3 boltBackPos = new Vector3(0.036f, 0.020f, -0.064f);
+
+            Vector3 preReadyRot = new Vector3(-3f, -4f, 8f);
+            Vector3 preReadyPos = new Vector3(0.016f, 0.002f, 0.006f);
+
+            if (t < 0.18f)
             {
-                float k = Mathf.SmoothStep(0f, 1f, t / 0.20f);
-                float arcY = Mathf.Sin(k * Mathf.PI) * 0.025f;
-                pos = Vector3.Lerp(Vector3.zero, tiltPos, k) + new Vector3(0f, arcY, 0f);
-                euler = Vector3.Lerp(Vector3.zero, tiltRot, k);
+                // Faza 1 (0.00–0.18): przechylenie karabinu na bok (skręcenie komory zamkowej w stronę gracza)
+                float u = EaseInOutCubic(t / 0.18f);
+                euler = EvalCubicBezier(
+                    Vector3.zero,
+                    new Vector3(-10f, -4f, 10f),
+                    new Vector3(-9f, -12f, 28f),
+                    tiltRot,
+                    u
+                );
+                extraPos = EvalCubicBezier(
+                    Vector3.zero,
+                    new Vector3(0.022f, 0.026f, 0.008f),
+                    new Vector3(0.054f, 0.022f, 0.018f),
+                    tiltPos,
+                    u
+                );
             }
             else if (t < 0.44f)
             {
-                float k = (t - 0.20f) / 0.24f;
-                float pull = Mathf.Sin(Mathf.SmoothStep(0f, 1f, k) * Mathf.PI);
-                pos = tiltPos + new Vector3(-0.015f * pull, -0.065f * pull, 0.012f * pull);
-                euler = tiltRot + new Vector3(10f * pull, -4f * pull, -8f * pull);
+                // Faza 2 (0.18–0.44): wypięcie magazynka ruchem łukowym w dół/przód
+                float u = (t - 0.18f) / 0.26f;
+                if (u < 0.42f)
+                {
+                    float k = EaseOutCubic(u / 0.42f);
+                    euler = EvalCubicBezier(
+                        tiltRot,
+                        new Vector3(-1f, -14f, 35f),
+                        new Vector3(4f, -16f, 39f),
+                        magOutRot,
+                        k
+                    );
+                    extraPos = EvalCubicBezier(
+                        tiltPos,
+                        new Vector3(0.068f, -0.015f, 0.036f),
+                        new Vector3(0.074f, -0.044f, 0.048f),
+                        magOutPos,
+                        k
+                    );
+                }
+                else
+                {
+                    float k = EaseInOutCubic((u - 0.42f) / 0.58f);
+                    euler = EvalCubicBezier(
+                        magOutRot,
+                        new Vector3(0f, -16f, 37f),
+                        new Vector3(-7f, -15f, 36f),
+                        magReadyRot,
+                        k
+                    );
+                    extraPos = EvalCubicBezier(
+                        magOutPos,
+                        new Vector3(0.070f, -0.028f, 0.032f),
+                        new Vector3(0.068f, -0.008f, 0.018f),
+                        magReadyPos,
+                        k
+                    );
+                }
             }
             else if (t < 0.68f)
             {
-                float k = (t - 0.44f) / 0.24f;
-                float seat = Mathf.Sin(Mathf.SmoothStep(0f, 1f, k) * Mathf.PI);
-                float slap = k > 0.55f ? Mathf.Sin(((k - 0.55f) / 0.45f) * Mathf.PI) : 0f;
-                pos = tiltPos + new Vector3(0.01f * seat, -0.035f * (1f - seat) + 0.032f * slap, -0.01f * slap);
-                euler = tiltRot + new Vector3(-12f * slap, 6f * seat, 10f * slap);
+                // Faza 3 (0.44–0.68): podpięcie nowego magazynka z wyraźnym zatrzaśnięciem i lekkim podbiciem broni
+                float u = (t - 0.44f) / 0.24f;
+                if (u < 0.50f)
+                {
+                    float k = EaseInOutCubic(u / 0.50f);
+                    euler = EvalCubicBezier(
+                        magReadyRot,
+                        new Vector3(-7f, -14f, 35f),
+                        new Vector3(-5f, -14f, 34f),
+                        seatApproachRot,
+                        k
+                    );
+                    extraPos = EvalCubicBezier(
+                        magReadyPos,
+                        new Vector3(0.065f, -0.010f, 0.016f),
+                        new Vector3(0.064f, -0.024f, 0.019f),
+                        seatApproachPos,
+                        k
+                    );
+                }
+                else
+                {
+                    float k = (u - 0.50f) / 0.50f;
+                    euler = EvalCubicBezier(
+                        seatApproachRot,
+                        new Vector3(-20f, -9f, 22f),
+                        new Vector3(-15f, -10f, 23f),
+                        postMagRot,
+                        EaseOutCubic(k)
+                    );
+                    extraPos = EvalCubicBezier(
+                        seatApproachPos,
+                        new Vector3(0.048f, 0.056f, 0.002f),
+                        new Vector3(0.046f, 0.024f, 0.008f),
+                        postMagPos,
+                        EaseOutCubic(k)
+                    );
+                }
             }
-            else if (t < 0.85f)
+            else if (t < 0.86f)
             {
-                float k = (t - 0.68f) / 0.17f;
-                float rack = Mathf.Sin(k * Mathf.PI);
-                Vector3 preReadyPos = new Vector3(-0.022f, -0.035f, -0.025f);
-                Vector3 preReadyRot = new Vector3(8f, 6f, -14f);
-                pos = Vector3.Lerp(tiltPos, preReadyPos, Mathf.SmoothStep(0f, 1f, k)) + new Vector3(0.012f * rack, 0.015f * rack, -0.055f * rack);
-                euler = Vector3.Lerp(tiltRot, preReadyRot, Mathf.SmoothStep(0f, 1f, k)) + new Vector3(-11f * rack, -6f * rack, 8f * rack);
+                // Faza 4 (0.68–0.86): przeładowanie suwadła / dźwigni przeładowania (ruch do tyłu i zrzut do przodu)
+                float u = (t - 0.68f) / 0.18f;
+                if (u < 0.38f)
+                {
+                    float k = EaseInOutCubic(u / 0.38f);
+                    euler = EvalCubicBezier(
+                        postMagRot,
+                        new Vector3(-11f, -9f, 22f),
+                        new Vector3(-16f, -6f, 18f),
+                        boltBackRot,
+                        k
+                    );
+                    extraPos = EvalCubicBezier(
+                        postMagPos,
+                        new Vector3(0.042f, 0.014f, -0.022f),
+                        new Vector3(0.036f, 0.022f, -0.066f),
+                        boltBackPos,
+                        k
+                    );
+                }
+                else
+                {
+                    float k = EaseInOutCubic((u - 0.38f) / 0.62f);
+                    euler = EvalCubicBezier(
+                        boltBackRot,
+                        new Vector3(-1f, -5f, 11f),
+                        new Vector3(-2f, -4f, 9f),
+                        preReadyRot,
+                        k
+                    );
+                    extraPos = EvalCubicBezier(
+                        boltBackPos,
+                        new Vector3(0.022f, -0.006f, 0.036f),
+                        new Vector3(0.018f, -0.001f, 0.014f),
+                        preReadyPos,
+                        k
+                    );
+                }
             }
             else
             {
-                float k = (t - 0.85f) / 0.15f;
-                float settle = Mathf.SmoothStep(0f, 1f, k);
-                float overshoot = Mathf.Sin(k * Mathf.PI) * 0.010f;
-                pos = Vector3.Lerp(new Vector3(-0.022f, -0.035f, -0.025f), Vector3.zero, settle) + new Vector3(0f, overshoot, 0f);
-                euler = Vector3.Lerp(new Vector3(8f, 6f, -14f), Vector3.zero, settle) + new Vector3(-2.5f * Mathf.Sin(k * Mathf.PI), 0f, 0f);
+                // Faza 5 (0.86–1.00): stabilny powrót z wyhamowaniem dokładnie do Vector3.zero / Quaternion.identity
+                float u = EaseInOutCubic((t - 0.86f) / 0.14f);
+                euler = EvalCubicBezier(
+                    preReadyRot,
+                    new Vector3(-1.2f, -1.6f, 3.0f),
+                    new Vector3(1.2f, 0.6f, -1.4f),
+                    Vector3.zero,
+                    u
+                );
+                extraPos = EvalCubicBezier(
+                    preReadyPos,
+                    new Vector3(0.006f, 0.006f, 0.002f),
+                    new Vector3(-0.003f, 0.004f, -0.002f),
+                    Vector3.zero,
+                    u
+                );
             }
         }
         else
         {
-            Vector3 tiltPos = new Vector3(0.030f, -0.078f, -0.028f);
-            Vector3 tiltRot = new Vector3(-20f, -14f, 46f);
+            Vector3 tiltRot = new Vector3(-13f, -11f, 28f);
+            Vector3 tiltPos = new Vector3(0.045f, -0.022f, 0.020f);
+
+            Vector3 magOutRot = new Vector3(-4f, -14f, 37f);
+            Vector3 magOutPos = new Vector3(0.056f, -0.068f, -0.012f);
+
+            Vector3 magReadyRot = new Vector3(-15f, -12f, 32f);
+            Vector3 magReadyPos = new Vector3(0.050f, -0.028f, 0.018f);
+
+            Vector3 seatApproachRot = new Vector3(-11f, -12f, 31f);
+            Vector3 seatApproachPos = new Vector3(0.048f, -0.044f, 0.016f);
+
+            Vector3 postMagRot = new Vector3(-14f, -9f, 20f);
+            Vector3 postMagPos = new Vector3(0.034f, -0.014f, 0.016f);
+
+            Vector3 slideBackRot = new Vector3(-22f, -6f, 14f);
+            Vector3 slideBackPos = new Vector3(0.022f, 0.006f, -0.054f);
+
+            Vector3 preReadyRot = new Vector3(-4f, -3f, 7f);
+            Vector3 preReadyPos = new Vector3(0.014f, -0.008f, 0.006f);
 
             if (t < 0.18f)
             {
-                float k = Mathf.SmoothStep(0f, 1f, t / 0.18f);
-                float arcY = Mathf.Sin(k * Mathf.PI) * 0.022f;
-                pos = Vector3.Lerp(Vector3.zero, tiltPos, k) + new Vector3(0f, arcY, 0f);
-                euler = Vector3.Lerp(Vector3.zero, tiltRot, k);
+                // Faza 1 (0.00–0.18): przechylenie pistoletu lekko w bok i uniesienie lufy
+                float u = EaseInOutCubic(t / 0.18f);
+                euler = EvalCubicBezier(
+                    Vector3.zero,
+                    new Vector3(-14f, -4f, 10f),
+                    new Vector3(-15f, -10f, 24f),
+                    tiltRot,
+                    u
+                );
+                extraPos = EvalCubicBezier(
+                    Vector3.zero,
+                    new Vector3(0.018f, 0.010f, 0.008f),
+                    new Vector3(0.040f, -0.012f, 0.018f),
+                    tiltPos,
+                    u
+                );
             }
-            else if (t < 0.42f)
+            else if (t < 0.44f)
             {
-                float k = (t - 0.18f) / 0.24f;
-                float drop = Mathf.Sin(Mathf.SmoothStep(0f, 1f, k) * Mathf.PI);
-                pos = tiltPos + new Vector3(0.015f * drop, -0.058f * drop, 0.010f * drop);
-                euler = tiltRot + new Vector3(-8f * drop, -5f * drop, 10f * drop);
+                // Faza 2 (0.18–0.44): wypięcie i wysunięcie starego magazynka w dół (wyraźne szarpnięcie w dół/tył)
+                float u = (t - 0.18f) / 0.26f;
+                if (u < 0.40f)
+                {
+                    float k = EaseOutCubic(u / 0.40f);
+                    euler = EvalCubicBezier(
+                        tiltRot,
+                        new Vector3(-8f, -13f, 34f),
+                        new Vector3(-3f, -14f, 38f),
+                        magOutRot,
+                        k
+                    );
+                    extraPos = EvalCubicBezier(
+                        tiltPos,
+                        new Vector3(0.052f, -0.050f, 0.002f),
+                        new Vector3(0.058f, -0.072f, -0.015f),
+                        magOutPos,
+                        k
+                    );
+                }
+                else
+                {
+                    float k = EaseInOutCubic((u - 0.40f) / 0.60f);
+                    euler = EvalCubicBezier(
+                        magOutRot,
+                        new Vector3(-8f, -14f, 36f),
+                        new Vector3(-14f, -12f, 33f),
+                        magReadyRot,
+                        k
+                    );
+                    extraPos = EvalCubicBezier(
+                        magOutPos,
+                        new Vector3(0.054f, -0.052f, 0.004f),
+                        new Vector3(0.051f, -0.032f, 0.016f),
+                        magReadyPos,
+                        k
+                    );
+                }
             }
-            else if (t < 0.67f)
+            else if (t < 0.68f)
             {
-                float k = (t - 0.42f) / 0.25f;
-                float insert = Mathf.Sin(Mathf.SmoothStep(0f, 1f, k) * Mathf.PI);
-                float click = k > 0.58f ? Mathf.Sin(((k - 0.58f) / 0.42f) * Mathf.PI) : 0f;
-                pos = tiltPos + new Vector3(-0.012f * insert, -0.025f * (1f - insert) + 0.036f * click, -0.008f * click);
-                euler = tiltRot + new Vector3(-14f * click, 6f * click, -10f * click);
+                // Faza 3 (0.44–0.68): włożenie nowego magazynka od dołu z wyraźnym „dobiciem” / impulsem w górę
+                float u = (t - 0.44f) / 0.24f;
+                if (u < 0.50f)
+                {
+                    float k = EaseInOutCubic(u / 0.50f);
+                    euler = EvalCubicBezier(
+                        magReadyRot,
+                        new Vector3(-13f, -12f, 32f),
+                        new Vector3(-11f, -12f, 31f),
+                        seatApproachRot,
+                        k
+                    );
+                    extraPos = EvalCubicBezier(
+                        magReadyPos,
+                        new Vector3(0.049f, -0.036f, 0.017f),
+                        new Vector3(0.048f, -0.046f, 0.016f),
+                        seatApproachPos,
+                        k
+                    );
+                }
+                else
+                {
+                    float k = (u - 0.50f) / 0.50f;
+                    euler = EvalCubicBezier(
+                        seatApproachRot,
+                        new Vector3(-26f, -7f, 18f),
+                        new Vector3(-20f, -8f, 19f),
+                        postMagRot,
+                        EaseOutCubic(k)
+                    );
+                    extraPos = EvalCubicBezier(
+                        seatApproachPos,
+                        new Vector3(0.034f, 0.032f, 0.008f),
+                        new Vector3(0.034f, 0.004f, 0.012f),
+                        postMagPos,
+                        EaseOutCubic(k)
+                    );
+                }
             }
-            else if (t < 0.85f)
+            else if (t < 0.86f)
             {
-                float k = (t - 0.67f) / 0.18f;
-                float slide = Mathf.Sin(k * Mathf.PI);
-                Vector3 preReadyPos = new Vector3(0.012f, -0.024f, -0.018f);
-                Vector3 preReadyRot = new Vector3(-6f, -4f, 14f);
-                pos = Vector3.Lerp(tiltPos, preReadyPos, Mathf.SmoothStep(0f, 1f, k)) + new Vector3(-0.01f * slide, 0.024f * slide, -0.048f * slide);
-                euler = Vector3.Lerp(tiltRot, preReadyRot, Mathf.SmoothStep(0f, 1f, k)) + new Vector3(-15f * slide, 4f * slide, -8f * slide);
+                // Faza 4 (0.68–0.86): odciągnięcie/zrzut zamka (ostry, krótki impuls do tyłu i sprężysty powrót)
+                float u = (t - 0.68f) / 0.18f;
+                if (u < 0.36f)
+                {
+                    float k = EaseInOutCubic(u / 0.36f);
+                    euler = EvalCubicBezier(
+                        postMagRot,
+                        new Vector3(-17f, -8f, 18f),
+                        new Vector3(-23f, -6f, 14f),
+                        slideBackRot,
+                        k
+                    );
+                    extraPos = EvalCubicBezier(
+                        postMagPos,
+                        new Vector3(0.028f, -0.002f, -0.020f),
+                        new Vector3(0.022f, 0.008f, -0.056f),
+                        slideBackPos,
+                        k
+                    );
+                }
+                else
+                {
+                    float k = EaseInOutCubic((u - 0.36f) / 0.64f);
+                    euler = EvalCubicBezier(
+                        slideBackRot,
+                        new Vector3(-2f, -4f, 10f),
+                        new Vector3(-3f, -3f, 8f),
+                        preReadyRot,
+                        k
+                    );
+                    extraPos = EvalCubicBezier(
+                        slideBackPos,
+                        new Vector3(0.017f, -0.014f, 0.030f),
+                        new Vector3(0.015f, -0.010f, 0.012f),
+                        preReadyPos,
+                        k
+                    );
+                }
             }
             else
             {
-                float k = (t - 0.85f) / 0.15f;
-                float settle = Mathf.SmoothStep(0f, 1f, k);
-                float overshoot = Mathf.Sin(k * Mathf.PI) * 0.009f;
-                pos = Vector3.Lerp(new Vector3(0.012f, -0.024f, -0.018f), Vector3.zero, settle) + new Vector3(0f, overshoot, 0f);
-                euler = Vector3.Lerp(new Vector3(-6f, -4f, 14f), Vector3.zero, settle) + new Vector3(-2.0f * Mathf.Sin(k * Mathf.PI), 0f, 0f);
+                // Faza 5 (0.86–1.00): płynny powrót z wyhamowaniem dokładnie do Vector3.zero / Quaternion.identity
+                float u = EaseInOutCubic((t - 0.86f) / 0.14f);
+                euler = EvalCubicBezier(
+                    preReadyRot,
+                    new Vector3(-1.5f, -1.2f, 2.6f),
+                    new Vector3(1.1f, 0.5f, -1.2f),
+                    Vector3.zero,
+                    u
+                );
+                extraPos = EvalCubicBezier(
+                    preReadyPos,
+                    new Vector3(0.005f, 0.003f, 0.002f),
+                    new Vector3(-0.002f, 0.003f, -0.002f),
+                    Vector3.zero,
+                    u
+                );
             }
         }
 
-        vm.localPosition = pos;
-        vm.localRotation = Quaternion.Euler(euler);
+        Quaternion targetRot = Quaternion.Euler(euler);
+        Vector3 targetPos = shoulderPivot + (targetRot * -shoulderPivot) + extraPos;
+
+        // Miękkie wblendowanie ze stanu startowego (sway/bob/sprint), aby start przeładowania nie miał żadnego przeskoku
+        if (t < 0.12f)
+        {
+            float blendIn = EaseOutCubic(t / 0.12f);
+            targetPos = Vector3.Lerp(_reloadStartPos, targetPos, blendIn);
+            targetRot = Quaternion.Slerp(_reloadStartRot, targetRot, blendIn);
+        }
+
+        vm.localPosition = targetPos;
+        vm.localRotation = targetRot;
+    }
+
+    private static float EaseInOutCubic(float t)
+    {
+        t = Mathf.Clamp01(t);
+        return t < 0.5f ? 4f * t * t * t : 1f - Mathf.Pow(-2f * t + 2f, 3f) * 0.5f;
+    }
+
+    private static float EaseOutCubic(float t)
+    {
+        t = Mathf.Clamp01(t);
+        float inv = 1f - t;
+        return 1f - inv * inv * inv;
+    }
+
+    private static Vector3 EvalCubicBezier(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, float t)
+    {
+        t = Mathf.Clamp01(t);
+        float u = 1f - t;
+        float tt = t * t;
+        float uu = u * u;
+        return (uu * u) * p0 + (3f * uu * t) * p1 + (3f * u * tt) * p2 + (tt * t) * p3;
     }
 
     private void ResetReloadViewModelPose()
     {
+        _reloadStartPos = Vector3.zero;
+        _reloadStartRot = Quaternion.identity;
+
         Transform vm = hotbarController != null && hotbarController.CurrentViewModel != null
             ? hotbarController.CurrentViewModel.transform
             : null;

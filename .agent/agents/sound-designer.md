@@ -5,7 +5,7 @@ description: >-
   w Pythonie (bez arcadeowych czy kreskówkowych brzmień) oraz ich konfiguracji i losowania wariantów w Unity 6.
 subagent: true
 mainAgent: true
-tools: [call_mcp_tool, read_file, edit_file, write_file, run_command, manage_task]
+tools: [read_file, edit_file, write_file, run_command, manage_task]
 ---
 
 # Sound Designer (Procedural Survival SFX & Unity 6 Audio)
