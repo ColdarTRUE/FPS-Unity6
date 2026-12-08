@@ -151,6 +151,7 @@ public class WaveManager : MonoBehaviour
 
             // Rozpoczęcie nowej rundy
             CurrentRound = nextRound;
+            FPS.Systems.Audio.ArenaAnnouncer.NotifyWaveStarted(CurrentRound);
             int totalToSpawn = baseZombiesPerWave + (CurrentRound - 1) * extraZombiesPerWave;
             float hpMultiplier = 1f + (CurrentRound - 1) * hpScalingPerWave;
             float damageMultiplier = 1f + (CurrentRound - 1) * damageScalingPerWave;
@@ -393,6 +394,7 @@ public class WaveManager : MonoBehaviour
     {
         _activeZombiesAlive = Mathf.Max(0, _activeZombiesAlive - 1);
         ZombiesRemaining = Mathf.Max(0, ZombiesRemaining - 1);
+        FPS.Systems.Audio.ArenaAnnouncer.NotifyZombieKilled();
         UpdateHUD();
     }
 

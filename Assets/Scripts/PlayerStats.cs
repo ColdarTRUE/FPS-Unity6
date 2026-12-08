@@ -208,6 +208,8 @@ public class PlayerStats : MonoBehaviour
 
         if (currentHealth <= 0f)
             Die();
+        else if (maxHealth > 0f)
+            FPS.Systems.Audio.ArenaAnnouncer.NotifyLowHealth(currentHealth / maxHealth);
     }
 
     /// <summary>

@@ -60,6 +60,8 @@ namespace FPS.Systems
             if (wm != null)
                 wm.NotifyWeaponCrateOpened();
 
+            FPS.Systems.Audio.ArenaAnnouncer.NotifyCrateOpened();
+
             // Nie odtwarzamy dźwięków przeładowania przy otwieraniu skrzyni
             if (openClip != null && !openClip.name.ToLowerInvariant().Contains("reload"))
             {

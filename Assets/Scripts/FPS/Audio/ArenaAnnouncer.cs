@@ -1,27 +1,80 @@
+using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace FPS.Systems.Audio
 {
+    public enum AnnouncerEventType
+    {
+        ArenaIntro,
+        WaveStart,
+        CrateOpened,
+        FloorTrapPlaced,
+        LowHealth,
+        KillStreak,
+        MeleeAction,
+        NightFall
+    }
+
+    [Serializable]
+    public class AnnouncerCategoryConfig
+    {
+        public AnnouncerEventType eventType;
+        public List<AudioClip> clips = new List<AudioClip>();
+        [Tooltip("Wyższy priorytet może przerwać mniej ważną kwestię (np. Nowa Fala > Seria Zabójstw > Pułapka).")]
+        public int priority = 50;
+        [Tooltip("Odtwórz maksymalnie RAZ na całą rozgrywkę (np. pierwsze postawienie pułapki podłogowej).")]
+        public bool playOncePerSession = false;
+        [Tooltip("Odtwórz maksymalnie RAZ na bieżącą falę/rundę.")]
+        public bool playOncePerWave = false;
+        [Tooltip("Minimalny odstęp w sekundach między kolejnymi odtworzeniami tej kategorii.")]
+        public float cooldownSeconds = 12f;
+
+        [NonSerialized] public bool playedThisSession;
+        [NonSerialized] public bool playedThisWave;
+        [NonSerialized] public float lastPlayedTime = -999f;
+        [NonSerialized] public int lastClipIndex = -1;
+    }
+
     /// <summary>
-    /// Komentator Areny (styl Ringmaster / Host z LoL Arena):
-    /// - Automatycznie odtwarza komentator.mp3 na starcie SampleScene po krótkim opóźnieniu (0.7s).
-    /// - Buduje w czasie rzeczywistym łańcuch filtrów stadionowego megafonu / nagłośnienia areny:
-    ///   AudioSource (2D, podbity Pitch) -> HighPass -> LowPass -> subtelny Distortion -> krótki Arena Reverb.
-    /// - Pozwala na bieżąco dostrajać siłę efektu megafonu, pogłosu i Pitch w Inspectorze podczas Play Mode.
+    /// Komentator Areny i Otwartego Świata (styl Ringmaster / Host z LoL Arena):
+    /// - Jednolity łańcuch filtrów stadionowego nagłośnienia dla WSZYSTKICH kwestii komentatora:
+    ///   AudioSource (2D, Pitch 1.09) -> HighPass (290 Hz) -> LowPass (4700 Hz) -> Distortion (0.11) -> Arena Reverb (decay 1.05s).
+    /// - Obsługuje kategorie zdarzeń, losowanie wariantów bez powtórzeń, priorytety, flagi once-per-session / once-per-wave oraz cooldowny.
+    /// - Głośność automatycznie respektuje globalne ustawienie z Opcji (AudioListener.volume).
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(AudioSource))]
     public class ArenaAnnouncer : MonoBehaviour
     {
-        [Header("Nagranie i start na arenie")]
-        [Tooltip("Plik głosowy komentatora (np. Assets/Sounds/komentator.mp3).")]
+        public static ArenaAnnouncer Instance { get; private set; }
+
+        [Header("Intro na starcie sceny")]
+        [Tooltip("Główny klip powitalny komentatora (np. Assets/Sounds/komentator.mp3).")]
         public AudioClip announcerClip;
-        [Tooltip("Automatycznie odtwórz komentatora po wejściu na arenę.")]
+        [Tooltip("Automatycznie odtwórz intro komentatora po wejściu na mapę.")]
         public bool playOnArenaStart = true;
         [Range(0f, 3f)]
         [Tooltip("Krótkie opóźnienie na starcie sceny, aby nie ucięło początku zdania podczas ładowania.")]
         public float startDelay = 0.7f;
+
+        [Header("Kategorie kwestii, priorytety i limity odtwarzania")]
+        public List<AnnouncerCategoryConfig> categories = new List<AnnouncerCategoryConfig>();
+
+        [Header("Globalna ochrona przed spamem i seria zabójstw")]
+        [Range(0f, 10f)]
+        [Tooltip("Minimalna przerwa po zakończeniu kwestii przed kolejną o niższym/równym priorytecie.")]
+        public float globalMinGapSeconds = 1.5f;
+        [Range(0.05f, 0.6f)]
+        [Tooltip("Próg niskiego HP (0.30 = 30% max HP), poniżej którego komentator reaguje.")]
+        public float lowHealthThreshold = 0.30f;
+        [Range(2, 10)]
+        [Tooltip("Liczba szybkich zabójstw w oknie czasowym uruchamiająca reakcję serii zabójstw.")]
+        public int killStreakCount = 4;
+        [Range(2f, 15f)]
+        [Tooltip("Okno czasowe (sekundy) dla naliczania serii zabójstw.")]
+        public float killStreakWindowSeconds = 6.5f;
 
         [Header("Energia i głośność (respektuje globalne Opcje)")]
         [Range(0f, 1.5f)]
@@ -40,26 +93,21 @@ namespace FPS.Systems.Audio
 
         [Header("Szczegółowe parametry łańcucha filtrów")]
         [Range(150f, 600f)]
-        [Tooltip("Odcięcie dołu (260–320 Hz usuwa dudnienie i nadaje charakter megafonu).")]
         public float highPassCutoff = 290f;
         [Range(1f, 3f)]
         public float highPassResonanceQ = 1.15f;
 
         [Range(2200f, 8000f)]
-        [Tooltip("Odcięcie góry (4200–5200 Hz daje brzmienie głośników stadionowych przy pełnej czytelności słów).")]
         public float lowPassCutoff = 4700f;
         [Range(1f, 3f)]
         public float lowPassResonanceQ = 1.10f;
 
         [Range(0f, 0.4f)]
-        [Tooltip("Bardzo subtelne przesterowanie (0.08–0.15) dające lekki pazur i chrypkę przy krzyku.")]
         public float distortionLevel = 0.11f;
 
         [Range(0.3f, 2.5f)]
-        [Tooltip("Krótki czas zanikania pogłosu (0.8–1.2s), aby nie rozmywać szybkiej mowy.")]
         public float reverbDecayTime = 1.05f;
         [Range(-2500f, 0f)]
-        [Tooltip("Poziom pogłosu w mB (ok. -950 mB daje wyraźną przestrzeń areny bez zlewania słów).")]
         public float reverbLevel = -950f;
 
         private AudioSource _source;
@@ -67,19 +115,30 @@ namespace FPS.Systems.Audio
         private AudioLowPassFilter _lowPass;
         private AudioDistortionFilter _distortion;
         private AudioReverbFilter _reverb;
+
         private bool _hasPlayedIntro;
+        private int _currentPlayingPriority = -1;
+        private float _lastPlaybackEndTime = -999f;
+        private readonly Queue<float> _recentKillTimes = new Queue<float>();
 
         public AudioSource Source => _source;
 
         private void Awake()
         {
+            Instance = this;
             EnsureFilterChain();
+            EnsureDefaultCategories();
             ApplySettings();
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this)
+                Instance = null;
         }
 
         private void Start()
         {
-            // Synchronizujemy globalną głośność z ustawień Opcji (AudioListener.volume)
             PlayerProgression.ApplySavedSettings();
             ApplySettings();
 
@@ -98,9 +157,16 @@ namespace FPS.Systems.Audio
 
         private void Update()
         {
-            // Na bieżąco reaguje na strojenie w Inspectorze podczas Play Mode
-            if (Application.isPlaying)
-                ApplySettings();
+            if (!Application.isPlaying)
+                return;
+
+            ApplySettings();
+
+            if (_source != null && !_source.isPlaying && _currentPlayingPriority >= 0)
+            {
+                _currentPlayingPriority = -1;
+                _lastPlaybackEndTime = Time.unscaledTime;
+            }
         }
 
         public void EnsureFilterChain()
@@ -121,15 +187,55 @@ namespace FPS.Systems.Audio
             if (_reverb == null) _reverb = gameObject.AddComponent<AudioReverbFilter>();
         }
 
-        /// <summary>
-        /// Nakłada wszystkie parametry AudioSource i filtrów (można wywoływać w czasie rzeczywistym).
-        /// </summary>
+        public void EnsureDefaultCategories()
+        {
+            if (categories == null)
+                categories = new List<AnnouncerCategoryConfig>();
+
+            EnsureCategoryExists(AnnouncerEventType.ArenaIntro, 100, playOncePerSession: true, playOncePerWave: false, cooldown: 999f);
+            EnsureCategoryExists(AnnouncerEventType.WaveStart, 90, playOncePerSession: false, playOncePerWave: true, cooldown: 12f);
+            EnsureCategoryExists(AnnouncerEventType.CrateOpened, 80, playOncePerSession: false, playOncePerWave: true, cooldown: 20f);
+            EnsureCategoryExists(AnnouncerEventType.LowHealth, 70, playOncePerSession: false, playOncePerWave: true, cooldown: 35f);
+            EnsureCategoryExists(AnnouncerEventType.KillStreak, 60, playOncePerSession: false, playOncePerWave: false, cooldown: 22f);
+            EnsureCategoryExists(AnnouncerEventType.FloorTrapPlaced, 50, playOncePerSession: true, playOncePerWave: false, cooldown: 60f);
+
+            // Podpinamy główny klip intro, jeśli lista ArenaIntro jest pusta
+            AnnouncerCategoryConfig introCfg = GetCategory(AnnouncerEventType.ArenaIntro);
+            if (introCfg != null && introCfg.clips.Count == 0 && announcerClip != null)
+                introCfg.clips.Add(announcerClip);
+        }
+
+        private void EnsureCategoryExists(AnnouncerEventType type, int priority, bool playOncePerSession, bool playOncePerWave, float cooldown)
+        {
+            if (GetCategory(type) != null)
+                return;
+
+            categories.Add(new AnnouncerCategoryConfig
+            {
+                eventType = type,
+                priority = priority,
+                playOncePerSession = playOncePerSession,
+                playOncePerWave = playOncePerWave,
+                cooldownSeconds = cooldown
+            });
+        }
+
+        public AnnouncerCategoryConfig GetCategory(AnnouncerEventType type)
+        {
+            if (categories == null) return null;
+            for (int i = 0; i < categories.Count; i++)
+            {
+                if (categories[i] != null && categories[i].eventType == type)
+                    return categories[i];
+            }
+            return null;
+        }
+
         public void ApplySettings()
         {
             if (_source == null)
                 return;
 
-            // AudioSource 2D podpięty pod globalną głośność z Opcji (ignoreListenerVolume = false)
             _source.playOnAwake = false;
             _source.loop = false;
             _source.spatialBlend = 0f;
@@ -137,13 +243,10 @@ namespace FPS.Systems.Audio
             _source.priority = 32;
             _source.pitch = Mathf.Clamp(pitch, 0.85f, 1.35f);
             _source.volume = Mathf.Clamp(baseVolume, 0f, 1.5f);
-            if (announcerClip != null && _source.clip != announcerClip)
-                _source.clip = announcerClip;
 
             float mega = Mathf.Clamp01(megaphoneStrength);
             float rev = Mathf.Clamp01(reverbStrength);
 
-            // 1. HighPass — usuwa dudnienie i nadaje kontur megafonu
             if (_highPass != null)
             {
                 _highPass.enabled = mega > 0.01f;
@@ -151,7 +254,6 @@ namespace FPS.Systems.Audio
                 _highPass.highpassResonanceQ = Mathf.Lerp(1f, highPassResonanceQ, mega);
             }
 
-            // 2. LowPass — charakter głośników stadionowych przy zachowaniu czytelności spółgłosek
             if (_lowPass != null)
             {
                 _lowPass.enabled = mega > 0.01f;
@@ -159,7 +261,6 @@ namespace FPS.Systems.Audio
                 _lowPass.lowpassResonanceQ = Mathf.Lerp(1f, lowPassResonanceQ, mega);
             }
 
-            // 3. Subtelny Distortion — lekki pazur i chrypka głośników przy krzyku
             if (_distortion != null)
             {
                 float d = distortionLevel * mega;
@@ -167,7 +268,6 @@ namespace FPS.Systems.Audio
                 _distortion.distortionLevel = Mathf.Clamp(d, 0f, 0.45f);
             }
 
-            // 4. Krótki, kontrolowany Reverb areny (bazowany na presecie Arena, nie rozmywa szybkiej mowy)
             if (_reverb != null)
             {
                 _reverb.enabled = rev > 0.01f;
@@ -194,7 +294,98 @@ namespace FPS.Systems.Audio
             if (startDelay > 0f)
                 yield return new WaitForSecondsRealtime(startDelay);
 
-            PlayAnnouncer();
+            TryPlayEvent(AnnouncerEventType.ArenaIntro);
+        }
+
+        /// <summary>
+        /// Próbuje odtworzyć losowy wariant z danej kategorii z uwzględnieniem flag, cooldownu i priorytetu.
+        /// Zwraca true, jeśli kwestia została faktycznie uruchomiona.
+        /// </summary>
+        public bool TryPlayEvent(AnnouncerEventType eventType)
+        {
+            EnsureFilterChain();
+            ApplySettings();
+
+            AnnouncerCategoryConfig cfg = GetCategory(eventType);
+            if (cfg == null || cfg.clips == null || cfg.clips.Count == 0)
+            {
+                if (eventType == AnnouncerEventType.ArenaIntro && announcerClip != null)
+                    return PlayClipInternal(announcerClip, 100);
+                return false;
+            }
+
+            if (cfg.playOncePerSession && cfg.playedThisSession)
+                return false;
+
+            if (cfg.playOncePerWave && cfg.playedThisWave)
+                return false;
+
+            float now = Time.unscaledTime;
+            if (cfg.cooldownSeconds > 0f && (now - cfg.lastPlayedTime) < cfg.cooldownSeconds)
+                return false;
+
+            // Ochrona przed nakładaniem: tylko wyższy priorytet może przerwać aktualnie grającą kwestię
+            if (_source != null && _source.isPlaying)
+            {
+                if (cfg.priority <= _currentPlayingPriority)
+                    return false;
+            }
+            else if (cfg.priority < 80 && (now - _lastPlaybackEndTime) < globalMinGapSeconds)
+            {
+                return false;
+            }
+
+            AudioClip chosen = PickRandomClipNoImmediateRepeat(cfg);
+            if (chosen == null)
+                return false;
+
+            if (!PlayClipInternal(chosen, cfg.priority))
+                return false;
+
+            cfg.playedThisSession = true;
+            cfg.playedThisWave = true;
+            cfg.lastPlayedTime = now;
+            return true;
+        }
+
+        private static AudioClip PickRandomClipNoImmediateRepeat(AnnouncerCategoryConfig cfg)
+        {
+            int count = cfg.clips.Count;
+            if (count == 0) return null;
+            if (count == 1)
+            {
+                cfg.lastClipIndex = 0;
+                return cfg.clips[0];
+            }
+
+            int idx = UnityEngine.Random.Range(0, count);
+            if (idx == cfg.lastClipIndex)
+                idx = (idx + 1) % count;
+
+            cfg.lastClipIndex = idx;
+            return cfg.clips[idx];
+        }
+
+        private bool PlayClipInternal(AudioClip clip, int priority)
+        {
+            if (clip == null || _source == null)
+                return false;
+
+            _source.Stop();
+            _source.clip = clip;
+            _source.Play();
+            _currentPlayingPriority = priority;
+            return true;
+        }
+
+        public void ResetWaveFlags()
+        {
+            if (categories == null) return;
+            for (int i = 0; i < categories.Count; i++)
+            {
+                if (categories[i] != null)
+                    categories[i].playedThisWave = false;
+            }
         }
 
         [ContextMenu("Test Play Announcer")]
@@ -202,13 +393,54 @@ namespace FPS.Systems.Audio
         {
             EnsureFilterChain();
             ApplySettings();
+            if (announcerClip != null)
+                PlayClipInternal(announcerClip, 100);
+        }
 
-            if (announcerClip == null || _source == null)
-                return;
+        // === Statyczne punkty wejścia dla systemów rozgrywki ===
 
-            _source.Stop();
-            _source.clip = announcerClip;
-            _source.Play();
+        public static void NotifyWaveStarted(int roundNumber)
+        {
+            if (Instance == null) return;
+            Instance.ResetWaveFlags();
+            // W rundzie 1 gra intro (komentator.mp3), od rundy 2+ gra "another_wave.mp3"
+            if (roundNumber >= 2)
+                Instance.TryPlayEvent(AnnouncerEventType.WaveStart);
+        }
+
+        public static void NotifyCrateOpened()
+        {
+            if (Instance == null) return;
+            Instance.TryPlayEvent(AnnouncerEventType.CrateOpened);
+        }
+
+        public static bool NotifyFloorTrapPlaced()
+        {
+            if (Instance == null) return false;
+            return Instance.TryPlayEvent(AnnouncerEventType.FloorTrapPlaced);
+        }
+
+        public static void NotifyLowHealth(float healthRatio)
+        {
+            if (Instance == null) return;
+            if (healthRatio > 0f && healthRatio <= Instance.lowHealthThreshold)
+                Instance.TryPlayEvent(AnnouncerEventType.LowHealth);
+        }
+
+        public static void NotifyZombieKilled()
+        {
+            if (Instance == null) return;
+            float now = Time.unscaledTime;
+            Instance._recentKillTimes.Enqueue(now);
+
+            while (Instance._recentKillTimes.Count > 0 && (now - Instance._recentKillTimes.Peek()) > Instance.killStreakWindowSeconds)
+                Instance._recentKillTimes.Dequeue();
+
+            if (Instance._recentKillTimes.Count >= Instance.killStreakCount)
+            {
+                if (Instance.TryPlayEvent(AnnouncerEventType.KillStreak))
+                    Instance._recentKillTimes.Clear();
+            }
         }
     }
 }

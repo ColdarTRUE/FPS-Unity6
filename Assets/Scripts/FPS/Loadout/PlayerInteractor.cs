@@ -568,12 +568,16 @@ namespace FPS.Systems
             }
 
             GameObject placedObj = Instantiate(slot.item.trapPrefab, _previewTargetPos, _previewTargetRot);
+            WoodenFloorTrap floorTrap = placedObj.GetComponent<WoodenFloorTrap>();
+            if (floorTrap != null)
+            {
+                if (trapUpgradeStats != null)
+                    trapUpgradeStats.ApplyToNewTrap(floorTrap);
+                FPS.Systems.Audio.ArenaAnnouncer.NotifyFloorTrapPlaced();
+            }
+
             if (trapUpgradeStats != null)
             {
-                WoodenFloorTrap floorTrap = placedObj.GetComponent<WoodenFloorTrap>();
-                if (floorTrap != null)
-                    trapUpgradeStats.ApplyToNewTrap(floorTrap);
-
                 ElectricWallTrap wallTrap = placedObj.GetComponent<ElectricWallTrap>();
                 if (wallTrap != null)
                     trapUpgradeStats.ApplyToNewElectricTrap(wallTrap);
