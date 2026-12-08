@@ -15,8 +15,9 @@ namespace FPS.Systems.UI
     /// </summary>
     public class MainMenuUI : MonoBehaviour
     {
-        [Header("Scena areny (Singleplayer)")]
+        [Header("Sceny Singleplayer (Arena / Otwarty Świat)")]
         [SerializeField] private string arenaSceneName = "SampleScene";
+        [SerializeField] private string openWorldSceneName = "OpenWorldScene";
 
         [Header("Panele Menu")]
         [SerializeField] private GameObject mainPanel;
@@ -118,6 +119,7 @@ namespace FPS.Systems.UI
 
         private GameObject _customizationPanel;
         private Button _customizationButton;
+        private GameObject _singleplayerModePanel;
 
         private Button _resetProgressButton;
         private TMP_Text _resetStatusText;
@@ -137,7 +139,7 @@ namespace FPS.Systems.UI
             if (gunsmithButton != null) gunsmithButton.onClick.AddListener(ShowGunsmithPanel);
             if (optionsButton != null) optionsButton.onClick.AddListener(ShowOptionsPanel);
 
-            if (singleplayerButton != null) singleplayerButton.onClick.AddListener(StartSingleplayer);
+            if (singleplayerButton != null) singleplayerButton.onClick.AddListener(ShowSingleplayerModePanel);
             if (multiplayerButton != null) multiplayerButton.onClick.AddListener(OnMultiplayerClicked);
             if (playModeBackButton != null) playModeBackButton.onClick.AddListener(ShowMainPanel);
 
@@ -201,6 +203,7 @@ namespace FPS.Systems.UI
             EnsureResetProgressUI();
             EnsureInfinityMedkitNodeUI();
             EnsureCustomizationUI();
+            EnsureSingleplayerModeUI();
 
             RefreshSkillTreeUI();
             ShowSkillsSubTab();
@@ -282,11 +285,30 @@ namespace FPS.Systems.UI
             SetPanels(main: false, playMode: false, skillTree: false, gunsmith: false, options: true);
         }
 
+        public void ShowSingleplayerModePanel()
+        {
+            EnsureSingleplayerModeUI();
+            ClearUiSelection();
+            SetPanels(main: false, playMode: false, skillTree: false, gunsmith: false, options: false, customization: false, singleplayerMode: true);
+        }
+
         public void StartSingleplayer()
+        {
+            StartArenaMode();
+        }
+
+        public void StartArenaMode()
         {
             Time.timeScale = 1f;
             PlayerProgression.ApplySavedSettings();
             SceneManager.LoadScene(arenaSceneName);
+        }
+
+        public void StartOpenWorldMode()
+        {
+            Time.timeScale = 1f;
+            PlayerProgression.ApplySavedSettings();
+            SceneManager.LoadScene(openWorldSceneName);
         }
 
         public void OnMultiplayerClicked()
@@ -541,7 +563,7 @@ namespace FPS.Systems.UI
                 btn.interactable = !isMax && points >= 1;
         }
 
-        private void SetPanels(bool main, bool playMode, bool skillTree, bool gunsmith, bool options, bool customization = false)
+        private void SetPanels(bool main, bool playMode, bool skillTree, bool gunsmith, bool options, bool customization = false, bool singleplayerMode = false)
         {
             if (mainPanel != null) mainPanel.SetActive(main);
             if (playModePanel != null) playModePanel.SetActive(playMode);
@@ -549,7 +571,187 @@ namespace FPS.Systems.UI
             if (gunsmithPanel != null) gunsmithPanel.SetActive(gunsmith);
             if (optionsPanel != null) optionsPanel.SetActive(options);
             if (_customizationPanel != null) _customizationPanel.SetActive(customization);
+            if (_singleplayerModePanel != null) _singleplayerModePanel.SetActive(singleplayerMode);
             if (!options && _resetConfirmModal != null) _resetConfirmModal.SetActive(false);
+        }
+
+        private void EnsureSingleplayerModeUI()
+        {
+            if (mainPanel == null || _singleplayerModePanel != null)
+                return;
+
+            Transform canvasParent = mainPanel.transform.parent != null ? mainPanel.transform.parent : transform;
+            Transform existing = canvasParent.Find("SingleplayerModePanel");
+            if (existing != null)
+            {
+                _singleplayerModePanel = existing.gameObject;
+                _singleplayerModePanel.SetActive(false);
+                return;
+            }
+
+            TMP_FontAsset sharedFont = authorText != null ? authorText.font : TMP_Settings.defaultFontAsset;
+
+            _singleplayerModePanel = new GameObject("SingleplayerModePanel", typeof(RectTransform), typeof(Image));
+            _singleplayerModePanel.transform.SetParent(canvasParent, false);
+            RectTransform panelRt = _singleplayerModePanel.GetComponent<RectTransform>();
+            panelRt.anchorMin = Vector2.zero;
+            panelRt.anchorMax = Vector2.one;
+            panelRt.offsetMin = Vector2.zero;
+            panelRt.offsetMax = Vector2.zero;
+            _singleplayerModePanel.GetComponent<Image>().color = new Color(0.05f, 0.06f, 0.09f, 0.92f);
+
+            // Centralne okno wyboru trybu
+            GameObject box = new GameObject("ModePickerBox", typeof(RectTransform), typeof(Image));
+            box.transform.SetParent(_singleplayerModePanel.transform, false);
+            RectTransform boxRt = box.GetComponent<RectTransform>();
+            boxRt.anchorMin = new Vector2(0.5f, 0.5f);
+            boxRt.anchorMax = new Vector2(0.5f, 0.5f);
+            boxRt.pivot = new Vector2(0.5f, 0.5f);
+            boxRt.sizeDelta = new Vector2(920f, 520f);
+            boxRt.anchoredPosition = Vector2.zero;
+            box.GetComponent<Image>().color = new Color(0.09f, 0.11f, 0.16f, 0.98f);
+
+            // Nagłówek
+            GameObject headerObj = new GameObject("Title", typeof(RectTransform), typeof(TextMeshProUGUI));
+            headerObj.transform.SetParent(box.transform, false);
+            RectTransform hRt = headerObj.GetComponent<RectTransform>();
+            hRt.anchorMin = new Vector2(0.5f, 1f);
+            hRt.anchorMax = new Vector2(0.5f, 1f);
+            hRt.pivot = new Vector2(0.5f, 1f);
+            hRt.sizeDelta = new Vector2(820f, 58f);
+            hRt.anchoredPosition = new Vector2(0f, -24f);
+            TMP_Text headerTxt = headerObj.GetComponent<TextMeshProUGUI>();
+            headerTxt.font = sharedFont;
+            headerTxt.text = "WYBIERZ TRYB SINGLE PLAYER";
+            headerTxt.fontSize = 32f;
+            headerTxt.fontStyle = FontStyles.Bold;
+            headerTxt.color = new Color(0.95f, 0.96f, 0.98f, 1f);
+            headerTxt.alignment = TextAlignmentOptions.Center;
+
+            // Karta 1: ARENA
+            CreateModeCard(
+                box.transform,
+                "ArenaCard",
+                new Vector2(-215f, 10f),
+                new Vector2(390f, 310f),
+                new Color(0.14f, 0.22f, 0.34f, 0.98f),
+                new Color(0.24f, 0.56f, 0.88f, 1f),
+                "ARENA",
+                "Zamknięta arena bojowa (50 × 50 m)\n\n• Klasyczne fale zombie i skrzynka na 5. fali\n• Szybka akcja i obrona zwartego terenu\n• Pełne wyposażenie, umiejętności i pułapki",
+                "ZAGRAJ: ARENA",
+                sharedFont,
+                StartArenaMode
+            );
+
+            // Karta 2: OTWARTY ŚWIAT
+            CreateModeCard(
+                box.transform,
+                "OpenWorldCard",
+                new Vector2(215f, 10f),
+                new Vector2(390f, 310f),
+                new Color(0.14f, 0.28f, 0.22f, 0.98f),
+                new Color(0.22f, 0.68f, 0.44f, 1f),
+                "OTWARTY ŚWIAT",
+                "Rozległa strefa (~20× większa od areny)\n\n• Wzgórza, doliny, ulice i budynki z dachami\n• Fale wokół gracza i skrzynie w całym świecie\n• Pełne wyposażenie, customizacja i pułapki",
+                "ZAGRAJ: OTWARTY ŚWIAT",
+                sharedFont,
+                StartOpenWorldMode
+            );
+
+            // Przycisk Wstecz
+            Button backBtn = CreateModalButton(
+                box.transform,
+                "SingleplayerModeBackButton",
+                "WSTECZ",
+                new Vector2(0f, -206f),
+                new Vector2(260f, 52f),
+                new Color(0.24f, 0.28f, 0.36f, 1f),
+                sharedFont
+            );
+            backBtn.onClick.AddListener(ShowPlayModePanel);
+
+            _singleplayerModePanel.SetActive(false);
+        }
+
+        private static void CreateModeCard(
+            Transform parent,
+            string name,
+            Vector2 pos,
+            Vector2 size,
+            Color cardBg,
+            Color accentColor,
+            string title,
+            string description,
+            string buttonLabel,
+            TMP_FontAsset font,
+            UnityEngine.Events.UnityAction onClick)
+        {
+            GameObject card = new GameObject(name, typeof(RectTransform), typeof(Image));
+            card.transform.SetParent(parent, false);
+            RectTransform rt = card.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = size;
+            rt.anchoredPosition = pos;
+            card.GetComponent<Image>().color = cardBg;
+
+            // Górny pasek akcentu
+            GameObject bar = new GameObject("AccentBar", typeof(RectTransform), typeof(Image));
+            bar.transform.SetParent(card.transform, false);
+            RectTransform barRt = bar.GetComponent<RectTransform>();
+            barRt.anchorMin = new Vector2(0f, 1f);
+            barRt.anchorMax = new Vector2(1f, 1f);
+            barRt.pivot = new Vector2(0.5f, 1f);
+            barRt.sizeDelta = new Vector2(0f, 8f);
+            barRt.anchoredPosition = Vector2.zero;
+            bar.GetComponent<Image>().color = accentColor;
+
+            // Tytuł karty
+            GameObject titleObj = new GameObject("CardTitle", typeof(RectTransform), typeof(TextMeshProUGUI));
+            titleObj.transform.SetParent(card.transform, false);
+            RectTransform tRt = titleObj.GetComponent<RectTransform>();
+            tRt.anchorMin = new Vector2(0f, 1f);
+            tRt.anchorMax = new Vector2(1f, 1f);
+            tRt.pivot = new Vector2(0.5f, 1f);
+            tRt.sizeDelta = new Vector2(-32f, 44f);
+            tRt.anchoredPosition = new Vector2(0f, -20f);
+            TMP_Text tTxt = titleObj.GetComponent<TextMeshProUGUI>();
+            tTxt.font = font;
+            tTxt.text = title;
+            tTxt.fontSize = 26f;
+            tTxt.fontStyle = FontStyles.Bold;
+            tTxt.color = Color.white;
+            tTxt.alignment = TextAlignmentOptions.Center;
+
+            // Opis karty
+            GameObject descObj = new GameObject("CardDesc", typeof(RectTransform), typeof(TextMeshProUGUI));
+            descObj.transform.SetParent(card.transform, false);
+            RectTransform dRt = descObj.GetComponent<RectTransform>();
+            dRt.anchorMin = new Vector2(0f, 0.5f);
+            dRt.anchorMax = new Vector2(1f, 0.5f);
+            dRt.pivot = new Vector2(0.5f, 0.5f);
+            dRt.sizeDelta = new Vector2(-36f, 150f);
+            dRt.anchoredPosition = new Vector2(0f, 6f);
+            TMP_Text dTxt = descObj.GetComponent<TextMeshProUGUI>();
+            dTxt.font = font;
+            dTxt.text = description;
+            dTxt.fontSize = 16.5f;
+            dTxt.color = new Color(0.86f, 0.90f, 0.95f, 1f);
+            dTxt.alignment = TextAlignmentOptions.TopLeft;
+            dTxt.textWrappingMode = TextWrappingModes.Normal;
+
+            // Przycisk wyboru
+            Button btn = CreateModalButton(
+                card.transform,
+                name + "_Button",
+                buttonLabel,
+                new Vector2(0f, -112f),
+                new Vector2(size.x - 44f, 54f),
+                accentColor,
+                font
+            );
+            btn.onClick.AddListener(onClick);
         }
 
         private void EnsureCustomizationUI()

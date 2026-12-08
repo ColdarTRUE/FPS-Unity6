@@ -46,6 +46,15 @@ public class WaveManager : MonoBehaviour
     public GameObject weaponCratePrefab;
     public Vector3 crateSpawnPosition = new Vector3(0f, 0.5f, 0f);
 
+    [Header("Tryb Otwartego Świata (OpenWorldScene)")]
+    [Tooltip("Gdy włączone, zombie spawnowane są w pierścieniu wokół gracza z limitem aktywnych wrogów, a skrzynie pojawiają się w wielu punktach mapy.")]
+    public bool openWorldMode = false;
+    public float openWorldMinSpawnRadius = 22f;
+    public float openWorldMaxSpawnRadius = 56f;
+    public int openWorldMaxActiveZombies = 28;
+    public Transform[] openWorldCratePoints;
+    public int openWorldInitialCrates = 5;
+
     [Header("Rodzaje Zombie (odblokowywane z rundami)")]
     public List<ZombieTypeEntry> zombieTypes = new List<ZombieTypeEntry>();
 
@@ -61,6 +70,7 @@ public class WaveManager : MonoBehaviour
     public int CurrentRound { get; private set; } = 0;
     public int ZombiesRemaining { get; private set; } = 0;
     private bool _crateOpenedThisBreak;
+    private int _activeZombiesAlive = 0;
 
     public void NotifyWeaponCrateOpened()
     {
@@ -84,6 +94,8 @@ public class WaveManager : MonoBehaviour
     private void Start()
     {
         UpdateHUD();
+        if (openWorldMode)
+            SpawnOpenWorldInitialCrates();
         StartCoroutine(WaveLoopRoutine());
     }
 
@@ -159,6 +171,17 @@ public class WaveManager : MonoBehaviour
                 if (playerStats != null && playerStats.IsDead)
                     yield break;
 
+                // W otwartym świecie pilnujemy limitu jednocześnie aktywnych zombie dla wysokiej płynności FPS
+                if (openWorldMode && openWorldMaxActiveZombies > 0)
+                {
+                    while (_activeZombiesAlive >= openWorldMaxActiveZombies)
+                    {
+                        if (playerStats != null && playerStats.IsDead)
+                            yield break;
+                        yield return new WaitForSeconds(0.35f);
+                    }
+                }
+
                 ZombieEnemy chosenPrefab = PickWeightedRandomPrefab(unlockedTypes);
                 SpawnSingleZombie(chosenPrefab, hpMultiplier, damageMultiplier);
 
@@ -182,6 +205,17 @@ public class WaveManager : MonoBehaviour
         if (weaponCratePrefab == null)
             return;
 
+        if (openWorldMode && openWorldCratePoints != null && openWorldCratePoints.Length > 0)
+        {
+            // W otwartym świecie wybieramy punkt najbliżej gracza (lub losowy z dostępnych)
+            Transform chosen = PickOpenWorldCratePointNearPlayer();
+            if (chosen != null)
+            {
+                Instantiate(weaponCratePrefab, chosen.position, chosen.rotation);
+                return;
+            }
+        }
+
         Vector3 pos = crateSpawnPosition;
         if (NavMesh.SamplePosition(pos, out NavMeshHit navHit, 6f, NavMesh.AllAreas))
         {
@@ -190,6 +224,50 @@ public class WaveManager : MonoBehaviour
         }
 
         Instantiate(weaponCratePrefab, pos, Quaternion.identity);
+    }
+
+    private void SpawnOpenWorldInitialCrates()
+    {
+        if (weaponCratePrefab == null || openWorldCratePoints == null || openWorldCratePoints.Length == 0)
+            return;
+
+        List<Transform> pool = new List<Transform>();
+        for (int i = 0; i < openWorldCratePoints.Length; i++)
+        {
+            if (openWorldCratePoints[i] != null)
+                pool.Add(openWorldCratePoints[i]);
+        }
+
+        int count = Mathf.Clamp(openWorldInitialCrates, 0, pool.Count);
+        for (int i = 0; i < count; i++)
+        {
+            int idx = UnityEngine.Random.Range(0, pool.Count);
+            Transform pt = pool[idx];
+            pool.RemoveAt(idx);
+            Instantiate(weaponCratePrefab, pt.position, pt.rotation);
+        }
+    }
+
+    private Transform PickOpenWorldCratePointNearPlayer()
+    {
+        if (openWorldCratePoints == null || openWorldCratePoints.Length == 0)
+            return null;
+
+        Vector3 refPos = playerStats != null ? playerStats.transform.position : Vector3.zero;
+        Transform best = null;
+        float bestDistSq = float.MaxValue;
+        for (int i = 0; i < openWorldCratePoints.Length; i++)
+        {
+            Transform pt = openWorldCratePoints[i];
+            if (pt == null) continue;
+            float dSq = (pt.position - refPos).sqrMagnitude;
+            if (dSq < bestDistSq && dSq > 9f)
+            {
+                bestDistSq = dSq;
+                best = pt;
+            }
+        }
+        return best != null ? best : openWorldCratePoints[UnityEngine.Random.Range(0, openWorldCratePoints.Length)];
     }
 
     private void SpawnSingleZombie(ZombieEnemy prefab, float hpMultiplier, float damageMultiplier)
@@ -203,17 +281,60 @@ public class WaveManager : MonoBehaviour
         Vector3 targetSpawnPos = GetRandomSpawnPosition();
 
         // Dopasowanie punktu spawnu do wypieczonego NavMesha, aby agent nie zgłaszał błędu
-        if (NavMesh.SamplePosition(targetSpawnPos, out NavMeshHit navHit, 8f, NavMesh.AllAreas))
+        float sampleRadius = openWorldMode ? 18f : 8f;
+        if (NavMesh.SamplePosition(targetSpawnPos, out NavMeshHit navHit, sampleRadius, NavMesh.AllAreas))
         {
             targetSpawnPos = navHit.position;
         }
 
         ZombieEnemy instance = Instantiate(prefab, targetSpawnPos, Quaternion.identity);
+        _activeZombiesAlive++;
         instance.InitializeForWave(hpMultiplier, damageMultiplier, this, playerStats);
     }
 
     private Vector3 GetRandomSpawnPosition()
     {
+        if (openWorldMode && playerStats != null)
+        {
+            Vector3 playerPos = playerStats.transform.position;
+            float minSq = openWorldMinSpawnRadius * openWorldMinSpawnRadius;
+            float maxSq = openWorldMaxSpawnRadius * openWorldMaxSpawnRadius;
+
+            // 1. Preferujemy zdefiniowane punkty spawnu w sensownym pierścieniu wokół gracza
+            if (spawnPoints != null && spawnPoints.Length > 0)
+            {
+                List<Transform> inRing = new List<Transform>();
+                for (int i = 0; i < spawnPoints.Length; i++)
+                {
+                    Transform sp = spawnPoints[i];
+                    if (sp == null) continue;
+                    float dSq = (sp.position - playerPos).sqrMagnitude;
+                    if (dSq >= minSq && dSq <= maxSq)
+                        inRing.Add(sp);
+                }
+
+                if (inRing.Count > 0)
+                {
+                    Transform chosen = inRing[UnityEngine.Random.Range(0, inRing.Count)];
+                    Vector2 jitter = UnityEngine.Random.insideUnitCircle * 2.5f;
+                    return chosen.position + new Vector3(jitter.x, 0f, jitter.y);
+                }
+            }
+
+            // 2. Losowy punkt na pierścieniu wokół gracza na wypieczonym NavMeshu
+            for (int attempt = 0; attempt < 10; attempt++)
+            {
+                float angle = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+                float dist = UnityEngine.Random.Range(openWorldMinSpawnRadius, openWorldMaxSpawnRadius);
+                Vector3 candidate = playerPos + new Vector3(Mathf.Cos(angle) * dist, 8f, Mathf.Sin(angle) * dist);
+                if (NavMesh.SamplePosition(candidate, out NavMeshHit hit, 18f, NavMesh.AllAreas))
+                {
+                    if ((hit.position - playerPos).sqrMagnitude >= minSq * 0.65f)
+                        return hit.position;
+                }
+            }
+        }
+
         if (spawnPoints != null && spawnPoints.Length > 0)
         {
             Transform point = spawnPoints[UnityEngine.Random.Range(0, spawnPoints.Length)];
@@ -226,8 +347,8 @@ public class WaveManager : MonoBehaviour
         }
 
         // Tryb awaryjny, gdy nie przypisano spawnPoints: krawędź okręgu wokół środka areny
-        float angle = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
-        return new Vector3(Mathf.Cos(angle) * fallbackArenaRadius, 0f, Mathf.Sin(angle) * fallbackArenaRadius);
+        float fallbackAngle = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+        return new Vector3(Mathf.Cos(fallbackAngle) * fallbackArenaRadius, 0f, Mathf.Sin(fallbackAngle) * fallbackArenaRadius);
     }
 
     private List<ZombieTypeEntry> GetUnlockedZombieTypes(int round)
@@ -270,6 +391,7 @@ public class WaveManager : MonoBehaviour
     /// </summary>
     public void NotifyZombieDied()
     {
+        _activeZombiesAlive = Mathf.Max(0, _activeZombiesAlive - 1);
         ZombiesRemaining = Mathf.Max(0, ZombiesRemaining - 1);
         UpdateHUD();
     }
