@@ -70,6 +70,10 @@ public class UpgradeManager : MonoBehaviour
     public Button rerollButton;
     public TMP_Text rerollButtonText;
 
+    [Header("Dźwięk awansu poziomu (Level Up)")]
+    public AudioClip levelUpClip;
+    [SerializeField] private AudioSource levelUpAudioSource;
+
     [Header("Referencje Gracza i Broni (auto-wyszukiwane jeśli puste)")]
     public PlayerStats playerStats;
     public WeaponController weaponController;
@@ -123,6 +127,13 @@ public class UpgradeManager : MonoBehaviour
 
         if (playerInteractor == null)
             playerInteractor = FindAnyObjectByType<PlayerInteractor>();
+
+        if (levelUpAudioSource == null)
+        {
+            levelUpAudioSource = gameObject.AddComponent<AudioSource>();
+            levelUpAudioSource.playOnAwake = false;
+            levelUpAudioSource.spatialBlend = 0f;
+        }
 
         _maxRerollsThisRun = PlayerProgression.GetMaxRerollsPerRun();
         _remainingRerolls = _maxRerollsThisRun;
@@ -228,6 +239,11 @@ public class UpgradeManager : MonoBehaviour
 
         DrawThreeUniqueCards();
         UpdateRerollButtonUI();
+
+        if (levelUpClip != null && levelUpAudioSource != null)
+        {
+            levelUpAudioSource.PlayOneShot(levelUpClip, 0.85f);
+        }
 
         if (upgradePanel != null)
             upgradePanel.SetActive(true);

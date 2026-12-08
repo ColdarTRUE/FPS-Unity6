@@ -91,8 +91,8 @@ public class WeaponController : MonoBehaviour
     public float tracerWidth = 0.025f;
     public float muzzleFlashDuration = 0.045f;
     public Color muzzleFlashColor = new Color(1f, 0.72f, 0.18f, 1f);
-    public int maxImpactMarksPool = 20;
-    public float impactMarkLifetime = 6.0f;
+    public int maxImpactMarksPool = 25;
+    public float impactMarkLifetime = 8.0f;
 
     [Header("Dźwięki Broni")]
     public AudioSource weaponAudioSource;
@@ -484,6 +484,7 @@ public class WeaponController : MonoBehaviour
             ZombieEnemy zombie = candidates[i];
             bool killed = zombie.TakeDamage(meleeDamage);
             DamageNumberPopup.Spawn(zombie.transform.position + Vector3.up * 1.5f, meleeDamage, meleeDamageColor, 1.1f);
+            HitmarkerUI.ShowHit(isHeadshot: false, isKill: killed);
 
             if (!killed)
             {
@@ -658,6 +659,7 @@ public class WeaponController : MonoBehaviour
 
                     float finalDamage = isHeadshot ? damage * headshotMultiplier : damage;
                     bool killed = zombie.TakeDamage(finalDamage);
+                    HitmarkerUI.ShowHit(isHeadshot, killed);
 
                     if (isHeadshot)
                     {
