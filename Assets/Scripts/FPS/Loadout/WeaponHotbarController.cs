@@ -22,6 +22,8 @@ namespace FPS.Systems
 
         [Header("Punkt podpięcia modelu broni w kamerze")]
         [SerializeField] private Transform weaponHolder;
+        [Tooltip("Opcjonalny prefab dłoni / przedramienia FPP podpinany automatycznie do aktywnej broni i pałki.")]
+        [SerializeField] private GameObject fppArmPrefab;
 
         [Header("Referencje (auto-wyszukiwane jeśli puste)")]
         [SerializeField] private PlayerStats playerStats;
@@ -199,6 +201,27 @@ namespace FPS.Systems
                 _currentViewModel = Instantiate(data.viewModelPrefab, weaponHolder);
                 _currentViewModel.transform.localPosition = Vector3.zero;
                 _currentViewModel.transform.localRotation = Quaternion.identity;
+
+                // Podpinamy widoczną dłoń i przedramię FPP zsynchronizowane z ruchem broni/pałki
+                if (fppArmPrefab != null)
+                {
+                    GameObject arm = Instantiate(fppArmPrefab, _currentViewModel.transform);
+                    arm.name = "Player_FPP_Arm_Instance";
+                    if (data.slotType == HotbarSlotType.MeleeWeapon)
+                    {
+                        arm.transform.localPosition = new Vector3(0.01f, 0.02f, -0.01f);
+                        arm.transform.localRotation = Quaternion.Euler(14f, 0f, -6f);
+                    }
+                    else
+                    {
+                        arm.transform.localPosition = Vector3.zero;
+                        arm.transform.localRotation = Quaternion.identity;
+                    }
+                    arm.transform.localScale = Vector3.one;
+
+                    foreach (Collider col in arm.GetComponentsInChildren<Collider>(true))
+                        Destroy(col);
+                }
 
                 foreach (Transform t in _currentViewModel.GetComponentsInChildren<Transform>(true))
                 {

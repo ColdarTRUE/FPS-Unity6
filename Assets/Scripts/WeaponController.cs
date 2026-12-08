@@ -399,63 +399,103 @@ public class WeaponController : MonoBehaviour
             : null;
         if (vm == null) return;
 
-        // Osobna sekwencja przeładowania dla Karabinu i Pistoletu:
-        // 0..0.25 = przechylenie/opuszczenie, 0.25..0.68 = wymiana magazynka, 0.68..0.85 = szarpnięcie zamka, 0.85..1 = powrót
+        // Wielofazowy, naturalny łuk przeładowania (SmoothStep + wyraźne fazy bez sztywnego przesunięcia góra-dół):
+        // 1) 0.00..0.20: uniesienie i odchylenie broni po łuku
+        // 2) 0.20..0.44: wyjęcie pustego magazynka (szarpnięcie w dół)
+        // 3) 0.44..0.68: wsunięcie i dobicie nowego magazynka (zdecydowany impuls w górę)
+        // 4) 0.68..0.85: przeładowanie zamka / suwadła (cofnięcie + zwolnienie)
+        // 5) 0.85..1.00: powrót na celownik z lekkim wyhamowaniem (overshoot & settle)
         Vector3 pos;
         Vector3 euler;
 
         if (isRifle)
         {
-            if (t < 0.25f)
+            Vector3 tiltPos = new Vector3(-0.055f, -0.085f, -0.045f);
+            Vector3 tiltRot = new Vector3(22f, 18f, -38f);
+
+            if (t < 0.20f)
             {
-                float k = t / 0.25f;
-                pos = Vector3.Lerp(Vector3.zero, new Vector3(-0.04f, -0.10f, -0.04f), k);
-                euler = Vector3.Lerp(Vector3.zero, new Vector3(24f, 14f, -34f), k);
+                float k = Mathf.SmoothStep(0f, 1f, t / 0.20f);
+                float arcY = Mathf.Sin(k * Mathf.PI) * 0.025f;
+                pos = Vector3.Lerp(Vector3.zero, tiltPos, k) + new Vector3(0f, arcY, 0f);
+                euler = Vector3.Lerp(Vector3.zero, tiltRot, k);
+            }
+            else if (t < 0.44f)
+            {
+                float k = (t - 0.20f) / 0.24f;
+                float pull = Mathf.Sin(Mathf.SmoothStep(0f, 1f, k) * Mathf.PI);
+                pos = tiltPos + new Vector3(-0.015f * pull, -0.065f * pull, 0.012f * pull);
+                euler = tiltRot + new Vector3(10f * pull, -4f * pull, -8f * pull);
             }
             else if (t < 0.68f)
             {
-                float dip = Mathf.Sin(((t - 0.25f) / 0.43f) * Mathf.PI);
-                pos = new Vector3(-0.04f, -0.10f - dip * 0.06f, -0.04f);
-                euler = new Vector3(24f + dip * 8f, 14f, -34f);
+                float k = (t - 0.44f) / 0.24f;
+                float seat = Mathf.Sin(Mathf.SmoothStep(0f, 1f, k) * Mathf.PI);
+                float slap = k > 0.55f ? Mathf.Sin(((k - 0.55f) / 0.45f) * Mathf.PI) : 0f;
+                pos = tiltPos + new Vector3(0.01f * seat, -0.035f * (1f - seat) + 0.032f * slap, -0.01f * slap);
+                euler = tiltRot + new Vector3(-12f * slap, 6f * seat, 10f * slap);
             }
             else if (t < 0.85f)
             {
-                float rack = Mathf.Sin(((t - 0.68f) / 0.17f) * Mathf.PI);
-                pos = new Vector3(-0.02f, -0.05f, -0.03f - rack * 0.055f);
-                euler = new Vector3(12f - rack * 10f, 6f, -16f);
+                float k = (t - 0.68f) / 0.17f;
+                float rack = Mathf.Sin(k * Mathf.PI);
+                Vector3 preReadyPos = new Vector3(-0.022f, -0.035f, -0.025f);
+                Vector3 preReadyRot = new Vector3(8f, 6f, -14f);
+                pos = Vector3.Lerp(tiltPos, preReadyPos, Mathf.SmoothStep(0f, 1f, k)) + new Vector3(0.012f * rack, 0.015f * rack, -0.055f * rack);
+                euler = Vector3.Lerp(tiltRot, preReadyRot, Mathf.SmoothStep(0f, 1f, k)) + new Vector3(-11f * rack, -6f * rack, 8f * rack);
             }
             else
             {
                 float k = (t - 0.85f) / 0.15f;
-                pos = Vector3.Lerp(new Vector3(-0.02f, -0.05f, -0.03f), Vector3.zero, k);
-                euler = Vector3.Lerp(new Vector3(12f, 6f, -16f), Vector3.zero, k);
+                float settle = Mathf.SmoothStep(0f, 1f, k);
+                float overshoot = Mathf.Sin(k * Mathf.PI) * 0.010f;
+                pos = Vector3.Lerp(new Vector3(-0.022f, -0.035f, -0.025f), Vector3.zero, settle) + new Vector3(0f, overshoot, 0f);
+                euler = Vector3.Lerp(new Vector3(8f, 6f, -14f), Vector3.zero, settle) + new Vector3(-2.5f * Mathf.Sin(k * Mathf.PI), 0f, 0f);
             }
         }
         else
         {
-            if (t < 0.22f)
+            Vector3 tiltPos = new Vector3(0.030f, -0.078f, -0.028f);
+            Vector3 tiltRot = new Vector3(-20f, -14f, 46f);
+
+            if (t < 0.18f)
             {
-                float k = t / 0.22f;
-                pos = Vector3.Lerp(Vector3.zero, new Vector3(0.02f, -0.09f, -0.02f), k);
-                euler = Vector3.Lerp(Vector3.zero, new Vector3(-22f, -10f, 44f), k);
+                float k = Mathf.SmoothStep(0f, 1f, t / 0.18f);
+                float arcY = Mathf.Sin(k * Mathf.PI) * 0.022f;
+                pos = Vector3.Lerp(Vector3.zero, tiltPos, k) + new Vector3(0f, arcY, 0f);
+                euler = Vector3.Lerp(Vector3.zero, tiltRot, k);
             }
-            else if (t < 0.68f)
+            else if (t < 0.42f)
             {
-                float dip = Mathf.Sin(((t - 0.22f) / 0.46f) * Mathf.PI);
-                pos = new Vector3(0.02f, -0.09f - dip * 0.05f, -0.02f);
-                euler = new Vector3(-22f - dip * 10f, -10f, 44f);
+                float k = (t - 0.18f) / 0.24f;
+                float drop = Mathf.Sin(Mathf.SmoothStep(0f, 1f, k) * Mathf.PI);
+                pos = tiltPos + new Vector3(0.015f * drop, -0.058f * drop, 0.010f * drop);
+                euler = tiltRot + new Vector3(-8f * drop, -5f * drop, 10f * drop);
             }
-            else if (t < 0.86f)
+            else if (t < 0.67f)
             {
-                float slide = Mathf.Sin(((t - 0.68f) / 0.18f) * Mathf.PI);
-                pos = new Vector3(0.01f, -0.03f + slide * 0.03f, -0.02f - slide * 0.04f);
-                euler = new Vector3(-8f - slide * 14f, -4f, 18f);
+                float k = (t - 0.42f) / 0.25f;
+                float insert = Mathf.Sin(Mathf.SmoothStep(0f, 1f, k) * Mathf.PI);
+                float click = k > 0.58f ? Mathf.Sin(((k - 0.58f) / 0.42f) * Mathf.PI) : 0f;
+                pos = tiltPos + new Vector3(-0.012f * insert, -0.025f * (1f - insert) + 0.036f * click, -0.008f * click);
+                euler = tiltRot + new Vector3(-14f * click, 6f * click, -10f * click);
+            }
+            else if (t < 0.85f)
+            {
+                float k = (t - 0.67f) / 0.18f;
+                float slide = Mathf.Sin(k * Mathf.PI);
+                Vector3 preReadyPos = new Vector3(0.012f, -0.024f, -0.018f);
+                Vector3 preReadyRot = new Vector3(-6f, -4f, 14f);
+                pos = Vector3.Lerp(tiltPos, preReadyPos, Mathf.SmoothStep(0f, 1f, k)) + new Vector3(-0.01f * slide, 0.024f * slide, -0.048f * slide);
+                euler = Vector3.Lerp(tiltRot, preReadyRot, Mathf.SmoothStep(0f, 1f, k)) + new Vector3(-15f * slide, 4f * slide, -8f * slide);
             }
             else
             {
-                float k = (t - 0.86f) / 0.14f;
-                pos = Vector3.Lerp(new Vector3(0.01f, -0.03f, -0.02f), Vector3.zero, k);
-                euler = Vector3.Lerp(new Vector3(-8f, -4f, 18f), Vector3.zero, k);
+                float k = (t - 0.85f) / 0.15f;
+                float settle = Mathf.SmoothStep(0f, 1f, k);
+                float overshoot = Mathf.Sin(k * Mathf.PI) * 0.009f;
+                pos = Vector3.Lerp(new Vector3(0.012f, -0.024f, -0.018f), Vector3.zero, settle) + new Vector3(0f, overshoot, 0f);
+                euler = Vector3.Lerp(new Vector3(-6f, -4f, 14f), Vector3.zero, settle) + new Vector3(-2.0f * Mathf.Sin(k * Mathf.PI), 0f, 0f);
             }
         }
 
@@ -647,37 +687,80 @@ public class WeaponController : MonoBehaviour
         if (vm == null)
             yield break;
 
+        // 3-fazowy, naturalny zamach pałką po łuku:
+        // 1) Naciągnięcie (wind-up): odchylenie w prawo-górę i cofnięcie
+        // 2) Dynamiczne cięcie po przekątnej (strike): szybki łuk w lewo-dół-przód
+        // 3) Wyhamowanie i miękki powrót (follow-through & recovery)
+        Vector3 startPos = vm.localPosition;
         Quaternion startRot = Quaternion.identity;
-        Quaternion swingRot = Quaternion.Euler(52f, -38f, 22f);
-        Vector3 startPos = Vector3.zero;
-        Vector3 swingPos = new Vector3(-0.14f, -0.06f, 0.16f);
 
+        Vector3 windupPos = new Vector3(0.095f, 0.065f, -0.065f);
+        Quaternion windupRot = Quaternion.Euler(-28f, 24f, -26f);
+
+        Vector3 strikePos = new Vector3(-0.185f, -0.095f, 0.165f);
+        Quaternion strikeRot = Quaternion.Euler(58f, -54f, 38f);
+
+        Vector3 followPos = new Vector3(-0.215f, -0.125f, 0.120f);
+        Quaternion followRot = Quaternion.Euler(66f, -62f, 44f);
+
+        // Faza 1: Wind-up (0.075 s)
         float t = 0f;
-        const float strikeTime = 0.09f;
-        while (t < strikeTime && vm != null)
+        const float windupTime = 0.075f;
+        while (t < windupTime && vm != null)
         {
             t += Time.deltaTime;
-            float k = Mathf.Clamp01(t / strikeTime);
-            vm.localRotation = Quaternion.Slerp(startRot, swingRot, k);
-            vm.localPosition = Vector3.Lerp(startPos, swingPos, k);
+            float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / windupTime));
+            vm.localPosition = Vector3.Lerp(startPos, windupPos, k);
+            vm.localRotation = Quaternion.Slerp(startRot, windupRot, k);
             yield return null;
         }
 
+        // Faza 2: Strike po łuku (0.105 s)
         t = 0f;
-        const float returnTime = 0.16f;
+        const float strikeTime = 0.105f;
+        while (t < strikeTime && vm != null)
+        {
+            t += Time.deltaTime;
+            float raw = Mathf.Clamp01(t / strikeTime);
+            // Krzywa przyspieszenia na początku i mocnego uderzenia w 2. połowie
+            float k = raw < 0.5f ? 2f * raw * raw : 1f - Mathf.Pow(-2f * raw + 2f, 2f) * 0.5f;
+            float arcForward = Mathf.Sin(raw * Mathf.PI) * 0.075f;
+            float arcUp = Mathf.Sin(raw * Mathf.PI) * 0.030f;
+            vm.localPosition = Vector3.Lerp(windupPos, strikePos, k) + new Vector3(0f, arcUp, arcForward);
+            vm.localRotation = Quaternion.Slerp(windupRot, strikeRot, k);
+            yield return null;
+        }
+
+        // Faza 3a: Krótkie wyhamowanie po ciosie (0.065 s)
+        t = 0f;
+        const float followTime = 0.065f;
+        while (t < followTime && vm != null)
+        {
+            t += Time.deltaTime;
+            float k = 1f - Mathf.Pow(1f - Mathf.Clamp01(t / followTime), 2f);
+            vm.localPosition = Vector3.Lerp(strikePos, followPos, k);
+            vm.localRotation = Quaternion.Slerp(strikeRot, followRot, k);
+            yield return null;
+        }
+
+        // Faza 3b: Płynny powrót do spoczynku (0.20 s)
+        t = 0f;
+        const float returnTime = 0.20f;
         while (t < returnTime && vm != null)
         {
             t += Time.deltaTime;
-            float k = Mathf.Clamp01(t / returnTime);
-            vm.localRotation = Quaternion.Slerp(swingRot, startRot, k);
-            vm.localPosition = Vector3.Lerp(swingPos, startPos, k);
+            float raw = Mathf.Clamp01(t / returnTime);
+            float k = Mathf.SmoothStep(0f, 1f, raw);
+            float returnArcY = -Mathf.Sin(raw * Mathf.PI) * 0.020f;
+            vm.localPosition = Vector3.Lerp(followPos, Vector3.zero, k) + new Vector3(0f, returnArcY, 0f);
+            vm.localRotation = Quaternion.Slerp(followRot, startRot, k);
             yield return null;
         }
 
         if (vm != null)
         {
             vm.localRotation = startRot;
-            vm.localPosition = startPos;
+            vm.localPosition = Vector3.zero;
         }
         _meleeSwingCoroutine = null;
     }

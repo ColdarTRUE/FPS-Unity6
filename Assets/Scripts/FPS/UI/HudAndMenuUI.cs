@@ -23,6 +23,7 @@ namespace FPS.Systems.UI
         [SerializeField] private AmmoPool ammoPool;
         [SerializeField] private UpgradeManager upgradeManager;
         [SerializeField] private TrapUpgradeStats trapUpgradeStats;
+        [SerializeField] private PlayerStats playerStats;
 
         [Header("HUD: Pasek broni 1–5, Amunicja, Inspekcja pułapki i prompt podnoszenia")]
         [SerializeField] private HotbarWeaponSlotUI[] weaponSlotUIs = new HotbarWeaponSlotUI[WeaponHotbarController.HotbarSize];
@@ -67,6 +68,7 @@ namespace FPS.Systems.UI
             if (ammoPool == null) ammoPool = FindAnyObjectByType<AmmoPool>();
             if (upgradeManager == null) upgradeManager = FindAnyObjectByType<UpgradeManager>();
             if (trapUpgradeStats == null) trapUpgradeStats = FindAnyObjectByType<TrapUpgradeStats>();
+            if (playerStats == null) playerStats = FindAnyObjectByType<PlayerStats>();
 
             if (inventoryTabButton != null)
                 inventoryTabButton.onClick.AddListener(ShowInventoryTab);
@@ -110,6 +112,9 @@ namespace FPS.Systems.UI
                 upgradeManager.OnUpgradesChanged += RefreshUpgradesTabUI;
                 upgradeManager.OnUpgradeScreenToggled += HandleUpgradeScreenToggled;
             }
+
+            if (playerStats != null)
+                playerStats.OnPlayerDied += HandlePlayerDied;
         }
 
         private void OnDisable()
@@ -144,6 +149,9 @@ namespace FPS.Systems.UI
                 upgradeManager.OnUpgradesChanged -= RefreshUpgradesTabUI;
                 upgradeManager.OnUpgradeScreenToggled -= HandleUpgradeScreenToggled;
             }
+
+            if (playerStats != null)
+                playerStats.OnPlayerDied -= HandlePlayerDied;
         }
 
         private void Start()
@@ -224,8 +232,48 @@ namespace FPS.Systems.UI
             }
         }
 
+        private void HandlePlayerDied()
+        {
+            if (interactPromptText != null)
+                interactPromptText.gameObject.SetActive(false);
+
+            if (trapInspectPanel != null)
+                trapInspectPanel.SetActive(false);
+
+            if (tabMenuRoot != null)
+                tabMenuRoot.SetActive(false);
+
+            if (mainHudElementsToHideOnUpgrade != null)
+            {
+                for (int i = 0; i < mainHudElementsToHideOnUpgrade.Length; i++)
+                {
+                    if (mainHudElementsToHideOnUpgrade[i] != null)
+                        mainHudElementsToHideOnUpgrade[i].SetActive(false);
+                }
+            }
+
+            // Ukrywamy także ewentualne dodatkowe elementy HUD na głównym Canvasie (poza GameOverPanel)
+            Canvas parentCanvas = GetComponentInParent<Canvas>();
+            if (parentCanvas != null)
+            {
+                Transform canvasT = parentCanvas.transform;
+                for (int i = 0; i < canvasT.childCount; i++)
+                {
+                    GameObject child = canvasT.GetChild(i).gameObject;
+                    if (playerStats != null && playerStats.gameOverPanel != null && child == playerStats.gameOverPanel)
+                        continue;
+                    if (child.name == "GameOverPanel")
+                        continue;
+
+                    child.SetActive(false);
+                }
+            }
+        }
+
         private void HandleUpgradeScreenToggled(bool isOpen)
         {
+            if (playerStats != null && playerStats.IsDead)
+                return;
             if (isOpen)
             {
                 if (interactPromptText != null)
@@ -384,6 +432,7 @@ namespace FPS.Systems.UI
                 return;
 
             bool blockedByMenu = UpgradeManager.IsUpgradeScreenOpen
+                || (playerStats != null && playerStats.IsDead)
                 || (hotbarController != null && hotbarController.IsInventoryMenuOpen);
             bool hasText = !blockedByMenu && !string.IsNullOrEmpty(prompt);
             interactPromptText.gameObject.SetActive(hasText);
@@ -393,6 +442,7 @@ namespace FPS.Systems.UI
         private void HandleTrapInspectChanged(string inspectInfo)
         {
             bool blockedByMenu = UpgradeManager.IsUpgradeScreenOpen
+                || (playerStats != null && playerStats.IsDead)
                 || (hotbarController != null && hotbarController.IsInventoryMenuOpen);
             bool hasInfo = !blockedByMenu && !string.IsNullOrEmpty(inspectInfo);
             if (trapInspectPanel != null)

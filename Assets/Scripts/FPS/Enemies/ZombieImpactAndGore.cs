@@ -173,9 +173,9 @@ namespace FPS.Systems
         {
             Vector3 dir = hitDirection.sqrMagnitude > 0.001f ? hitDirection.normalized : transform.forward;
 
-            // 1. Krew (bryzg cząsteczkowy + płynnie zanikająca plama na podłożu)
+            // 1. Krew (bryzg cząsteczkowy + plama ściśle przylegająca do podłoża lub ściany — zero lewitowania)
             SpawnBloodSpray(hitPoint, dir, isMelee || isHeadshot ? 16 : 10);
-            SpawnBloodFloorDecal(hitPoint);
+            SpawnBloodSurfaceDecal(hitPoint, dir);
 
             // 2. Lekkie wgniecenie mesha w miejscu trafienia (pałka i broń palna)
             float dentRadius = isMelee ? 0.30f : 0.20f;
@@ -414,18 +414,117 @@ namespace FPS.Systems
             Destroy(go, 0.85f);
         }
 
-        private void SpawnBloodFloorDecal(Vector3 hitPoint)
+        private static bool IsValidBloodSurface(Collider col)
+        {
+            if (col == null || col.isTrigger)
+                return false;
+
+            if (col.CompareTag("Player") || col.GetComponentInParent<PlayerStats>() != null)
+                return false;
+
+            if (col.GetComponentInParent<ZombieEnemy>() != null)
+                return false;
+
+            // Ignorujemy dynamiczne obiekty (np. oderwane kończyny Detached_* z Rigidbody), pułapki i pickupy
+            if (col.attachedRigidbody != null && !col.attachedRigidbody.isKinematic)
+                return false;
+
+            if (col.GetComponentInParent<WoodenFloorTrap>() != null || col.GetComponentInParent<ElectricWallTrap>() != null)
+                return false;
+
+            if (col.GetComponentInParent<WorldPickup>() != null
+                || col.GetComponentInParent<AmmoPickup>() != null
+                || col.GetComponentInParent<WeaponSupplyCrate>() != null)
+                return false;
+
+            return true;
+        }
+
+        private static bool TryFindStaticSurfaceHit(Vector3 origin, Vector3 direction, float maxDist, out RaycastHit bestHit)
+        {
+            bestHit = default;
+            RaycastHit[] hits = Physics.RaycastAll(origin, direction, maxDist, ~0, QueryTriggerInteraction.Ignore);
+            if (hits == null || hits.Length == 0)
+                return false;
+
+            System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+            for (int i = 0; i < hits.Length; i++)
+            {
+                if (IsValidBloodSurface(hits[i].collider))
+                {
+                    bestHit = hits[i];
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool HasFullSurfaceSupport(Vector3 point, Vector3 normal, float checkRadius)
+        {
+            Vector3 refUp = Mathf.Abs(Vector3.Dot(normal, Vector3.up)) > 0.9f ? Vector3.forward : Vector3.up;
+            Vector3 tangent = Vector3.Cross(normal, refUp).normalized;
+            Vector3 bitangent = Vector3.Cross(normal, tangent).normalized;
+
+            Vector3[] offsets =
+            {
+                tangent * checkRadius,
+                -tangent * checkRadius,
+                bitangent * checkRadius,
+                -bitangent * checkRadius
+            };
+
+            for (int i = 0; i < offsets.Length; i++)
+            {
+                Vector3 probeOrigin = point + offsets[i] + normal * 0.14f;
+                if (!TryFindStaticSurfaceHit(probeOrigin, -normal, 0.28f, out RaycastHit probeHit))
+                    return false;
+
+                if (Vector3.Dot(probeHit.normal, normal) < 0.88f)
+                    return false;
+
+                if (Mathf.Abs(Vector3.Dot(probeHit.point - point, normal)) > 0.055f)
+                    return false;
+            }
+
+            return true;
+        }
+
+        private void SpawnBloodSurfaceDecal(Vector3 hitPoint, Vector3 hitDir)
         {
             EnsureSharedBloodResources();
 
-            if (!Physics.Raycast(hitPoint + Vector3.up * 0.25f, Vector3.down, out RaycastHit floorHit, 3.5f, ~0, QueryTriggerInteraction.Ignore))
-                return;
+            // 1. Plama na podłodze pod miejscem trafienia (sprawdzamy pełne podparcie, aby nic nie wisiało poza krawędzią)
+            if (TryFindStaticSurfaceHit(hitPoint + Vector3.up * 0.35f, Vector3.down, 4.5f, out RaycastHit floorHit))
+            {
+                if (floorHit.normal.y >= 0.75f)
+                {
+                    PlaceValidatedBloodDecal(floorHit.point, floorHit.normal, Random.Range(0.42f, 0.78f));
+                }
+            }
 
-            if (floorHit.collider.GetComponentInParent<ZombieEnemy>() != null || floorHit.collider.CompareTag("Player"))
-                return;
+            // 2. Opcjonalny rozbryzg na pobliskiej ścianie / murze za trafionym zombie
+            Vector3 flatDir = new Vector3(hitDir.x, 0f, hitDir.z);
+            if (flatDir.sqrMagnitude > 0.01f)
+            {
+                flatDir.Normalize();
+                if (TryFindStaticSurfaceHit(hitPoint, flatDir, 2.2f, out RaycastHit wallHit) && Mathf.Abs(wallHit.normal.y) < 0.35f)
+                {
+                    PlaceValidatedBloodDecal(wallHit.point, wallHit.normal, Random.Range(0.36f, 0.62f));
+                }
+            }
+        }
 
-            float size = Random.Range(0.42f, 0.82f);
-            Vector3 scale = new Vector3(size, size * Random.Range(0.75f, 1.2f), 1f);
+        private void PlaceValidatedBloodDecal(Vector3 surfacePoint, Vector3 surfaceNormal, float desiredSize)
+        {
+            float finalSize = desiredSize;
+            if (!HasFullSurfaceSupport(surfacePoint, surfaceNormal, finalSize * 0.44f))
+            {
+                finalSize = 0.30f;
+                if (!HasFullSurfaceSupport(surfacePoint, surfaceNormal, finalSize * 0.44f))
+                    return;
+            }
+
+            Vector3 scale = new Vector3(finalSize, finalSize * Random.Range(0.80f, 1.15f), 1f);
             float now = Time.time;
             float expire = now + BloodDecalLifetime;
             float fadeStart = expire - BloodFadeDuration;
@@ -473,8 +572,8 @@ namespace FPS.Systems
             {
                 entry.obj.transform.localScale = scale;
                 entry.obj.transform.SetPositionAndRotation(
-                    floorHit.point + floorHit.normal * 0.015f,
-                    Quaternion.LookRotation(-floorHit.normal) * Quaternion.Euler(0f, 0f, Random.Range(0f, 360f))
+                    surfacePoint + surfaceNormal * 0.015f,
+                    Quaternion.LookRotation(-surfaceNormal) * Quaternion.Euler(0f, 0f, Random.Range(0f, 360f))
                 );
                 if (entry.renderer != null)
                 {

@@ -1,3 +1,4 @@
+using System;
 using FPS.Systems;
 using StarterAssets;
 using TMPro;
@@ -46,6 +47,7 @@ public class PlayerStats : MonoBehaviour
     public Button mainMenuButton;
 
     public bool IsDead { get; private set; }
+    public event Action OnPlayerDied;
     private float _healFlashUntil;
 
     private void Awake()
@@ -256,8 +258,16 @@ public class PlayerStats : MonoBehaviour
         if (upgradeManager != null)
             upgradeManager.ForceCloseOnDeath();
 
+        if (godmodeIndicatorText != null)
+            godmodeIndicatorText.gameObject.SetActive(false);
+
+        OnPlayerDied?.Invoke();
+
         if (gameOverPanel != null)
+        {
             gameOverPanel.SetActive(true);
+            gameOverPanel.transform.SetAsLastSibling();
+        }
     }
 
     /// <summary>
@@ -304,8 +314,9 @@ public class PlayerStats : MonoBehaviour
 
         if (godmodeIndicatorText != null)
         {
-            godmodeIndicatorText.gameObject.SetActive(isGodmode);
-            if (isGodmode)
+            bool showGod = isGodmode && !IsDead;
+            godmodeIndicatorText.gameObject.SetActive(showGod);
+            if (showGod)
                 godmodeIndicatorText.text = "GODMODE: ON";
         }
     }

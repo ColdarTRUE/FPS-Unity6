@@ -42,6 +42,7 @@ namespace FPS.Systems
         [SerializeField] private WeaponHotbarController hotbarController;
         [SerializeField] private TrapUpgradeStats trapUpgradeStats;
 
+        private PlayerStats _playerStats;
         private WorldPickup _focusedPickup;
         private AmmoPickup _focusedAmmoPickup;
         private WeaponSupplyCrate _focusedCrate;
@@ -74,8 +75,12 @@ namespace FPS.Systems
 
             if (playerBodyTransform == null)
             {
-                PlayerStats ps = FindAnyObjectByType<PlayerStats>();
-                playerBodyTransform = ps != null ? ps.transform : transform;
+                _playerStats = FindAnyObjectByType<PlayerStats>();
+                playerBodyTransform = _playerStats != null ? _playerStats.transform : transform;
+            }
+            else
+            {
+                _playerStats = FindAnyObjectByType<PlayerStats>();
             }
 
             if (resourceInventory == null)
@@ -116,7 +121,8 @@ namespace FPS.Systems
         private void Update()
         {
             bool menuBlocking = (hotbarController != null && hotbarController.IsInventoryMenuOpen)
-                || UpgradeManager.IsUpgradeScreenOpen;
+                || UpgradeManager.IsUpgradeScreenOpen
+                || (_playerStats != null && _playerStats.IsDead);
 
             if (menuBlocking)
             {
