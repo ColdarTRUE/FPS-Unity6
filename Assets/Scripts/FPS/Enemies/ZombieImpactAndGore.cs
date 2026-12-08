@@ -40,6 +40,38 @@ namespace FPS.Systems
         private static Material s_bloodDecalMat;
         private static PhysicsMaterial s_limbPhysMat;
         private static MaterialPropertyBlock s_decalPropBlock;
+        private static Collider[] s_cachedPlayerColliders;
+
+        private static void IgnorePlayerCollisions(Collider limbCollider)
+        {
+            if (limbCollider == null)
+                return;
+
+            if (s_cachedPlayerColliders == null || s_cachedPlayerColliders.Length == 0 || s_cachedPlayerColliders[0] == null)
+            {
+                PlayerStats ps = FindAnyObjectByType<PlayerStats>();
+                if (ps != null)
+                {
+                    s_cachedPlayerColliders = ps.GetComponentsInChildren<Collider>(true);
+                }
+                else
+                {
+                    GameObject playerObj = GameObject.FindWithTag("Player");
+                    if (playerObj != null)
+                        s_cachedPlayerColliders = playerObj.GetComponentsInChildren<Collider>(true);
+                }
+            }
+
+            if (s_cachedPlayerColliders == null)
+                return;
+
+            for (int i = 0; i < s_cachedPlayerColliders.Length; i++)
+            {
+                Collider playerCol = s_cachedPlayerColliders[i];
+                if (playerCol != null && playerCol != limbCollider)
+                    Physics.IgnoreCollision(limbCollider, playerCol, true);
+            }
+        }
 
         private readonly Dictionary<MeshFilter, Mesh> _clonedMeshes = new Dictionary<MeshFilter, Mesh>();
         private readonly Dictionary<MeshFilter, Vector3[]> _originalVertices = new Dictionary<MeshFilter, Vector3[]>();
@@ -308,6 +340,10 @@ namespace FPS.Systems
                 bc.size = new Vector3(0.22f, 0.28f, 0.22f);
             }
             bc.sharedMaterial = s_limbPhysMat;
+
+            // Gracz nigdy nie koliduje ani nie blokuje się o oderwane kończyny (nadal odbijają się od podłoża i ścian areny)
+            foreach (Collider limbCol in limb.GetComponentsInChildren<Collider>(true))
+                IgnorePlayerCollisions(limbCol);
 
             // Ciągła detekcja kolizji + tłumienie: kończyna nie przenika przez podłogę ani ściany areny
             Rigidbody rb = limb.GetComponent<Rigidbody>();

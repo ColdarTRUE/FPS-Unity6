@@ -42,6 +42,15 @@ public class UpgradeManager : MonoBehaviour
         MeleeStun
     }
 
+    public enum UpgradeRarity
+    {
+        Common,     // Szara (powszechna)
+        Uncommon,   // Zielona (niepospolita)
+        Rare,       // Niebieska (rzadka)
+        Epic,       // Fioletowa (epicka)
+        Legendary   // Czerwona (legendarna)
+    }
+
     [Serializable]
     public class UpgradeCardData
     {
@@ -50,6 +59,7 @@ public class UpgradeManager : MonoBehaviour
         public string description;
         public UpgradeType type;
         public float value;
+        public UpgradeRarity rarity = UpgradeRarity.Common;
     }
 
     public class AcquiredRunUpgrade
@@ -317,14 +327,26 @@ public class UpgradeManager : MonoBehaviour
             int randomIndex = UnityEngine.Random.Range(i, poolCopy.Count);
             (poolCopy[i], poolCopy[randomIndex]) = (poolCopy[randomIndex], poolCopy[i]);
 
-            UpgradeCardData card = poolCopy[i];
-            _currentOfferedCards[i] = card;
+            UpgradeRarity rolledRarity = RollUpgradeRarity();
+            UpgradeCardData offered = CreateScaledOfferedCard(poolCopy[i], rolledRarity);
+            _currentOfferedCards[i] = offered;
 
             if (cardButtons[i] != null)
+            {
                 cardButtons[i].gameObject.SetActive(true);
+                ApplyRarityVisualToCardButton(cardButtons[i], rolledRarity);
+            }
 
             if (cardTexts[i] != null)
-                cardTexts[i].text = $"<b>{card.title}</b>\n<size=75%>{card.description}</size>";
+            {
+                string rarityLabel = GetRarityDisplayName(rolledRarity);
+                string rarityHex = GetRarityHexColor(rolledRarity);
+                cardTexts[i].color = Color.white;
+                cardTexts[i].text =
+                    $"<size=72%><color={rarityHex}><b>[{rarityLabel}]</b></color></size>\n" +
+                    $"<b>{offered.title}</b>\n" +
+                    $"<size=72%><color=#E2E8F0>{offered.description}</color></size>";
+            }
         }
 
         for (int i = cardsToDraw; i < cardButtons.Length; i++)
@@ -499,6 +521,275 @@ public class UpgradeManager : MonoBehaviour
         }
 
         OnUpgradesChanged?.Invoke();
+    }
+
+    private static UpgradeRarity RollUpgradeRarity()
+    {
+        // Wagi losowania: Szara 42%, Zielona 28%, Niebieska 16%, Fioletowa 10%, Czerwona 4%
+        float roll = UnityEngine.Random.value * 100f;
+        if (roll < 42f) return UpgradeRarity.Common;
+        if (roll < 70f) return UpgradeRarity.Uncommon;
+        if (roll < 86f) return UpgradeRarity.Rare;
+        if (roll < 96f) return UpgradeRarity.Epic;
+        return UpgradeRarity.Legendary;
+    }
+
+    private static float GetRarityMultiplier(UpgradeRarity rarity)
+    {
+        switch (rarity)
+        {
+            case UpgradeRarity.Uncommon:  return 1.30f;
+            case UpgradeRarity.Rare:      return 1.65f;
+            case UpgradeRarity.Epic:      return 2.10f;
+            case UpgradeRarity.Legendary: return 2.70f;
+            default:                      return 1.00f;
+        }
+    }
+
+    private static string GetRarityDisplayName(UpgradeRarity rarity)
+    {
+        switch (rarity)
+        {
+            case UpgradeRarity.Uncommon:  return "NIEPOSPOLITA";
+            case UpgradeRarity.Rare:      return "RZADKA";
+            case UpgradeRarity.Epic:      return "EPICKA";
+            case UpgradeRarity.Legendary: return "LEGENDARNA";
+            default:                      return "POWSZECHNA";
+        }
+    }
+
+    private static string GetRarityHexColor(UpgradeRarity rarity)
+    {
+        switch (rarity)
+        {
+            case UpgradeRarity.Uncommon:  return "#4ADE80"; // Zielona
+            case UpgradeRarity.Rare:      return "#38BDF8"; // Niebieska
+            case UpgradeRarity.Epic:      return "#C084FC"; // Fioletowa
+            case UpgradeRarity.Legendary: return "#FF4D4F"; // Czerwona
+            default:                      return "#CBD5E1"; // Szara
+        }
+    }
+
+    private static Color GetRarityBorderColor(UpgradeRarity rarity)
+    {
+        switch (rarity)
+        {
+            case UpgradeRarity.Uncommon:  return new Color(0.29f, 0.87f, 0.50f, 0.95f);
+            case UpgradeRarity.Rare:      return new Color(0.22f, 0.74f, 0.97f, 0.95f);
+            case UpgradeRarity.Epic:      return new Color(0.75f, 0.52f, 0.99f, 0.95f);
+            case UpgradeRarity.Legendary: return new Color(1.00f, 0.30f, 0.31f, 0.98f);
+            default:                      return new Color(0.68f, 0.74f, 0.80f, 0.88f);
+        }
+    }
+
+    private static Color GetRarityBackgroundColor(UpgradeRarity rarity)
+    {
+        switch (rarity)
+        {
+            case UpgradeRarity.Uncommon:  return new Color(0.08f, 0.21f, 0.13f, 0.96f);
+            case UpgradeRarity.Rare:      return new Color(0.07f, 0.16f, 0.26f, 0.96f);
+            case UpgradeRarity.Epic:      return new Color(0.18f, 0.09f, 0.26f, 0.96f);
+            case UpgradeRarity.Legendary: return new Color(0.27f, 0.07f, 0.08f, 0.97f);
+            default:                      return new Color(0.14f, 0.16f, 0.19f, 0.95f);
+        }
+    }
+
+    private static void ApplyRarityVisualToCardButton(Button btn, UpgradeRarity rarity)
+    {
+        if (btn == null)
+            return;
+
+        Color bg = GetRarityBackgroundColor(rarity);
+        Color border = GetRarityBorderColor(rarity);
+
+        Image img = btn.GetComponent<Image>();
+        if (img != null)
+            img.color = bg;
+
+        ColorBlock cb = btn.colors;
+        cb.normalColor = Color.white;
+        cb.highlightedColor = new Color(1.18f, 1.18f, 1.18f, 1f);
+        cb.pressedColor = new Color(0.86f, 0.86f, 0.86f, 1f);
+        cb.selectedColor = new Color(1.12f, 1.12f, 1.12f, 1f);
+        btn.colors = cb;
+
+        Outline outline = btn.GetComponent<Outline>();
+        if (outline == null)
+            outline = btn.gameObject.AddComponent<Outline>();
+
+        outline.effectColor = border;
+        outline.effectDistance = new Vector2(3f, -3f);
+        outline.useGraphicAlpha = false;
+    }
+
+    private static UpgradeCardData CreateScaledOfferedCard(UpgradeCardData baseCard, UpgradeRarity rarity)
+    {
+        float mult = GetRarityMultiplier(rarity);
+        float scaled = baseCard.value * mult;
+        string title = baseCard.title;
+        string desc = baseCard.description;
+
+        switch (baseCard.type)
+        {
+            case UpgradeType.DamagePercent:
+                scaled = Mathf.Round(scaled);
+                title = $"+{scaled:0}% Obrażeń";
+                desc = $"Zwiększa obrażenia zadawane przez każdy pocisk o {scaled:0}%.";
+                break;
+
+            case UpgradeType.FireRatePercent:
+                scaled = Mathf.Round(scaled);
+                title = $"+{scaled:0}% Szybkostrzelności";
+                desc = $"Zwiększa szybkostrzelność broni palnej o {scaled:0}%.";
+                break;
+
+            case UpgradeType.MoveSpeedPercent:
+                scaled = Mathf.Round(scaled);
+                title = $"+{scaled:0}% Prędkości ruchu";
+                desc = $"Zwiększa prędkość chodzenia oraz sprintu o {scaled:0}%.";
+                break;
+
+            case UpgradeType.MaxHealthAndHeal:
+                scaled = Mathf.Round(scaled / 5f) * 5f;
+                title = $"+{scaled:0} Max HP i uleczenie";
+                desc = $"Zwiększa maksymalne zdrowie o {scaled:0} pkt i natychmiast leczy {scaled:0} HP.";
+                break;
+
+            case UpgradeType.Multishot:
+                scaled = rarity >= UpgradeRarity.Legendary ? 3f : (rarity >= UpgradeRarity.Rare ? 2f : 1f);
+                title = $"Wielostrzał +{scaled:0}";
+                desc = $"Broń wystrzeliwuje +{scaled:0} dodatkowe pociski naraz z lekkim rozrzutem.";
+                break;
+
+            case UpgradeType.Lifesteal:
+                scaled = Mathf.Round(scaled);
+                title = $"Wampiryzm +{scaled:0} HP";
+                desc = $"Każde zabójstwo zombie leczy gracza o +{scaled:0} HP.";
+                break;
+
+            case UpgradeType.Piercing:
+                scaled = rarity >= UpgradeRarity.Legendary ? 3f : (rarity >= UpgradeRarity.Rare ? 2f : 1f);
+                title = $"Przebicie +{scaled:0}";
+                desc = $"Pociski przebijają +{scaled:0} dodatkowych wrogów na linii strzału.";
+                break;
+
+            case UpgradeType.LargerMagazine:
+                scaled = Mathf.Max(2f, Mathf.Round(scaled));
+                title = $"Większy magazynek (+{scaled:0})";
+                desc = $"Zwiększa pojemność magazynka broni palnej o +{scaled:0} pocisków.";
+                break;
+
+            case UpgradeType.FasterReload:
+                scaled = Mathf.Clamp(Mathf.Round(scaled), 12f, 48f);
+                title = $"Szybsze przeładowanie (-{scaled:0}%)";
+                desc = $"Skraca czas przeładowania broni o {scaled:0}%.";
+                break;
+
+            case UpgradeType.MoreFoundAmmo:
+                scaled = Mathf.Round(scaled / 5f) * 5f;
+                title = $"Więcej amunicji (+{scaled:0}%)";
+                desc = $"Zwiększa ilość amunicji znajdowanej na arenie i z zombie o {scaled:0}%.";
+                break;
+
+            case UpgradeType.EfficientAmmoCrafting:
+                scaled = Mathf.Round(scaled / 5f) * 5f;
+                title = $"Crafting amunicji (+{scaled:0}%)";
+                desc = $"Zwiększa ilość amunicji otrzymywanej z jednego craftingu o {scaled:0}%.";
+                break;
+
+            case UpgradeType.TrapDurability:
+                scaled = Mathf.Round(scaled / 5f) * 5f;
+                title = $"Wytrzymałość pułapki (+{scaled:0})";
+                desc = $"Nowo stawiane pułapki podłogowe zyskują +{scaled:0} użyć.";
+                break;
+
+            case UpgradeType.TrapDamage:
+                scaled = Mathf.Round(scaled);
+                title = $"Obrażenia pułapki (+{scaled:0} DMG)";
+                desc = $"Nowo stawiane pułapki podłogowe zadają +{scaled:0} DMG na tick.";
+                break;
+
+            case UpgradeType.ElectricTrapDurability:
+                scaled = Mathf.Round(scaled / 5f) * 5f;
+                title = $"Wytrzymałość prądowej (+{scaled:0})";
+                desc = $"Nowo stawiane pułapki prądowe zyskują +{scaled:0} użyć.";
+                break;
+
+            case UpgradeType.ElectricTrapDamage:
+                scaled = Mathf.Round(scaled);
+                title = $"Obrażenia prądowej (+{scaled:0} DMG)";
+                desc = $"Nowo stawiane pułapki prądowe zadają +{scaled:0} DMG na impuls.";
+                break;
+
+            case UpgradeType.StaminaEfficiency:
+                scaled = Mathf.Clamp(Mathf.Round(scaled), 15f, 45f);
+                title = $"Lepsza kondycja (-{scaled:0}%)";
+                desc = $"Zmniejsza zużycie kondycji podczas sprintu i uniku o {scaled:0}%.";
+                break;
+
+            case UpgradeType.BurnBullets:
+                scaled = Mathf.Clamp(Mathf.Round(scaled / 5f) * 5f, 20f, 100f);
+                title = $"Podpalające pociski (+{scaled:0}%)";
+                desc = $"Trafienie z broni palnej daje +{scaled:0}% szansy na Podpalenie.";
+                break;
+
+            case UpgradeType.FreezeBullets:
+                scaled = Mathf.Clamp(Mathf.Round(scaled / 5f) * 5f, 20f, 100f);
+                title = $"Mrożące pociski (+{scaled:0}%)";
+                desc = $"Trafienie z broni palnej daje +{scaled:0}% szansy na Zamrożenie.";
+                break;
+
+            case UpgradeType.PoisonFloorTrap:
+                scaled = Mathf.Round(scaled);
+                title = $"Zatruta pułapka (+{scaled:0} Trucizny)";
+                desc = $"Nowe pułapki podłogowe nakładają Zatrucie (+{scaled:0} DMG/tick).";
+                break;
+
+            case UpgradeType.MeleeDamage:
+                scaled = Mathf.Round(scaled);
+                title = $"Mocniejsza pałka (+{scaled:0} DMG)";
+                desc = $"Zwiększa bazowe obrażenia uderzenia pałką o +{scaled:0} DMG.";
+                break;
+
+            case UpgradeType.MeleeRange:
+                scaled = Mathf.Round(scaled * 10f) / 10f;
+                title = $"Zasięg pałki (+{scaled:0.0} m)";
+                desc = $"Wydłuża zasięg uderzenia pałką przed graczem o +{scaled:0.0} m.";
+                break;
+
+            case UpgradeType.MeleeCleave:
+                scaled = rarity >= UpgradeRarity.Legendary ? 4f : (rarity >= UpgradeRarity.Epic ? 3f : (rarity >= UpgradeRarity.Uncommon ? 2f : 1f));
+                title = $"Zamach obszarowy (+{scaled:0} cele)";
+                desc = $"Jednym zamachem pałki trafiasz +{scaled:0} dodatkowych zombie.";
+                break;
+
+            case UpgradeType.MeleeSpeedAndKnockback:
+                scaled = Mathf.Clamp(Mathf.Round(scaled), 10f, 38f);
+                title = $"Szybszy zamach (-{scaled:0}%)";
+                desc = $"Skraca czas między ciosami pałką o {scaled:0}% i wzmacnia odrzut.";
+                break;
+
+            case UpgradeType.PickupRadius:
+                scaled = Mathf.Round(scaled * 10f) / 10f;
+                title = $"Zasięg zbierania (+{scaled:0.0} m)";
+                desc = $"Zwiększa promień automatycznego zbierania przedmiotów o +{scaled:0.0} m.";
+                break;
+
+            case UpgradeType.MeleeStun:
+                scaled = Mathf.Round(scaled);
+                title = $"Ogłuszanie pałką (+{scaled:0}%)";
+                desc = $"Dodaje +{scaled:0}% szansy na ogłuszenie zombie na 1 s przy ciosie pałką.";
+                break;
+        }
+
+        return new UpgradeCardData
+        {
+            title = title,
+            description = desc,
+            type = baseCard.type,
+            value = scaled,
+            rarity = rarity
+        };
     }
 
     private void RecordAcquiredUpgrade(UpgradeCardData card)

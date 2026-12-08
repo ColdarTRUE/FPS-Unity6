@@ -45,12 +45,12 @@ namespace FPS.Systems
             if (viewModel == null)
                 return;
 
-            // Podczas przeładowania lub ataku pałką nie nadpisujemy animacji modelu broni
-            if (weaponController != null && weaponController.IsReloading)
+            // Podczas przeładowania lub zamachu pałką nie nadpisujemy animacji modelu broni
+            if (weaponController != null && (weaponController.IsReloading || weaponController.IsMeleeSwinging))
+            {
+                _currentOffset = Vector3.Lerp(_currentOffset, Vector3.zero, Time.deltaTime * 14f);
                 return;
-
-            if (hotbarController.ActiveWeapon != null && hotbarController.ActiveWeapon.slotType == HotbarSlotType.MeleeWeapon)
-                return;
+            }
 
             bool isMoving = starterInputs != null && starterInputs.move.sqrMagnitude > 0.02f;
             float speedMult = (starterInputs != null && starterInputs.sprint) ? 1.35f : 1.0f;

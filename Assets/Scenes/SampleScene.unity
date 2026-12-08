@@ -1404,10 +1404,10 @@ RectTransform:
   - {fileID: 117337285}
   m_Father: {fileID: 1090716980}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 172, y: -41}
+  m_SizeDelta: {x: 108, y: 82}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &191152691
 MonoBehaviour:
@@ -2064,102 +2064,127 @@ MonoBehaviour:
     description: "Zwi\u0119ksza obra\u017Cenia zadawane przez ka\u017Cdy pocisk o 25%."
     type: 0
     value: 25
+    rarity: 0
   - title: "+20% Szybkostrzelno\u015Bci"
     description: "Zwi\u0119ksza szybkostrzelno\u015B\u0107 broni o 20%."
     type: 1
     value: 20
+    rarity: 0
   - title: "+15% Pr\u0119dko\u015Bci ruchu"
     description: "Zwi\u0119ksza pr\u0119dko\u015B\u0107 chodzenia oraz sprintu o 15%."
     type: 2
     value: 15
+    rarity: 0
   - title: +30 Max HP i uleczenie
     description: "Zwi\u0119ksza maksymalne zdrowie o 30 pkt i natychmiast leczy 30 HP."
     type: 3
     value: 30
+    rarity: 0
   - title: "Wielostrza\u0142 +1"
     description: "Bro\u0144 wystrzeliwuje +1 dodatkowy pocisk naraz z lekkim rozrzutem."
     type: 4
     value: 1
+    rarity: 0
   - title: Wampiryzm +3 HP
     description: "Ka\u017Cde zab\xF3jstwo zombie leczy gracza o +3 HP."
     type: 5
     value: 3
+    rarity: 0
   - title: Przebicie +1
     description: "Pociski przebijaj\u0105 +1 dodatkowego wroga na linii strza\u0142u."
     type: 6
     value: 1
+    rarity: 0
   - title: "Wi\u0119kszy magazynek (+3)"
     description: "Zwi\u0119ksza pojemno\u015B\u0107 magazynka pistoletu o +3 pociski."
     type: 7
     value: 3
+    rarity: 0
   - title: "Szybsze prze\u0142adowanie (-20%)"
     description: "Skraca czas prze\u0142adowania broni o 20%."
     type: 8
     value: 20
+    rarity: 0
   - title: "Wi\u0119cej znajdowanej amunicji (+35%)"
     description: "Zwi\u0119ksza ilo\u015B\u0107 amunicji pistoletowej podnoszonej z ziemi i pokonanych zombie o 35%."
     type: 9
     value: 35
+    rarity: 0
   - title: Wydajniejszy crafting amunicji (+50%)
     description: "Zwi\u0119ksza liczb\u0119 sztuk amunicji pistoletowej otrzymywanej z jednego craftingu o 50%."
     type: 10
     value: 50
+    rarity: 0
   - title: "Wytrzyma\u0142o\u015B\u0107 pu\u0142apki (+20 u\u017Cy\u0107)"
     description: "Kolejne stawiane pu\u0142apki zyskuj\u0105 +20 maksymalnych u\u017Cy\u0107 (nie zmienia ju\u017C stoj\u0105cych na arenie)."
     type: 11
     value: 20
+    rarity: 0
   - title: "Obra\u017Cenia pu\u0142apki (+5 DMG)"
     description: "Kolejne stawiane pu\u0142apki zadaj\u0105 +5 DMG na ka\u017Cdy tick (nie zmienia ju\u017C stoj\u0105cych na arenie)."
     type: 12
     value: 5
+    rarity: 0
   - title: "Wytrzyma\u0142o\u015B\u0107 pu\u0142apki pr\u0105dowej (+15 u\u017Cy\u0107)"
     description: "Kolejne stawiane pu\u0142apki \u015Bcienne pr\u0105dowe zyskuj\u0105 +15 u\u017Cy\u0107 (nie zmienia ju\u017C stoj\u0105cych)."
     type: 13
     value: 15
+    rarity: 0
   - title: "Obra\u017Cenia pu\u0142apki pr\u0105dowej (+6 DMG)"
     description: "Kolejne stawiane pu\u0142apki \u015Bcienne pr\u0105dowe zadaj\u0105 +6 DMG na ka\u017Cdy impuls (nie zmienia ju\u017C stoj\u0105cych)."
     type: 14
     value: 6
+    rarity: 0
   - title: "Lepsza kondycja (-20% zu\u017Cycia)"
     description: "Zmniejsza zu\u017Cycie kondycji podczas biegania oraz odskoku (Lewy Alt) o 20%."
     type: 15
     value: 20
+    rarity: 0
   - title: "Podpalaj\u0105ce pociski (+40% szansy)"
     description: Trafienie z pistoletu ma +40% szansy na Podpalenie (6 DMG co 0.5s przez 3.5s).
     type: 16
     value: 40
+    rarity: 0
   - title: "Mro\u017C\u0105ce pociski (+40% szansy)"
     description: "Trafienie z pistoletu ma +40% szansy na Zamro\u017Cenie (spowalnia ruch i atak zombie o 45% na 3s)."
     type: 17
     value: 40
+    rarity: 0
   - title: "Zatruta pu\u0142apka pod\u0142ogowa (+5 Trucizny)"
     description: "Kolejne stawiane pu\u0142apki pod\u0142ogowe nak\u0142adaj\u0105 Zatrucie (+5 DMG co 0.5s przez 4s; nie zmienia ju\u017C stoj\u0105cych)."
     type: 18
     value: 5
+    rarity: 0
   - title: "Mocniejsze uderzenie pa\u0142k\u0105 (+12 DMG)"
     description: "Zwi\u0119ksza bazowe obra\u017Cenia uderzenia pa\u0142k\u0105 do walki wr\u0119cz o +12 DMG."
     type: 19
     value: 12
+    rarity: 0
   - title: "D\u0142u\u017Cszy zasi\u0119g pa\u0142ki (+0.6 m)"
     description: "Wyd\u0142u\u017Ca zasi\u0119g uderzenia pa\u0142k\u0105 przed graczem o +0.6 metra."
     type: 20
     value: 0.6
+    rarity: 0
   - title: "Zamach obszarowy pa\u0142k\u0105 (+2 cele)"
     description: "Pozwala trafia\u0107 jednym zamachem pa\u0142k\u0105 kolejnych +2 zombie znajduj\u0105cych si\u0119 przed graczem."
     type: 21
     value: 2
+    rarity: 0
   - title: "Szybszy zamach i odrzut pa\u0142k\u0105 (-15%)"
     description: "Skraca czas mi\u0119dzy uderzeniami pa\u0142k\u0105 o 15% oraz zwi\u0119ksza odrzut trafionych wrog\xF3w."
     type: 22
     value: 15
+    rarity: 0
   - title: "Zasi\u0119g zbierania (+1.2 m)"
     description: "Zwi\u0119ksza promie\u0144 automatycznego przyci\u0105gania i zbierania surowc\xF3w oraz amunicji o +1.2 m."
     type: 23
     value: 1.2
+    rarity: 0
   - title: "Og\u0142uszanie pa\u0142k\u0105 (+4% szansy)"
     description: "Dodaje +4% szansy na og\u0142uszenie zombie na 1 s przy uderzeniu pa\u0142k\u0105 (maks. 5 poziom\xF3w = +20%)."
     type: 24
     value: 4
+    rarity: 0
 --- !u!4 &307137646
 Transform:
   m_ObjectHideFlags: 0
@@ -8123,10 +8148,10 @@ RectTransform:
   - {fileID: 1643486042}
   m_Father: {fileID: 1090716980}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 526, y: -41}
+  m_SizeDelta: {x: 108, y: 82}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1277234616
 MonoBehaviour:
@@ -8574,7 +8599,7 @@ MonoBehaviour:
   m_VertexBufferAutoSizeReduction: 0
   m_useMaxVisibleDescender: 1
   m_pageToDisplay: 1
-  m_margin: {x: 0, y: 0, z: 0, w: 0}
+  m_margin: {x: 14, y: 14, z: 14, w: 14}
   m_isUsingLegacyAnimationComponent: 0
   m_isVolumetricText: 0
   m_hasFontAssetChanged: 0
@@ -11635,10 +11660,10 @@ RectTransform:
   - {fileID: 1784800448}
   m_Father: {fileID: 1090716980}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 290, y: -41}
+  m_SizeDelta: {x: 108, y: 82}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1675573278
 MonoBehaviour:
@@ -12691,10 +12716,10 @@ RectTransform:
   - {fileID: 29587513}
   m_Father: {fileID: 1090716980}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 408, y: -41}
+  m_SizeDelta: {x: 108, y: 82}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1895383074
 MonoBehaviour:
@@ -12911,10 +12936,10 @@ RectTransform:
   - {fileID: 2114525142}
   m_Father: {fileID: 1090716980}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 54, y: -41}
+  m_SizeDelta: {x: 108, y: 82}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1996624827
 MonoBehaviour:
@@ -13173,7 +13198,7 @@ MonoBehaviour:
   m_VertexBufferAutoSizeReduction: 0
   m_useMaxVisibleDescender: 1
   m_pageToDisplay: 1
-  m_margin: {x: 0, y: 0, z: 0, w: 0}
+  m_margin: {x: 14, y: 14, z: 14, w: 14}
   m_isUsingLegacyAnimationComponent: 0
   m_isVolumetricText: 0
   m_hasFontAssetChanged: 0
@@ -13712,7 +13737,7 @@ MonoBehaviour:
   m_VertexBufferAutoSizeReduction: 0
   m_useMaxVisibleDescender: 1
   m_pageToDisplay: 1
-  m_margin: {x: 0, y: 0, z: 0, w: 0}
+  m_margin: {x: 14, y: 14, z: 14, w: 14}
   m_isUsingLegacyAnimationComponent: 0
   m_isVolumetricText: 0
   m_hasFontAssetChanged: 0
@@ -14325,7 +14350,11 @@ MonoBehaviour:
   interactLayers:
     serializedVersion: 2
     m_Bits: 4294967295
-  pickupClip: {fileID: 8300000, guid: 3d78174a84a9f4345a9041d92e5e1ec8, type: 3}
+  pickupClip: {fileID: 8300000, guid: 3338c5b6280ca4043bf009efb84cda11, type: 3}
+  pickupClipVariants:
+  - {fileID: 8300000, guid: 3338c5b6280ca4043bf009efb84cda11, type: 3}
+  - {fileID: 8300000, guid: 858a0c49d4f277b47aa71ff733aefe6a, type: 3}
+  - {fileID: 8300000, guid: 10c56df328efe894c9e76ab03223e2f0, type: 3}
   pickupAudioSource: {fileID: 0}
   trapPlaceDistance: 4.5
   groundLayers:
@@ -14602,8 +14631,18 @@ MonoBehaviour:
   meleeStunChance: 0
   meleeStunDuration: 1
   meleeDamageColor: {r: 1, g: 0.78, b: 0.35, a: 1}
-  meleeSwingClip: {fileID: 8300000, guid: 0d003b475bf97894f875c2f89e0c6470, type: 3}
-  meleeHitClip: {fileID: 8300000, guid: 63d9ea95373fc9a44a0e478b87704bb9, type: 3}
+  meleeSwingClip: {fileID: 8300000, guid: 84a87c70e53e67446896a16c58b677f3, type: 3}
+  meleeSwingClipVariants:
+  - {fileID: 8300000, guid: 84a87c70e53e67446896a16c58b677f3, type: 3}
+  - {fileID: 8300000, guid: be46b2a656c989c4e82086887b001d6b, type: 3}
+  - {fileID: 8300000, guid: 8c457e09485a6e649a4c77634115b52f, type: 3}
+  - {fileID: 8300000, guid: 57528760573005e4d8c63e118059eab1, type: 3}
+  meleeHitClip: {fileID: 8300000, guid: c407d8b2c8969014391b6d4bcf5a434d, type: 3}
+  meleeHitClipVariants:
+  - {fileID: 8300000, guid: c407d8b2c8969014391b6d4bcf5a434d, type: 3}
+  - {fileID: 8300000, guid: 0cf3010d1b5fcaf4ba14cd6f483e0aa4, type: 3}
+  - {fileID: 8300000, guid: 6f81c54cda23b30488d95666abfc5fd6, type: 3}
+  - {fileID: 8300000, guid: 70b6617a4e58c8c4081e2db7892e872f, type: 3}
   range: 100
   hitLayers:
     serializedVersion: 2
@@ -14622,8 +14661,17 @@ MonoBehaviour:
   maxImpactMarksPool: 25
   impactMarkLifetime: 8
   weaponAudioSource: {fileID: 5781870722053850753}
-  shootClip: {fileID: 8300000, guid: f5dab3f5e972243478f772ef8deb21be, type: 3}
-  rifleShootClip: {fileID: 8300000, guid: b871ccaab6a09d142927c0522381ab2a, type: 3}
+  shootClip: {fileID: 8300000, guid: b6109b76b08df0f46a3f6eedb03e3a33, type: 3}
+  shootClipVariants:
+  - {fileID: 8300000, guid: b6109b76b08df0f46a3f6eedb03e3a33, type: 3}
+  - {fileID: 8300000, guid: a96e52a1baffb3d43a5c3f81d54c3f28, type: 3}
+  - {fileID: 8300000, guid: 5352deb466f6d9f47a0892d471dc3b16, type: 3}
+  rifleShootClip: {fileID: 8300000, guid: 7d93dd74d045ec9439344a187f39c1e7, type: 3}
+  rifleShootClipVariants:
+  - {fileID: 8300000, guid: 7d93dd74d045ec9439344a187f39c1e7, type: 3}
+  - {fileID: 8300000, guid: e032b4422a8c7da4881508f11b0cdb65, type: 3}
+  - {fileID: 8300000, guid: 9f679cff9e1f2c243ae867775a0ac8de, type: 3}
+  - {fileID: 8300000, guid: 8af20cbc109be844cb259a5e3367863c, type: 3}
   reloadClip: {fileID: 8300000, guid: 57dc0d8b7ad5522449d96770e87735df, type: 3}
   shootVolume: 0.85
   reloadVolume: 0.9

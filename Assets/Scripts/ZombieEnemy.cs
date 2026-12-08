@@ -22,6 +22,12 @@ public class ZombieEnemy : MonoBehaviour
     public float attackRange = 1.8f;
     public float attackCooldown = 1.0f;
 
+    [Header("Dźwięki Zombie (Głosy i Ataki)")]
+    public AudioClip[] voiceClips;
+    public AudioClip[] attackClips;
+    [Range(0f, 1f)] public float voiceVolume = 0.55f;
+    [Range(0f, 1f)] public float attackVolume = 0.78f;
+
     [Header("Wariant Wybuchowy (Runda 6+)")]
     [Tooltip("Zaznacz dla typu Wybuchowego – eksploduje po zbliżeniu się do gracza.")]
     public bool isExploder = false;
@@ -34,6 +40,7 @@ public class ZombieEnemy : MonoBehaviour
     public Color explosionEffectColor = new Color(1f, 0.35f, 0.05f, 0.75f);
     public AudioClip exploderFuseClip;
     public AudioClip explosionClip;
+    public AudioClip[] explosionClipVariants;
 
     [Header("Łupy po śmierci (Deski / Złom / Amunicja)")]
     public GameObject pistolAmmoDropPrefab;
@@ -94,7 +101,10 @@ public class ZombieEnemy : MonoBehaviour
     private Coroutine _hitFlashCoroutine;
     private ZombieImpactAndGore _impactAndGore;
     private ZombieProceduralAnimator _proceduralAnimator;
+    private AudioSource _zombieAudioSource;
+    private float _nextVoiceTime;
     private bool _isExploderFusing;
+    private static float s_nextGlobalVoiceTime;
 
     private void Awake()
     {
@@ -106,6 +116,18 @@ public class ZombieEnemy : MonoBehaviour
             _impactAndGore = gameObject.AddComponent<ZombieImpactAndGore>();
 
         _proceduralAnimator = GetComponent<ZombieProceduralAnimator>();
+
+        _zombieAudioSource = GetComponent<AudioSource>();
+        if (_zombieAudioSource == null)
+        {
+            _zombieAudioSource = gameObject.AddComponent<AudioSource>();
+            _zombieAudioSource.playOnAwake = false;
+            _zombieAudioSource.spatialBlend = 1f;
+            _zombieAudioSource.minDistance = 2.5f;
+            _zombieAudioSource.maxDistance = 24f;
+            _zombieAudioSource.rolloffMode = AudioRolloffMode.Linear;
+        }
+        _nextVoiceTime = Time.time + UnityEngine.Random.Range(2.5f, 8.5f);
 
         // Zapamiętujemy oryginalne kolory i emisję OSOBNO dla każdego submesha (np. ręce + koszula, głowa + świecące oczy)
         _originalSubmeshColors = new Color[_renderers.Length][];
@@ -251,6 +273,20 @@ public class ZombieEnemy : MonoBehaviour
         // Sprawdzamy dystans w płaszczyźnie poziomej / 3D do gracza
         float distanceToPlayer = Vector3.Distance(transform.position, _playerTransform.position);
 
+        // Okresowe gardłowe głosy zombie podczas patrolu / pościgu (z globalnym limitem, by nie tworzyły hałasu)
+        if (!_isExploderFusing && voiceClips != null && voiceClips.Length > 0 && distanceToPlayer <= 20f
+            && Time.time >= _nextVoiceTime && Time.time >= s_nextGlobalVoiceTime)
+        {
+            AudioClip vc = PickRandomClip(voiceClips, null);
+            if (vc != null && _zombieAudioSource != null)
+            {
+                _zombieAudioSource.pitch = UnityEngine.Random.Range(0.84f, 1.12f);
+                _zombieAudioSource.PlayOneShot(vc, voiceVolume);
+                s_nextGlobalVoiceTime = Time.time + UnityEngine.Random.Range(1.2f, 2.6f);
+            }
+            _nextVoiceTime = Time.time + UnityEngine.Random.Range(5.0f, 11.5f);
+        }
+
         if (isExploder)
         {
             if (!_isExploderFusing && distanceToPlayer <= explosionTriggerDistance)
@@ -266,6 +302,14 @@ public class ZombieEnemy : MonoBehaviour
                 _nextAttackTime = Time.time + effectiveCooldown;
                 if (_proceduralAnimator != null)
                     _proceduralAnimator.TriggerAttackAnimation();
+
+                AudioClip ac = PickRandomClip(attackClips, null);
+                if (ac != null && _zombieAudioSource != null)
+                {
+                    _zombieAudioSource.pitch = UnityEngine.Random.Range(0.90f, 1.12f);
+                    _zombieAudioSource.PlayOneShot(ac, attackVolume);
+                }
+
                 if (_playerStats != null)
                     _playerStats.TakeDamage(damage);
             }
@@ -581,11 +625,41 @@ public class ZombieEnemy : MonoBehaviour
             }
         }
 
-        if (explosionClip != null)
-            AudioSource.PlayClipAtPoint(explosionClip, transform.position + Vector3.up * 1.0f, 1.0f);
+        AudioClip boomClip = PickRandomClip(explosionClipVariants, explosionClip);
+        if (boomClip != null)
+        {
+            GameObject sfxObj = new GameObject("ExplosionAudioOneShot");
+            sfxObj.transform.position = transform.position + Vector3.up * 1.0f;
+            AudioSource src = sfxObj.AddComponent<AudioSource>();
+            src.clip = boomClip;
+            src.volume = 1.0f;
+            src.pitch = UnityEngine.Random.Range(0.92f, 1.08f);
+            src.spatialBlend = 0.8f;
+            src.minDistance = 4f;
+            src.maxDistance = 35f;
+            src.Play();
+            Destroy(sfxObj, boomClip.length + 0.15f);
+        }
 
         SpawnExplosionVisual();
         FinalizeDeath(killedByPlayer);
+    }
+
+    private static AudioClip PickRandomClip(AudioClip[] variants, AudioClip fallback)
+    {
+        if (variants != null && variants.Length > 0)
+        {
+            int idx = UnityEngine.Random.Range(0, variants.Length);
+            if (variants[idx] != null)
+                return variants[idx];
+
+            for (int i = 0; i < variants.Length; i++)
+            {
+                if (variants[i] != null)
+                    return variants[i];
+            }
+        }
+        return fallback;
     }
 
     private void Die(bool killedByPlayer)

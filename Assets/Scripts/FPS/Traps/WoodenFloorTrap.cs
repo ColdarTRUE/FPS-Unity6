@@ -41,6 +41,7 @@ namespace FPS.Systems
         [Header("Dźwięk i efekt zniszczenia")]
         [SerializeField] private AudioSource trapAudioSource;
         public AudioClip trapHitClip;
+        public AudioClip[] trapHitClipVariants;
         [Range(0f, 1f)]
         [SerializeField] private float hitSoundVolume = 0.75f;
         [SerializeField] private int breakSplinterCount = 6;
@@ -215,13 +216,25 @@ namespace FPS.Systems
                 }
             }
 
-            if (dealtAnyDamage && trapHitClip != null && trapAudioSource != null)
+            AudioClip hitClip = PickRandomClip(trapHitClipVariants, trapHitClip);
+            if (dealtAnyDamage && hitClip != null && trapAudioSource != null)
             {
-                trapAudioSource.pitch = UnityEngine.Random.Range(0.93f, 1.07f);
-                trapAudioSource.PlayOneShot(trapHitClip, hitSoundVolume);
+                trapAudioSource.pitch = UnityEngine.Random.Range(0.92f, 1.08f);
+                trapAudioSource.PlayOneShot(hitClip, hitSoundVolume);
             }
 
             return dealtAnyDamage;
+        }
+
+        private static AudioClip PickRandomClip(AudioClip[] variants, AudioClip fallback)
+        {
+            if (variants != null && variants.Length > 0)
+            {
+                int idx = UnityEngine.Random.Range(0, variants.Length);
+                if (variants[idx] != null)
+                    return variants[idx];
+            }
+            return fallback;
         }
 
         private void BreakTrap()

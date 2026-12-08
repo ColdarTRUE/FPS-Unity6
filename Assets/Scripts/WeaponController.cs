@@ -67,7 +67,9 @@ public class WeaponController : MonoBehaviour
     public float meleeStunDuration = 1.0f;
     public Color meleeDamageColor = new Color(1f, 0.78f, 0.35f, 1f);
     public AudioClip meleeSwingClip;
+    public AudioClip[] meleeSwingClipVariants;
     public AudioClip meleeHitClip;
+    public AudioClip[] meleeHitClipVariants;
 
     [Header("Parametry Raycastu")]
     public float range = 100f;
@@ -97,7 +99,9 @@ public class WeaponController : MonoBehaviour
     [Header("Dźwięki Broni")]
     public AudioSource weaponAudioSource;
     public AudioClip shootClip;
+    public AudioClip[] shootClipVariants;
     public AudioClip rifleShootClip;
+    public AudioClip[] rifleShootClipVariants;
     public AudioClip reloadClip;
     [Range(0f, 1f)] public float shootVolume = 0.85f;
     [Range(0f, 1f)] public float reloadVolume = 0.9f;
@@ -109,6 +113,7 @@ public class WeaponController : MonoBehaviour
 
     public int CurrentAmmoInMag { get; private set; }
     public bool IsReloading { get; private set; }
+    public bool IsMeleeSwinging => _meleeSwingCoroutine != null;
     public float ReloadProgress { get; private set; }
     public int ReserveAmmo => ammoPool != null ? ammoPool.GetAmmo(currentAmmoType) : 0;
 
@@ -528,10 +533,11 @@ public class WeaponController : MonoBehaviour
             StopCoroutine(_meleeSwingCoroutine);
         _meleeSwingCoroutine = StartCoroutine(AnimateMeleeViewModelRoutine());
 
-        if (meleeSwingClip != null && weaponAudioSource != null)
+        AudioClip swingClip = PickRandomClip(meleeSwingClipVariants, meleeSwingClip);
+        if (swingClip != null && weaponAudioSource != null)
         {
-            weaponAudioSource.pitch = UnityEngine.Random.Range(0.92f, 1.12f);
-            weaponAudioSource.PlayOneShot(meleeSwingClip, 0.75f);
+            weaponAudioSource.pitch = UnityEngine.Random.Range(0.92f, 1.10f);
+            weaponAudioSource.PlayOneShot(swingClip, 0.78f);
         }
 
         Collider[] hits = Physics.OverlapSphere(origin.position, meleeRange, hitLayers, QueryTriggerInteraction.Ignore);
@@ -568,10 +574,11 @@ public class WeaponController : MonoBehaviour
         int maxHits = Mathf.Max(1, meleeMaxTargets);
         int hitCount = Mathf.Min(maxHits, candidates.Count);
 
-        if (hitCount > 0 && meleeHitClip != null && weaponAudioSource != null)
+        AudioClip hitClip = PickRandomClip(meleeHitClipVariants, meleeHitClip);
+        if (hitCount > 0 && hitClip != null && weaponAudioSource != null)
         {
-            weaponAudioSource.pitch = UnityEngine.Random.Range(0.94f, 1.06f);
-            weaponAudioSource.PlayOneShot(meleeHitClip, 0.85f);
+            weaponAudioSource.pitch = UnityEngine.Random.Range(0.93f, 1.07f);
+            weaponAudioSource.PlayOneShot(hitClip, 0.86f);
         }
 
         for (int i = 0; i < hitCount; i++)
@@ -704,10 +711,12 @@ public class WeaponController : MonoBehaviour
         ApplyRecoilKick();
         TriggerMuzzleFlash(visualStart, originTransform.rotation);
 
-        AudioClip activeShotClip = (currentAmmoType == AmmoType.Rifle && rifleShootClip != null) ? rifleShootClip : shootClip;
+        AudioClip activeShotClip = currentAmmoType == AmmoType.Rifle
+            ? PickRandomClip(rifleShootClipVariants, rifleShootClip != null ? rifleShootClip : shootClip)
+            : PickRandomClip(shootClipVariants, shootClip);
         if (activeShotClip != null && weaponAudioSource != null)
         {
-            weaponAudioSource.pitch = UnityEngine.Random.Range(0.96f, 1.04f);
+            weaponAudioSource.pitch = UnityEngine.Random.Range(0.95f, 1.05f);
             weaponAudioSource.PlayOneShot(activeShotClip, shootVolume);
         }
     }
@@ -1119,5 +1128,22 @@ public class WeaponController : MonoBehaviour
             else
                 _runtimeTracerMaterial.color = tracerColor;
         }
+    }
+
+    private static AudioClip PickRandomClip(AudioClip[] variants, AudioClip fallback)
+    {
+        if (variants != null && variants.Length > 0)
+        {
+            int idx = UnityEngine.Random.Range(0, variants.Length);
+            if (variants[idx] != null)
+                return variants[idx];
+
+            for (int i = 0; i < variants.Length; i++)
+            {
+                if (variants[i] != null)
+                    return variants[i];
+            }
+        }
+        return fallback;
     }
 }

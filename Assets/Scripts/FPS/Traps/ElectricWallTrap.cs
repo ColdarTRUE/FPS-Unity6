@@ -32,6 +32,7 @@ namespace FPS.Systems
         [SerializeField] private float arcDuration = 0.12f;
         [SerializeField] private AudioSource trapAudioSource;
         public AudioClip electricZapClip;
+        public AudioClip[] electricZapClipVariants;
         [Range(0f, 1f)]
         [SerializeField] private float zapVolume = 0.65f;
 
@@ -225,13 +226,25 @@ namespace FPS.Systems
                 }
             }
 
-            if (dealtAnyDamage && electricZapClip != null && trapAudioSource != null)
+            AudioClip zapClip = PickRandomClip(electricZapClipVariants, electricZapClip);
+            if (dealtAnyDamage && zapClip != null && trapAudioSource != null)
             {
-                trapAudioSource.pitch = UnityEngine.Random.Range(1.55f, 1.85f);
-                trapAudioSource.PlayOneShot(electricZapClip, zapVolume);
+                trapAudioSource.pitch = UnityEngine.Random.Range(0.92f, 1.08f);
+                trapAudioSource.PlayOneShot(zapClip, zapVolume);
             }
 
             return dealtAnyDamage;
+        }
+
+        private static AudioClip PickRandomClip(AudioClip[] variants, AudioClip fallback)
+        {
+            if (variants != null && variants.Length > 0)
+            {
+                int idx = UnityEngine.Random.Range(0, variants.Length);
+                if (variants[idx] != null)
+                    return variants[idx];
+            }
+            return fallback;
         }
 
         private void SpawnElectricArc(Vector3 start, Vector3 end)

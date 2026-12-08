@@ -76,13 +76,29 @@ MonoBehaviour:
   xpReward: 35
   attackRange: 2
   attackCooldown: 1
+  voiceClips:
+  - {fileID: 8300000, guid: 3c081a693d105f541a3542c8fa23448f, type: 3}
+  - {fileID: 8300000, guid: 38f1e3e0e62ec8948bbc20a86d5372ef, type: 3}
+  - {fileID: 8300000, guid: 064a638978979734388503122f6307f3, type: 3}
+  - {fileID: 8300000, guid: a2817fbb45a12274cb9db1571c3ca6f0, type: 3}
+  attackClips:
+  - {fileID: 8300000, guid: 270d9b83ab4daef46a550b1042b078c2, type: 3}
+  - {fileID: 8300000, guid: 98f22cbc4176d2641bb6806a32b11c43, type: 3}
+  - {fileID: 8300000, guid: 1ed31c440e776ed4e98f0901d31ff077, type: 3}
+  - {fileID: 8300000, guid: d1f8e612ecb074e4b97f60671d454793, type: 3}
+  voiceVolume: 0.55
+  attackVolume: 0.78
   isExploder: 1
   explosionTriggerDistance: 2.3
   exploderFuseDuration: 0.65
   explosionRadius: 4.8
   explosionEffectColor: {r: 1, g: 0.35, b: 0.05, a: 0.55}
   exploderFuseClip: {fileID: 8300000, guid: dba597b4d44cd74449e34bff0008ac75, type: 3}
-  explosionClip: {fileID: 8300000, guid: ddd2ab29dc35e194b8f2ae660d6d633f, type: 3}
+  explosionClip: {fileID: 8300000, guid: 752f697961f25be48b826c1b759b34ac, type: 3}
+  explosionClipVariants:
+  - {fileID: 8300000, guid: 752f697961f25be48b826c1b759b34ac, type: 3}
+  - {fileID: 8300000, guid: 34c22261c3e96b348ac9eccead306760, type: 3}
+  - {fileID: 8300000, guid: f74d095fc03d9414a9e07fb19367206c, type: 3}
   pistolAmmoDropPrefab: {fileID: 4265423920720596101, guid: 2628a5fdeb57ee546814a3a2a174fa17, type: 3}
   scrapDropPrefab: {fileID: 2225314309033460954, guid: a13af61754c311140a354b96f39dd80c, type: 3}
   woodPlankDropPrefab: {fileID: 5572598741537857463, guid: 6980069be96bd304ba92db5d9ceb7e75, type: 3}

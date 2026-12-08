@@ -268,7 +268,11 @@ MonoBehaviour:
   damageNumberHeightOffset: 1.65
   arcDuration: 0.12
   trapAudioSource: {fileID: 4934183047431307220}
-  electricZapClip: {fileID: 8300000, guid: 2e027572e2f45e141b2cac6905debfe5, type: 3}
+  electricZapClip: {fileID: 8300000, guid: f12aa95bdc55d054ca186e6cc2aa2815, type: 3}
+  electricZapClipVariants:
+  - {fileID: 8300000, guid: f12aa95bdc55d054ca186e6cc2aa2815, type: 3}
+  - {fileID: 8300000, guid: c9ab9efab2c56484796beae5c1be67db, type: 3}
+  - {fileID: 8300000, guid: bc720989b3cb3b348880b8b12b30e970, type: 3}
   zapVolume: 0.65
 --- !u!1001 &8293956347468520504
 PrefabInstance:

@@ -21,6 +21,7 @@ namespace FPS.Systems
         [SerializeField] private float interactDistance = 3.2f;
         [SerializeField] private LayerMask interactLayers = ~0;
         public AudioClip pickupClip;
+        public AudioClip[] pickupClipVariants;
         [SerializeField] private AudioSource pickupAudioSource;
 
         [Header("Podgląd i stawianie pułapek (F)")]
@@ -589,10 +590,18 @@ namespace FPS.Systems
 
         private void PlayPickupSound()
         {
-            if (pickupClip != null && pickupAudioSource != null)
+            AudioClip clip = pickupClip;
+            if (pickupClipVariants != null && pickupClipVariants.Length > 0)
             {
-                pickupAudioSource.pitch = UnityEngine.Random.Range(0.95f, 1.08f);
-                pickupAudioSource.PlayOneShot(pickupClip, 0.7f);
+                AudioClip picked = pickupClipVariants[UnityEngine.Random.Range(0, pickupClipVariants.Length)];
+                if (picked != null)
+                    clip = picked;
+            }
+
+            if (clip != null && pickupAudioSource != null)
+            {
+                pickupAudioSource.pitch = UnityEngine.Random.Range(0.94f, 1.08f);
+                pickupAudioSource.PlayOneShot(clip, 0.72f);
             }
         }
 
