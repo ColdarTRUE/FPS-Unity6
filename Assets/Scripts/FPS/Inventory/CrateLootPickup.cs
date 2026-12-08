@@ -28,6 +28,9 @@ namespace FPS.Systems
         private float _canPickupAt;
         private float _landedTime;
         private Vector3 _restPosition;
+        private Light _lootGlowLight;
+        private Transform _groundHalo;
+        private float _baseLightIntensity;
 
         public bool CanBePickedUp => Time.time >= _canPickupAt;
 
@@ -57,6 +60,52 @@ namespace FPS.Systems
             if (col == null) col = gameObject.AddComponent<SphereCollider>();
             col.isTrigger = true;
             col.radius = 0.45f;
+
+            CreateSubtleLootBeacon(kind);
+        }
+
+        private void CreateSubtleLootBeacon(CrateLootKind kind)
+        {
+            Color beaconColor = kind == CrateLootKind.FirearmWeapon
+                ? new Color(1.00f, 0.80f, 0.24f, 1f)
+                : (kind == CrateLootKind.Medkit
+                    ? new Color(0.24f, 0.94f, 0.48f, 1f)
+                    : new Color(1.00f, 0.64f, 0.20f, 1f));
+
+            // Subtelne światło punktowe — czytelność dropu podczas pomarańczowego zachodu i nocy
+            GameObject lightObj = new GameObject("LootGlowLight");
+            lightObj.transform.SetParent(transform, false);
+            lightObj.transform.localPosition = new Vector3(0f, 0.28f, 0f);
+            _lootGlowLight = lightObj.AddComponent<Light>();
+            _lootGlowLight.type = LightType.Point;
+            _lootGlowLight.color = beaconColor;
+            _lootGlowLight.range = 2.6f;
+            _baseLightIntensity = kind == CrateLootKind.FirearmWeapon ? 1.8f : 1.35f;
+            _lootGlowLight.intensity = _baseLightIntensity;
+
+            // Delikatny, płaski pierścień/poświata pod pickupem na podłodze
+            GameObject halo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            halo.name = "LootGroundHalo";
+            Destroy(halo.GetComponent<Collider>());
+            halo.transform.SetParent(transform, false);
+            halo.transform.localPosition = new Vector3(0f, -0.14f, 0f);
+            halo.transform.localScale = new Vector3(0.46f, 0.004f, 0.46f);
+            Renderer r = halo.GetComponent<Renderer>();
+            if (r != null)
+            {
+                Shader sh = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
+                if (sh != null)
+                {
+                    Material mat = new Material(sh);
+                    Color c = new Color(beaconColor.r, beaconColor.g, beaconColor.b, 0.55f);
+                    if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", c);
+                    else mat.color = c;
+                    r.sharedMaterial = mat;
+                }
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.receiveShadows = false;
+            }
+            _groundHalo = halo.transform;
         }
 
         private void Update()
@@ -91,10 +140,21 @@ namespace FPS.Systems
             }
             else
             {
-                // Delikatne unoszenie i obrót po wylądowaniu na ziemi
-                float bob = Mathf.Sin((Time.time - _landedTime) * 3.0f) * 0.055f;
+                // Delikatne unoszenie, obrót oraz pulsowanie poświaty po wylądowaniu na ziemi
+                float tSince = Time.time - _landedTime;
+                float bob = Mathf.Sin(tSince * 3.0f) * 0.055f;
                 transform.position = new Vector3(transform.position.x, _restPosition.y + bob, transform.position.z);
                 transform.Rotate(0f, 65f * dt, 0f, Space.World);
+
+                float pulse = 0.85f + 0.15f * Mathf.Sin(tSince * 4.2f);
+                if (_lootGlowLight != null)
+                    _lootGlowLight.intensity = _baseLightIntensity * pulse;
+                if (_groundHalo != null)
+                {
+                    float s = 0.44f + 0.06f * pulse;
+                    _groundHalo.localScale = new Vector3(s, 0.004f, s);
+                    _groundHalo.position = new Vector3(transform.position.x, _groundY - 0.14f, transform.position.z);
+                }
             }
         }
     }

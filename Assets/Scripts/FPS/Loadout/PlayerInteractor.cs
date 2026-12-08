@@ -738,19 +738,68 @@ namespace FPS.Systems
 
         private void UpdateCrateFocus()
         {
-            if (playerCamera == null)
-                return;
+            Transform body = playerBodyTransform != null ? playerBodyTransform : transform;
+            Vector3 playerPos = body.position + Vector3.up * 0.9f;
+            float checkRadius = Mathf.Max(interactDistance, 3.5f);
 
-            Ray ray = new Ray(playerCamera.transform.position, playerCamera.transform.forward);
-            if (Physics.Raycast(ray, out RaycastHit hit, interactDistance, interactLayers, QueryTriggerInteraction.Collide))
+            // 1. Niezawodne wykrywanie skrzyni wokół pozycji gracza (działa identycznie w FPP i TPS bez blokowania przez kamerę)
+            WeaponSupplyCrate bestCrate = null;
+            float bestScore = float.MaxValue;
+            Vector3 lookFwd = playerCamera != null ? playerCamera.transform.forward : body.forward;
+            lookFwd.y = 0f;
+            if (lookFwd.sqrMagnitude > 0.001f) lookFwd.Normalize();
+
+            Collider[] nearCols = Physics.OverlapSphere(playerPos, checkRadius, ~0, QueryTriggerInteraction.Collide);
+            for (int i = 0; i < nearCols.Length; i++)
             {
-                WeaponSupplyCrate crate = hit.collider.GetComponentInParent<WeaponSupplyCrate>();
-                SetFocusedTarget(null, null, crate);
+                if (nearCols[i] == null) continue;
+                WeaponSupplyCrate crate = nearCols[i].GetComponentInParent<WeaponSupplyCrate>();
+                if (crate == null || crate.IsOpened) continue;
+
+                Vector3 toCrate = crate.transform.position - body.position;
+                toCrate.y = 0f;
+                float dist = toCrate.magnitude;
+                float angle = dist > 0.1f ? Vector3.Angle(lookFwd, toCrate / dist) : 0f;
+
+                // Akceptujemy skrzynię, gdy gracz jest bardzo blisko (<= 2.2m) lub patrzy w jej stronę (<= 80°)
+                if (dist <= 2.2f || angle <= 80f)
+                {
+                    float score = dist + angle * 0.02f;
+                    if (score < bestScore)
+                    {
+                        bestScore = score;
+                        bestCrate = crate;
+                    }
+                }
             }
-            else
+
+            // 2. Dodatkowy fallback: raycast z kamery ignorujący kolizje gracza (z wydłużonym zasięgiem w TPS)
+            if (bestCrate == null && playerCamera != null)
             {
-                SetFocusedTarget(null, null, null);
+                float camDist = CameraViewModeController.IsThirdPersonActive ? (checkRadius + 4.5f) : checkRadius;
+                Ray ray = new Ray(playerCamera.transform.position, playerCamera.transform.forward);
+                RaycastHit[] hits = Physics.RaycastAll(ray, camDist, interactLayers, QueryTriggerInteraction.Collide);
+                Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+
+                for (int i = 0; i < hits.Length; i++)
+                {
+                    Collider c = hits[i].collider;
+                    if (c == null || c.CompareTag("Player") || c.GetComponentInParent<PlayerStats>() != null)
+                        continue;
+
+                    WeaponSupplyCrate crate = c.GetComponentInParent<WeaponSupplyCrate>();
+                    if (crate != null && !crate.IsOpened && Vector3.Distance(body.position, crate.transform.position) <= checkRadius + 0.8f)
+                    {
+                        bestCrate = crate;
+                        break;
+                    }
+
+                    if (!c.isTrigger)
+                        break;
+                }
             }
+
+            SetFocusedTarget(null, null, bestCrate);
         }
 
         private void SetFocusedTarget(WorldPickup pickup, AmmoPickup ammoPickup, WeaponSupplyCrate crate)

@@ -23,12 +23,15 @@ namespace FPS.Systems
         [SerializeField] private float lidOpenAngle = -108f;
         [SerializeField] private float remainOpenSeconds = 5.5f;
 
-        [Header("Opcjonalny dźwięk otwarcia")]
+        [Header("Opcjonalny dźwięk otwarcia i model 3D amunicji karabinowej")]
         public AudioClip openClip;
+        public GameObject rifleAmmoBoxPrefab;
 
         private bool _isOpened;
         private Transform _lidPivot;
         private Quaternion _lidClosedRot;
+
+        public bool IsOpened => _isOpened;
 
         private void Awake()
         {
@@ -170,7 +173,7 @@ namespace FPS.Systems
             Vector3 spawnOrigin = transform.position + Vector3.up * 0.48f;
             float groundY = transform.position.y + 0.22f;
 
-            // 1) Broń palna na ziemię (kierunek w przód-prawo)
+            // 1) Broń palna na ziemię (kierunek w przód-prawo) — wyłącznie z aktywnymi dodatkami gracza (bez cudzych/wszystkich Att_*)
             WeaponSlotData slotData = hotbar != null ? hotbar.GetSlot(chosenSlot) : null;
             GameObject weaponDrop = CreateLootObject(
                 $"Drop_{weaponName}",
@@ -180,6 +183,11 @@ namespace FPS.Systems
                 new Vector3(0.38f, 0.14f, 0.10f),
                 1.15f
             );
+            WeaponAttachmentVisuals dropAtt = weaponDrop.GetComponentInChildren<WeaponAttachmentVisuals>(true);
+            if (dropAtt == null) dropAtt = weaponDrop.AddComponent<WeaponAttachmentVisuals>();
+            dropAtt.weaponId = chosenSlot == (int)HotbarSlotType.PrimaryWeapon ? GunsmithWeaponId.Rifle : GunsmithWeaponId.Pistol;
+            dropAtt.ApplyFromProgression();
+
             CrateLootPickup wPickup = weaponDrop.AddComponent<CrateLootPickup>();
             Vector3 wDir = (transform.forward * 0.85f + transform.right * 0.55f).normalized;
             wPickup.InitializeAndLaunch(
@@ -207,14 +215,15 @@ namespace FPS.Systems
                 );
             }
 
-            // 3) Paczka amunicji do wylosowanej broni (kierunek w bok)
+            // 3) Paczka amunicji do wylosowanej broni (model 3D skrzynki dla amunicji karabinowej)
+            GameObject ammoVisualPrefab = ammoType == AmmoType.Rifle ? rifleAmmoBoxPrefab : null;
             GameObject ammoDrop = CreateLootObject(
                 $"Drop_Ammo_{ammoType}",
                 spawnOrigin,
-                null,
+                ammoVisualPrefab,
                 new Color(0.86f, 0.68f, 0.22f, 1f),
                 new Vector3(0.24f, 0.15f, 0.16f),
-                1.0f
+                ammoVisualPrefab != null ? 1.15f : 1.0f
             );
             CrateLootPickup aPickup = ammoDrop.AddComponent<CrateLootPickup>();
             Vector3 aDir = (-transform.forward * 0.55f + transform.right * 0.85f).normalized;
@@ -298,7 +307,10 @@ namespace FPS.Systems
 
             var velOverLife = ps.velocityOverLifetime;
             velOverLife.enabled = true;
+            // Wszystkie 3 osie (X, Y, Z) muszą mieć ten sam tryb (TwoConstants), aby Unity nie zgłaszało błędu
+            velOverLife.x = new ParticleSystem.MinMaxCurve(-0.35f, 0.35f);
             velOverLife.y = new ParticleSystem.MinMaxCurve(0.8f, 1.6f);
+            velOverLife.z = new ParticleSystem.MinMaxCurve(-0.35f, 0.35f);
 
             var sizeOverLife = ps.sizeOverLifetime;
             sizeOverLife.enabled = true;

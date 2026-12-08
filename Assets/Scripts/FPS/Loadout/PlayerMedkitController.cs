@@ -192,8 +192,33 @@ namespace FPS.Systems
         {
             _useElapsed += dt;
             float t = Mathf.Clamp01(_useElapsed / Mathf.Max(0.05f, _currentDuration));
+            bool isTps = CameraViewModeController.IsThirdPersonActive;
 
-            // Faza 1 (0.00 - 0.12): Opuszczenie broni
+            // W trybie TPS całkowicie ukrywamy obiekty FPP apteczki (widoczna jest wyłącznie animacja postaci TPS + cień)
+            if (isTps)
+            {
+                if (_fppStageRoot != null && _fppStageRoot.activeSelf)
+                    _fppStageRoot.SetActive(false);
+
+                if (!_healAppliedThisUse && t >= 0.82f)
+                {
+                    _healAppliedThisUse = true;
+                    ApplyMedkitHeal();
+                }
+
+                OnMedkitUseStateChanged?.Invoke(true, t);
+
+                if (t >= 1f)
+                {
+                    _isUsingMedkit = false;
+                    CleanupFppStage();
+                    RestoreWeaponViewModel();
+                    OnMedkitUseStateChanged?.Invoke(false, 0f);
+                }
+                return;
+            }
+
+            // Tryb FPP: pełna 6-fazowa animacja (opuszczenie broni -> otwarcie apteczki -> bandaż -> wyrzut -> owijanie -> powrót)
             if (t < 0.12f)
             {
                 float k = EaseInOutCubic(t / 0.12f);
@@ -203,7 +228,6 @@ namespace FPS.Systems
                     _hiddenWeaponTransform.localRotation = _savedWeaponLocalRot * Quaternion.Euler(30f * k, 8f * k, -10f * k);
                 }
             }
-            // Fazy 2-5 (0.12 - 0.88): Otwarcie apteczki -> wyjęcie bandaża -> wyrzucenie apteczki -> owijanie ręki
             else if (t < 0.88f)
             {
                 if (!_wasWeaponHidden)
@@ -214,6 +238,15 @@ namespace FPS.Systems
 
                     SpawnFppMedkitStage();
                 }
+                else if (_fppStageRoot == null)
+                {
+                    // Gracz przełączył TPS -> FPP w trakcie używania apteczki
+                    SpawnFppMedkitStage();
+                }
+                else if (!_fppStageRoot.activeSelf)
+                {
+                    _fppStageRoot.SetActive(true);
+                }
 
                 AnimateFppSequence(t);
 
@@ -223,7 +256,6 @@ namespace FPS.Systems
                     ApplyMedkitHeal();
                 }
             }
-            // Faza 6 (0.88 - 1.00): Powrót broni do gotowości
             else
             {
                 if (!_healAppliedThisUse)
