@@ -132,8 +132,14 @@ public class WeaponController : MonoBehaviour
     private struct PooledImpactMark
     {
         public GameObject obj;
+        public Renderer renderer;
+        public float fadeStartAt;
         public float expireAt;
     }
+
+    private static readonly int ImpactBaseColorId = Shader.PropertyToID("_BaseColor");
+    private static readonly int ImpactColorId = Shader.PropertyToID("_Color");
+    private MaterialPropertyBlock _impactPropBlock;
 
     private Material _runtimeTracerMaterial;
     private Material _muzzleFlashMaterial;
@@ -752,10 +758,11 @@ public class WeaponController : MonoBehaviour
             if (_muzzleFlashMaterial.HasProperty("_BaseColor")) _muzzleFlashMaterial.SetColor("_BaseColor", muzzleFlashColor);
             else _muzzleFlashMaterial.color = muzzleFlashColor;
 
-            _impactMarkMaterial = new Material(unlit);
-            Color markCol = new Color(0.10f, 0.10f, 0.11f, 0.92f);
-            if (_impactMarkMaterial.HasProperty("_BaseColor")) _impactMarkMaterial.SetColor("_BaseColor", markCol);
-            else _impactMarkMaterial.color = markCol;
+            _impactMarkMaterial = new Material(Shader.Find("Sprites/Default") ?? unlit);
+            Color markCol = new Color(0.10f, 0.10f, 0.11f, 0.90f);
+            if (_impactMarkMaterial.HasProperty(ImpactBaseColorId)) _impactMarkMaterial.SetColor(ImpactBaseColorId, markCol);
+            if (_impactMarkMaterial.HasProperty(ImpactColorId)) _impactMarkMaterial.SetColor(ImpactColorId, markCol);
+            _impactPropBlock = new MaterialPropertyBlock();
         }
     }
 
@@ -820,12 +827,32 @@ public class WeaponController : MonoBehaviour
             return;
 
         float now = Time.time;
+        const float fadeDur = 2.0f;
+
         for (int i = 0; i < _impactMarks.Count; i++)
         {
             PooledImpactMark entry = _impactMarks[i];
-            if (entry.obj != null && entry.obj.activeSelf && now >= entry.expireAt)
+            if (entry.obj == null || !entry.obj.activeSelf)
+                continue;
+
+            if (now >= entry.expireAt)
             {
                 entry.obj.SetActive(false);
+                continue;
+            }
+
+            if (now >= entry.fadeStartAt)
+            {
+                float remain = Mathf.Clamp01((entry.expireAt - now) / fadeDur);
+                if (entry.renderer != null && _impactPropBlock != null)
+                {
+                    Color c = new Color(0.10f, 0.10f, 0.11f, 0.90f * remain);
+                    _impactPropBlock.Clear();
+                    _impactPropBlock.SetColor(ImpactBaseColorId, c);
+                    _impactPropBlock.SetColor(ImpactColorId, c);
+                    entry.renderer.SetPropertyBlock(_impactPropBlock);
+                }
+                entry.obj.transform.localScale = Vector3.one * (0.11f * Mathf.Lerp(0.55f, 1f, remain));
             }
         }
     }
@@ -834,12 +861,15 @@ public class WeaponController : MonoBehaviour
     {
         EnsureImpactPoolRoot();
 
-        // 1. Rotacyjny pool śladów trafień o ścisłym limicie maxImpactMarksPool i czasie życia impactMarkLifetime
         int limit = Mathf.Max(4, maxImpactMarksPool);
-        GameObject mark;
+        float now = Time.time;
+        float expire = now + Mathf.Max(2.5f, impactMarkLifetime);
+        float fadeStart = expire - 2.0f;
+
+        PooledImpactMark entry;
         if (_impactMarks.Count < limit)
         {
-            mark = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            GameObject mark = GameObject.CreatePrimitive(PrimitiveType.Quad);
             mark.name = "BulletImpactMark";
             mark.transform.SetParent(_impactPoolRoot, false);
             Destroy(mark.GetComponent<Collider>());
@@ -851,25 +881,34 @@ public class WeaponController : MonoBehaviour
                 r.receiveShadows = false;
             }
             mark.transform.localScale = Vector3.one * 0.11f;
-            _impactMarks.Add(new PooledImpactMark { obj = mark, expireAt = Time.time + impactMarkLifetime });
+            entry = new PooledImpactMark { obj = mark, renderer = r, fadeStartAt = fadeStart, expireAt = expire };
+            _impactMarks.Add(entry);
         }
         else
         {
             _impactMarkWriteIndex = _impactMarkWriteIndex % _impactMarks.Count;
-            PooledImpactMark reused = _impactMarks[_impactMarkWriteIndex];
-            mark = reused.obj;
-            reused.expireAt = Time.time + impactMarkLifetime;
-            _impactMarks[_impactMarkWriteIndex] = reused;
+            entry = _impactMarks[_impactMarkWriteIndex];
+            entry.fadeStartAt = fadeStart;
+            entry.expireAt = expire;
+            _impactMarks[_impactMarkWriteIndex] = entry;
             _impactMarkWriteIndex = (_impactMarkWriteIndex + 1) % _impactMarks.Count;
         }
 
-        if (mark != null)
+        if (entry.obj != null)
         {
-            mark.transform.SetPositionAndRotation(point + normal * 0.012f, Quaternion.LookRotation(-normal) * Quaternion.Euler(0f, 0f, UnityEngine.Random.Range(0f, 360f)));
-            mark.SetActive(true);
+            entry.obj.transform.localScale = Vector3.one * 0.11f;
+            entry.obj.transform.SetPositionAndRotation(point + normal * 0.012f, Quaternion.LookRotation(-normal) * Quaternion.Euler(0f, 0f, UnityEngine.Random.Range(0f, 360f)));
+            if (entry.renderer != null && _impactPropBlock != null)
+            {
+                Color full = new Color(0.10f, 0.10f, 0.11f, 0.90f);
+                _impactPropBlock.Clear();
+                _impactPropBlock.SetColor(ImpactBaseColorId, full);
+                _impactPropBlock.SetColor(ImpactColorId, full);
+                entry.renderer.SetPropertyBlock(_impactPropBlock);
+            }
+            entry.obj.SetActive(true);
         }
 
-        // 2. Krótka iskra trafienia (puling pod ImpactVFXPool)
         StartCoroutine(SpawnImpactSparkRoutine(point + normal * 0.03f, normal));
     }
 
