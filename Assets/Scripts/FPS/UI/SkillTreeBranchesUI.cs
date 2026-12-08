@@ -164,6 +164,36 @@ namespace FPS.Systems.UI
                             tryUpgrade = () => PlayerProgression.TryUpgradePlayerStamina(1)
                         }
                     }
+                },
+                new SkillBranchDef
+                {
+                    branchName = "GAŁĄŹ MEDYCZNA (APTECZKA)",
+                    nodes =
+                    {
+                        new SkillNodeDef
+                        {
+                            id = "medkit_heal", title = "Leczenie apteczki", description = "+10 HP przywracanego zdrowia z apteczki na poziom (baza 35 HP).",
+                            getLevel = () => PlayerProgression.MedkitHealLevel, maxLevel = PlayerProgression.MaxSectorTierLevel,
+                            getBonusText = () => $"+{PlayerProgression.GetMedkitHealBonus():0} HP ({35 + PlayerProgression.GetMedkitHealBonus():0} HP)",
+                            tryUpgrade = () => PlayerProgression.TryUpgradeMedkitHeal(1)
+                        },
+                        new SkillNodeDef
+                        {
+                            id = "medkit_speed", title = "Szybka aplikacja", description = "-10% czasu użycia apteczki na poziom (maks. -50%).",
+                            requiredPrevId = "medkit_heal", requiredPrevTitle = "Leczenie apteczki",
+                            getLevel = () => PlayerProgression.MedkitSpeedLevel, maxLevel = PlayerProgression.MaxSectorTierLevel,
+                            getBonusText = () => $"-{PlayerProgression.MedkitSpeedLevel * 10}% czasu",
+                            tryUpgrade = () => PlayerProgression.TryUpgradeMedkitSpeed(1)
+                        },
+                        new SkillNodeDef
+                        {
+                            id = "medkit_cap_drop", title = "Zapas i drop apteczek", description = "+1 maks. apteczka w slocie oraz +20% szansy na dodatkową apteczkę ze skrzynki.",
+                            requiredPrevId = "medkit_speed", requiredPrevTitle = "Szybka aplikacja",
+                            getLevel = () => PlayerProgression.MedkitCapacityDropLevel, maxLevel = PlayerProgression.MaxMedkitCapacityDropLevel,
+                            getBonusText = () => $"Maks. {3 + PlayerProgression.GetMedkitMaxCapacityBonus()} szt. | +{Mathf.RoundToInt(PlayerProgression.GetMedkitBonusDropChance() * 100f)}% drop",
+                            tryUpgrade = () => PlayerProgression.TryUpgradeMedkitCapacityDrop(1)
+                        }
+                    }
                 }
             };
 

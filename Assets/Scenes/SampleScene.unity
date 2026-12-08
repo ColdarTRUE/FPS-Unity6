@@ -1428,6 +1428,8 @@ MonoBehaviour:
   normalColor: {r: 0.15, g: 0.15, b: 0.15, a: 0.8}
   activeColor: {r: 0.9, g: 0.65, b: 0.15, a: 0.95}
   lockedColor: {r: 0.08, g: 0.08, b: 0.09, a: 0.55}
+  medkitNormalColor: {r: 0.12, g: 0.36, b: 0.22, a: 0.88}
+  medkitActiveColor: {r: 0.22, g: 0.72, b: 0.38, a: 0.96}
 --- !u!114 &191152692
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5636,6 +5638,7 @@ GameObject:
   - component: {fileID: 847316230}
   - component: {fileID: 847316229}
   - component: {fileID: 847316232}
+  - component: {fileID: 847316233}
   m_Layer: 0
   m_Name: GameCanvas
   m_TagString: Untagged
@@ -5761,6 +5764,7 @@ MonoBehaviour:
   upgradeManager: {fileID: 307137645}
   trapUpgradeStats: {fileID: 307137650}
   playerStats: {fileID: 1890819708415207119}
+  medkitController: {fileID: 0}
   weaponSlotUIs:
   - {fileID: 1996624827}
   - {fileID: 191152691}
@@ -5791,6 +5795,27 @@ MonoBehaviour:
   inventorySlotPrefab: {fileID: 2702361591667426399, guid: e3c871b6de506c548b34a89703850081, type: 3}
   craftingRowsContainer: {fileID: 134630758}
   craftingRowPrefab: {fileID: 9040532221733958921, guid: 0460bcb484499854188bd1fa4cdb7733, type: 3}
+--- !u!114 &847316233
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 847316227}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9b96bd95202313d46a8726832705179d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FPS.Systems.UI.EnemyRadarHUD
+  radarSize: 152
+  topLeftOffset: {x: 20, y: -152}
+  detectionRadius: 28
+  outerEdgeRadius: 48
+  closeThreatRadius: 7.5
+  scanInterval: 0.08
+  enemyColor: {r: 1, g: 0.24, b: 0.24, a: 0.96}
+  closeEnemyColor: {r: 1, g: 0.56, b: 0.14, a: 1}
+  edgeEnemyColor: {r: 0.95, g: 0.26, b: 0.26, a: 0.55}
 --- !u!1 &865140701
 GameObject:
   m_ObjectHideFlags: 0
@@ -8294,6 +8319,8 @@ MonoBehaviour:
   normalColor: {r: 0.15, g: 0.15, b: 0.15, a: 0.8}
   activeColor: {r: 0.9, g: 0.65, b: 0.15, a: 0.95}
   lockedColor: {r: 0.08, g: 0.08, b: 0.09, a: 0.55}
+  medkitNormalColor: {r: 0.12, g: 0.36, b: 0.22, a: 0.88}
+  medkitActiveColor: {r: 0.22, g: 0.72, b: 0.38, a: 0.96}
 --- !u!114 &1277234617
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -11699,6 +11726,8 @@ MonoBehaviour:
   normalColor: {r: 0.15, g: 0.15, b: 0.15, a: 0.8}
   activeColor: {r: 0.9, g: 0.65, b: 0.15, a: 0.95}
   lockedColor: {r: 0.08, g: 0.08, b: 0.09, a: 0.55}
+  medkitNormalColor: {r: 0.12, g: 0.36, b: 0.22, a: 0.88}
+  medkitActiveColor: {r: 0.22, g: 0.72, b: 0.38, a: 0.96}
 --- !u!114 &1675573279
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -12755,6 +12784,8 @@ MonoBehaviour:
   normalColor: {r: 0.15, g: 0.15, b: 0.15, a: 0.8}
   activeColor: {r: 0.9, g: 0.65, b: 0.15, a: 0.95}
   lockedColor: {r: 0.08, g: 0.08, b: 0.09, a: 0.55}
+  medkitNormalColor: {r: 0.12, g: 0.36, b: 0.22, a: 0.88}
+  medkitActiveColor: {r: 0.22, g: 0.72, b: 0.38, a: 0.96}
 --- !u!114 &1895383075
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -12975,6 +13006,8 @@ MonoBehaviour:
   normalColor: {r: 0.15, g: 0.15, b: 0.15, a: 0.8}
   activeColor: {r: 0.9, g: 0.65, b: 0.15, a: 0.95}
   lockedColor: {r: 0.08, g: 0.08, b: 0.09, a: 0.55}
+  medkitNormalColor: {r: 0.12, g: 0.36, b: 0.22, a: 0.88}
+  medkitActiveColor: {r: 0.22, g: 0.72, b: 0.38, a: 0.96}
 --- !u!114 &1996624828
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -14130,6 +14163,7 @@ GameObject:
   - component: {fileID: 3538725720221362166}
   - component: {fileID: 3538725720221362165}
   - component: {fileID: 3538725720221362167}
+  - component: {fileID: 3538725720221362168}
   m_Layer: 0
   m_Name: PlayerRig_FirstPerson
   m_TagString: Untagged
@@ -14493,6 +14527,27 @@ MonoBehaviour:
   weaponController: {fileID: 0}
   starterInputs: {fileID: 0}
   playerController: {fileID: 0}
+--- !u!114 &3538725720221362168
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 690975969941976420}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5c181d9c782ec8a44a22f218165879d7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FPS.Systems.PlayerMedkitController
+  baseMaxMedkits: 3
+  baseHealAmount: 35
+  baseUseDuration: 1.65
+  medkitModelPrefab: {fileID: 919132149155446097, guid: d0eba117222e7b448b20876e5f054cb7, type: 3}
+  playerStats: {fileID: 0}
+  hotbarController: {fileID: 0}
+  playerInteractor: {fileID: 0}
+  audioSource: {fileID: 0}
+  healCompleteClip: {fileID: 0}
 --- !u!1001 &3873523931103135694
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -14787,6 +14842,7 @@ MonoBehaviour:
   playerCharacterController: {fileID: 0}
   starterInputs: {fileID: 0}
   playerInteractor: {fileID: 0}
+  medkitController: {fileID: 0}
 --- !u!20 &5781870722053850752 stripped
 Camera:
   m_CorrespondingSourceObject: {fileID: 9005220659476430821, guid: 2d3a85ecde41a8246a79669975912b74, type: 3}

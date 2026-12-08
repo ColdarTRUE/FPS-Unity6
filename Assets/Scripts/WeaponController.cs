@@ -123,6 +123,7 @@ public class WeaponController : MonoBehaviour
     public CharacterController playerCharacterController;
     public StarterAssetsInputs starterInputs;
     public PlayerInteractor playerInteractor;
+    public PlayerMedkitController medkitController;
 
     public int CurrentAmmoInMag { get; private set; }
     public bool IsReloading { get; private set; }
@@ -231,6 +232,9 @@ public class WeaponController : MonoBehaviour
         if (playerInteractor == null)
             playerInteractor = FindAnyObjectByType<PlayerInteractor>();
 
+        if (medkitController == null)
+            medkitController = FindAnyObjectByType<PlayerMedkitController>();
+
         if (weaponAudioSource == null)
             weaponAudioSource = GetComponent<AudioSource>();
 
@@ -306,6 +310,9 @@ public class WeaponController : MonoBehaviour
     private void Update()
     {
         if (Time.timeScale <= 0f || (playerStats != null && playerStats.IsDead))
+            return;
+
+        if (medkitController != null && medkitController.IsUsingMedkit)
             return;
 
         UpdateExpiredImpactMarks();

@@ -67,13 +67,28 @@ namespace FPS.Systems
                     ammoPool.AddAmmo(AmmoType.Pistol, pistolStarterAmmo);
             }
 
+            // Drop apteczki razem z bronią palną (zawsze 1 + szansa na dodatkową z Drzewka Umiejętności)
+            PlayerMedkitController medkitCtrl = hotbar.GetComponent<PlayerMedkitController>();
+            if (medkitCtrl == null)
+                medkitCtrl = FindAnyObjectByType<PlayerMedkitController>();
+
+            int medkitsToDrop = 1;
+            float bonusChance = PlayerProgression.GetMedkitBonusDropChance();
+            if (bonusChance > 0f && UnityEngine.Random.value < bonusChance)
+                medkitsToDrop++;
+
+            int addedMedkits = medkitCtrl != null ? medkitCtrl.AddMedkits(medkitsToDrop) : 0;
+
             if (openClip != null)
             {
                 AudioSource.PlayClipAtPoint(openClip, transform.position, 0.9f);
             }
 
             Destroy(gameObject);
-            return $"ZDOBYTO BROŃ: {weaponName}! (Odblokowano ulepszenia broni palnej)";
+
+            if (addedMedkits > 0)
+                return $"ZDOBYTO BROŃ: {weaponName} + APTECZKA x{addedMedkits}! ([5] lub [H] aby użyć)";
+            return $"ZDOBYTO BROŃ: {weaponName}! (Limit apteczek pełny)";
         }
     }
 }

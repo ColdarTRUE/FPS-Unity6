@@ -22,6 +22,7 @@ namespace FPS.Systems
         [SerializeField] private StarterAssetsInputs starterInputs;
         [SerializeField] private WeaponController weaponController;
         [SerializeField] private WeaponHotbarController hotbarController;
+        [SerializeField] private PlayerMedkitController medkitController;
 
         [Header("Modele broni TPP do prawej dłoni (widoczne w cieniu i TPP)")]
         [SerializeField] private GameObject tppBatPrefab;
@@ -158,6 +159,8 @@ namespace FPS.Systems
         private float _smoothedAimPitch;
         private float _smoothedAimYaw;
         private Camera _mainCam;
+        private GameObject _tppMedkitObj;
+        private bool _wasTppUsingMedkit;
 
         private void Awake()
         {
@@ -165,6 +168,7 @@ namespace FPS.Systems
             if (starterInputs == null) starterInputs = GetComponentInParent<StarterAssetsInputs>();
             if (weaponController == null) weaponController = FindAnyObjectByType<WeaponController>();
             if (hotbarController == null) hotbarController = FindAnyObjectByType<WeaponHotbarController>();
+            if (medkitController == null) medkitController = FindAnyObjectByType<PlayerMedkitController>();
 
             CacheRigBones();
             ApplyShadowMode(gameObject);
@@ -499,6 +503,9 @@ namespace FPS.Systems
             ComputeCrosshairAimAngles(dt);
 
             bool isReloading = weaponController != null && weaponController.IsReloading;
+            if (medkitController == null) medkitController = FindAnyObjectByType<PlayerMedkitController>();
+            bool isUsingMedkit = medkitController != null && medkitController.IsUsingMedkit;
+            UpdateTppMedkitVisual(isUsingMedkit);
             bool isFirearm = _currentSlotType == HotbarSlotType.PrimaryWeapon || _currentSlotType == HotbarSlotType.SecondaryWeapon;
             bool isAimingFocus = weaponController != null && weaponController.IsAimingFocus;
 
@@ -532,7 +539,18 @@ namespace FPS.Systems
                 _reloadPhaseStage = 0;
             }
 
-            if (isReloading)
+            if (isUsingMedkit)
+            {
+                EvaluateTppMedkitPose(
+                    medkitController.UseProgress,
+                    ref torsoPitch,
+                    ref torsoYaw,
+                    ref torsoRoll,
+                    out leftArmEuler,
+                    out rightArmEuler
+                );
+            }
+            else if (isReloading)
             {
                 bool isRifle = _currentSlotType == HotbarSlotType.PrimaryWeapon;
                 float rProg = weaponController.ReloadProgress;
@@ -611,8 +629,8 @@ namespace FPS.Systems
                 leftArmEuler = new Vector3(Mathf.Lerp(-12f, -20f, _sprintBlend) + meleeLeftSwing, 6f + 6f * _sprintBlend, 8f);
             }
 
-            // Stabilizacja rąk w locie oraz amortyzacja lądowania (gdy nie celujemy bronią palną i nie przeładowujemy)
-            if (_airBlend > 0.04f && !isReloading && !isFirearm && _meleeSwingTimer <= 0f)
+            // Stabilizacja rąk w locie oraz amortyzacja lądowania (gdy nie celujemy bronią palną, nie przeładowujemy i nie używamy apteczki)
+            if (_airBlend > 0.04f && !isReloading && !isUsingMedkit && !isFirearm && _meleeSwingTimer <= 0f)
             {
                 float fallOpen = Mathf.Clamp01((-vel.y + 1f) / 6f);
                 leftArmEuler.x = Mathf.Lerp(leftArmEuler.x, -34f - 18f * fallOpen, _airBlend);
@@ -620,7 +638,7 @@ namespace FPS.Systems
                 rightArmEuler.x = Mathf.Lerp(rightArmEuler.x, -30f - 14f * fallOpen, _airBlend);
                 rightArmEuler.z = Mathf.Lerp(rightArmEuler.z, -16f - 10f * fallOpen, _airBlend);
             }
-            else if (landFlex > 0.04f && !isReloading && !isFirearm && _meleeSwingTimer <= 0f)
+            else if (landFlex > 0.04f && !isReloading && !isUsingMedkit && !isFirearm && _meleeSwingTimer <= 0f)
             {
                 float landArmSpread = Mathf.Min(1.2f, landFlex) * 14f;
                 leftArmEuler.z += landArmSpread;
@@ -644,6 +662,84 @@ namespace FPS.Systems
 
             if (_rightArm != null)
                 _rightArm.localRotation = Quaternion.Slerp(_rightArm.localRotation, _rightArmBaseRot * Quaternion.Euler(rightArmEuler), ExpSmooth(19f, dt));
+        }
+
+        private void UpdateTppMedkitVisual(bool isUsingMedkit)
+        {
+            if (isUsingMedkit == _wasTppUsingMedkit)
+                return;
+
+            _wasTppUsingMedkit = isUsingMedkit;
+
+            if (_currentTppWeaponObj != null)
+                _currentTppWeaponObj.SetActive(!isUsingMedkit);
+
+            if (isUsingMedkit)
+            {
+                if (_tppMedkitObj == null && _rightHandSocket != null)
+                {
+                    GameObject prefab = medkitController != null ? medkitController.MedkitModelPrefab : null;
+                    _tppMedkitObj = PlayerMedkitController.CreateMedkitVisual(prefab, _rightHandSocket, castShadows: true);
+                    _tppMedkitObj.name = "TPP_Medkit_Visual";
+                    _tppMedkitObj.transform.localPosition = new Vector3(0.0f, -0.02f, 0.09f);
+                    _tppMedkitObj.transform.localRotation = Quaternion.Euler(0f, 90f, 12f);
+                    _tppMedkitObj.transform.localScale = Vector3.one * 0.95f;
+                    ApplyShadowMode(_tppMedkitObj);
+                }
+                else if (_tppMedkitObj != null)
+                {
+                    _tppMedkitObj.SetActive(true);
+                    ApplyShadowMode(_tppMedkitObj);
+                }
+            }
+            else if (_tppMedkitObj != null)
+            {
+                _tppMedkitObj.SetActive(false);
+            }
+        }
+
+        private static void EvaluateTppMedkitPose(
+            float t,
+            ref float torsoPitch,
+            ref float torsoYaw,
+            ref float torsoRoll,
+            out Vector3 leftArmEuler,
+            out Vector3 rightArmEuler)
+        {
+            Vector3 restRight = new Vector3(-26f, -6f, -8f);
+            Vector3 restLeft = new Vector3(-14f, 6f, 8f);
+            Vector3 reachRight = new Vector3(-10f, -22f, -18f);
+            Vector3 reachLeft = new Vector3(-24f, 16f, 12f);
+            Vector3 chestRight = new Vector3(-92f, -34f, -14f);
+            Vector3 chestLeft = new Vector3(-86f, 36f, 16f);
+
+            if (t < 0.22f)
+            {
+                float k = EaseInOutCubic(t / 0.22f);
+                rightArmEuler = Vector3.Lerp(restRight, reachRight, k);
+                leftArmEuler = Vector3.Lerp(restLeft, reachLeft, k);
+                torsoPitch += 4f * k;
+                torsoYaw -= 6f * k;
+            }
+            else if (t < 0.78f)
+            {
+                float localT = (t - 0.22f) / 0.56f;
+                float liftK = EaseInOutCubic(Mathf.Clamp01(localT / 0.25f));
+                float pulse = Mathf.Sin(localT * Mathf.PI * 2f) * 0.5f + 0.5f;
+
+                rightArmEuler = Vector3.Lerp(reachRight, chestRight, liftK) + new Vector3(-6f * pulse, -5f * pulse, 0f);
+                leftArmEuler = Vector3.Lerp(reachLeft, chestLeft, liftK) + new Vector3(-5f * pulse, 6f * pulse, 0f);
+                torsoPitch += 8.5f * liftK + 2.5f * pulse;
+                torsoYaw += -4f * liftK;
+                torsoRoll += 2.0f * (pulse - 0.5f);
+            }
+            else
+            {
+                float k = EaseInOutCubic((t - 0.78f) / 0.22f);
+                rightArmEuler = Vector3.Lerp(chestRight, restRight, k);
+                leftArmEuler = Vector3.Lerp(chestLeft, restLeft, k);
+                torsoPitch += 8.5f * (1f - k);
+            }
         }
 
         private void EvaluateTppReloadPose(

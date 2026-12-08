@@ -19,6 +19,8 @@ namespace FPS.Systems.UI
         [SerializeField] private Color normalColor = new Color(0.15f, 0.15f, 0.15f, 0.8f);
         [SerializeField] private Color activeColor = new Color(0.9f, 0.65f, 0.15f, 0.95f);
         [SerializeField] private Color lockedColor = new Color(0.08f, 0.08f, 0.09f, 0.55f);
+        [SerializeField] private Color medkitNormalColor = new Color(0.12f, 0.36f, 0.22f, 0.88f);
+        [SerializeField] private Color medkitActiveColor = new Color(0.22f, 0.72f, 0.38f, 0.96f);
 
         public void Bind(int slotIndex, WeaponSlotData data, bool isActive, bool isUnlocked = true)
         {
@@ -54,6 +56,34 @@ namespace FPS.Systems.UI
                     backgroundImage.color = lockedColor;
                 else
                     backgroundImage.color = isActive ? activeColor : normalColor;
+            }
+        }
+
+        public void BindMedkit(int count, int maxCount, bool isUsing, float progress)
+        {
+            if (keyNumberText != null)
+            {
+                keyNumberText.text = "5/H";
+                keyNumberText.color = new Color(0.55f, 1f, 0.65f);
+            }
+
+            if (weaponNameText != null)
+            {
+                if (isUsing)
+                    weaponNameText.text = $"LECZE... {Mathf.RoundToInt(progress * 100f)}%";
+                else
+                    weaponNameText.text = $"APTECZKA x{count}";
+                weaponNameText.color = Color.white;
+            }
+
+            if (iconImage != null)
+            {
+                iconImage.enabled = false;
+            }
+
+            if (backgroundImage != null)
+            {
+                backgroundImage.color = isUsing ? medkitActiveColor : medkitNormalColor;
             }
         }
     }

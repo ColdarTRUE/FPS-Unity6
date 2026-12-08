@@ -41,6 +41,10 @@ namespace FPS.Systems
         private const string RifleMagReloadSkillLevelKey = "FPS_Skill_RifleMagReload";
         private const string InfinityMeleeRangeKey = "FPS_Infinity_MeleeRange";
         private const string InfinityMeleeDamageKey = "FPS_Infinity_MeleeDamage";
+        private const string InfinityMedkitHealKey = "FPS_Infinity_MedkitHeal";
+        private const string MedkitHealLevelKey = "FPS_Skill_MedkitHeal";
+        private const string MedkitSpeedLevelKey = "FPS_Skill_MedkitSpeed";
+        private const string MedkitCapacityDropLevelKey = "FPS_Skill_MedkitCapDrop";
         private const string MasterVolumeKey = "FPS_MasterVolume";
 
         public const int MaxMeleeRangeLevel = 5;       // +0.2 m na poziom (maks. +1.0 m)
@@ -51,6 +55,7 @@ namespace FPS.Systems
         public const int MaxVampirismLevel = 5;        // +0.6 HP na poziom (maks. 3.0 HP przy 5/5)
         public const int MaxSkillSlowLevel = 5;        // +5% spowolnienia na poziom (maks. 25% przy 5/5)
         public const int MaxSectorTierLevel = 5;       // Standardowy limit 5 poziomów dla nowych węzłów w 4 sektorach
+        public const int MaxMedkitCapacityDropLevel = 4; // +1 maks. pojemności i +20% szansy na dodatkową apteczkę ze skrzynki
         public const int InfinityUnlockLevel = 20;     // Odblokowanie zakładki Infinity po 20. poziomie
 
         public static event Action OnProgressionChanged;
@@ -105,10 +110,14 @@ namespace FPS.Systems
         public static int RifleDamageSkillLevel => Mathf.Clamp(PlayerPrefs.GetInt(RifleDamageSkillLevelKey, 0), 0, MaxSectorTierLevel);
         public static int RifleRecoilSkillLevel => Mathf.Clamp(PlayerPrefs.GetInt(RifleRecoilSkillLevelKey, 0), 0, MaxSectorTierLevel);
         public static int RifleMagReloadSkillLevel => Mathf.Clamp(PlayerPrefs.GetInt(RifleMagReloadSkillLevelKey, 0), 0, MaxSectorTierLevel);
+        public static int MedkitHealLevel => Mathf.Clamp(PlayerPrefs.GetInt(MedkitHealLevelKey, 0), 0, MaxSectorTierLevel);
+        public static int MedkitSpeedLevel => Mathf.Clamp(PlayerPrefs.GetInt(MedkitSpeedLevelKey, 0), 0, MaxSectorTierLevel);
+        public static int MedkitCapacityDropLevel => Mathf.Clamp(PlayerPrefs.GetInt(MedkitCapacityDropLevelKey, 0), 0, MaxMedkitCapacityDropLevel);
 
         // Nieskończone ulepszenia w sekcji Infinity (bez limitu stacków)
         public static int InfinityMeleeRangePurchases => Mathf.Max(0, PlayerPrefs.GetInt(InfinityMeleeRangeKey, 0));
         public static int InfinityMeleeDamagePurchases => Mathf.Max(0, PlayerPrefs.GetInt(InfinityMeleeDamageKey, 0));
+        public static int InfinityMedkitHealPurchases => Mathf.Max(0, PlayerPrefs.GetInt(InfinityMedkitHealKey, 0));
 
         public static float GetMeleeRangeBonus() => MeleeRangeLevel * 0.2f;
         public static float GetInfinityMeleeRangeBonus() => InfinityMeleeRangePurchases * 0.1f;
@@ -144,6 +153,13 @@ namespace FPS.Systems
         public static float GetRifleSpreadSkillMultiplier() => Mathf.Max(0.50f, 1f - (RifleRecoilSkillLevel * 0.07f) - (FirearmRecoilSkillLevel * 0.05f));
         public static float GetRifleReloadSkillMultiplier() => Mathf.Max(0.60f, 1f - (RifleMagReloadSkillLevel * 0.05f) - (FirearmReloadSkillLevel * 0.06f));
         public static int GetRifleMagSkillBonus() => (RifleMagReloadSkillLevel * 2) + FirearmMagSkillLevel;
+        // Bonusy apteczki (Drzewko Umiejętności + Infinity)
+        public static float GetMedkitHealBonus() => MedkitHealLevel * 10f;                    // 5/5 = +50 HP
+        public static float GetInfinityMedkitHealBonus() => InfinityMedkitHealPurchases * 5f; // +5 HP za zakup Infinity
+        public static float GetTotalPermanentMedkitHealBonus() => GetMedkitHealBonus() + GetInfinityMedkitHealBonus();
+        public static float GetMedkitUseSpeedMultiplier() => Mathf.Max(0.50f, 1f - MedkitSpeedLevel * 0.10f); // 5/5 = -50% czasu użycia
+        public static int GetMedkitMaxCapacityBonus() => MedkitCapacityDropLevel;             // 4/4 = +4 maks. apteczek
+        public static float GetMedkitBonusDropChance() => MedkitCapacityDropLevel * 0.20f;    // 4/4 = +80% szansy na drugą apteczkę ze skrzynki
 
         public static float MasterVolume
         {
@@ -308,6 +324,9 @@ namespace FPS.Systems
         public static bool TryUpgradeRifleDamageSkill(int cost = 1) => TryUpgradeTiered(RifleDamageSkillLevelKey, RifleDamageSkillLevel, MaxSectorTierLevel, cost);
         public static bool TryUpgradeRifleRecoilSkill(int cost = 1) => TryUpgradeTiered(RifleRecoilSkillLevelKey, RifleRecoilSkillLevel, MaxSectorTierLevel, cost);
         public static bool TryUpgradeRifleMagReloadSkill(int cost = 1) => TryUpgradeTiered(RifleMagReloadSkillLevelKey, RifleMagReloadSkillLevel, MaxSectorTierLevel, cost);
+        public static bool TryUpgradeMedkitHeal(int cost = 1) => TryUpgradeTiered(MedkitHealLevelKey, MedkitHealLevel, MaxSectorTierLevel, cost);
+        public static bool TryUpgradeMedkitSpeed(int cost = 1) => TryUpgradeTiered(MedkitSpeedLevelKey, MedkitSpeedLevel, MaxSectorTierLevel, cost);
+        public static bool TryUpgradeMedkitCapacityDrop(int cost = 1) => TryUpgradeTiered(MedkitCapacityDropLevelKey, MedkitCapacityDropLevel, MaxMedkitCapacityDropLevel, cost);
 
         private static bool TryUpgradeTiered(string key, int current, int max, int cost)
         {
@@ -340,6 +359,18 @@ namespace FPS.Systems
 
             PlayerPrefs.SetInt(SkillPointsKey, Mathf.Max(0, SkillPoints - cost));
             PlayerPrefs.SetInt(InfinityMeleeDamageKey, InfinityMeleeDamagePurchases + 1);
+            PlayerPrefs.Save();
+            OnProgressionChanged?.Invoke();
+            return true;
+        }
+
+        public static bool TryBuyInfinityMedkitHeal(int cost = 1)
+        {
+            if (!IsInfinityUnlocked || cost < 0 || SkillPoints < cost)
+                return false;
+
+            PlayerPrefs.SetInt(SkillPointsKey, Mathf.Max(0, SkillPoints - cost));
+            PlayerPrefs.SetInt(InfinityMedkitHealKey, InfinityMedkitHealPurchases + 1);
             PlayerPrefs.Save();
             OnProgressionChanged?.Invoke();
             return true;
@@ -382,7 +413,11 @@ namespace FPS.Systems
                 RifleRecoilSkillLevelKey,
                 RifleMagReloadSkillLevelKey,
                 InfinityMeleeRangeKey,
-                InfinityMeleeDamageKey
+                InfinityMeleeDamageKey,
+                InfinityMedkitHealKey,
+                MedkitHealLevelKey,
+                MedkitSpeedLevelKey,
+                MedkitCapacityDropLevelKey
             };
 
             for (int i = 0; i < keysToDelete.Length; i++)

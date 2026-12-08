@@ -117,6 +117,9 @@ namespace FPS.Systems.UI
         private Button _resetProgressButton;
         private TMP_Text _resetStatusText;
         private GameObject _resetConfirmModal;
+        private Button _infinityMedkitHealButton;
+        private TMP_Text _infinityMedkitHealLevelText;
+        private TMP_Text _infinityMedkitHealStatusText;
 
         private void Awake()
         {
@@ -187,6 +190,7 @@ namespace FPS.Systems.UI
                 authorText.text = "Autor: Coldar";
 
             EnsureResetProgressUI();
+            EnsureInfinityMedkitNodeUI();
 
             RefreshSkillTreeUI();
             ShowSkillsSubTab();
@@ -397,6 +401,87 @@ namespace FPS.Systems.UI
                 infinityMeleeDamageStatusText.text = points >= 1 ? "KUP +1 DMG (1 pkt)" : "KOSZT: 1 PKT";
             if (infinityMeleeDamageButton != null)
                 infinityMeleeDamageButton.interactable = infinityUnlocked && points >= 1;
+
+            EnsureInfinityMedkitNodeUI();
+            if (_infinityMedkitHealLevelText != null)
+                _infinityMedkitHealLevelText.text = $"Zakupiono: {PlayerProgression.InfinityMedkitHealPurchases}  (+{PlayerProgression.GetInfinityMedkitHealBonus():0} HP apteczki)";
+            if (_infinityMedkitHealStatusText != null)
+                _infinityMedkitHealStatusText.text = points >= 1 ? "KUP +5 HP (1 pkt)" : "KOSZT: 1 PKT";
+            if (_infinityMedkitHealButton != null)
+                _infinityMedkitHealButton.interactable = infinityUnlocked && points >= 1;
+        }
+
+        private void EnsureInfinityMedkitNodeUI()
+        {
+            if (infinitySubPanel == null || _infinityMedkitHealButton != null)
+                return;
+
+            Transform existing = infinitySubPanel.transform.Find("InfinityMedkitHealCard");
+            if (existing != null)
+            {
+                _infinityMedkitHealButton = existing.GetComponentInChildren<Button>(true);
+                return;
+            }
+
+            if (infinityMeleeDamageButton == null)
+                return;
+
+            // Klonujemy istniejącą kartę Infinity (np. InfinityMeleeDamage) dla 100% spójnego stylu i czcionek
+            Transform sourceCard = infinityMeleeDamageButton.transform.parent;
+            if (sourceCard == null || sourceCard == infinitySubPanel.transform)
+                return;
+
+            GameObject clonedCard = Instantiate(sourceCard.gameObject, sourceCard.parent);
+            clonedCard.name = "InfinityMedkitHealCard";
+
+            RectTransform srcRt = sourceCard as RectTransform;
+            RectTransform dstRt = clonedCard.GetComponent<RectTransform>();
+            if (srcRt != null && dstRt != null)
+            {
+                // Ustawiamy poniżej karty obrażeń, jeśli kontener nie ma LayoutGroup
+                if (sourceCard.parent.GetComponent<LayoutGroup>() == null)
+                {
+                    dstRt.anchoredPosition = srcRt.anchoredPosition + new Vector2(0f, -(srcRt.sizeDelta.y + 18f));
+                }
+            }
+
+            _infinityMedkitHealButton = clonedCard.GetComponentInChildren<Button>(true);
+            if (_infinityMedkitHealButton != null)
+            {
+                _infinityMedkitHealButton.onClick.RemoveAllListeners();
+                _infinityMedkitHealButton.onClick.AddListener(OnBuyInfinityMedkitHealClicked);
+                _infinityMedkitHealStatusText = _infinityMedkitHealButton.GetComponentInChildren<TMP_Text>(true);
+            }
+
+            TMP_Text[] allTexts = clonedCard.GetComponentsInChildren<TMP_Text>(true);
+            for (int i = 0; i < allTexts.Length; i++)
+            {
+                TMP_Text t = allTexts[i];
+                if (t == _infinityMedkitHealStatusText)
+                    continue;
+
+                if (t.text.Contains("Zakupiono") || t.name.ToLowerInvariant().Contains("level"))
+                {
+                    _infinityMedkitHealLevelText = t;
+                }
+                else if (t.fontSize >= 18f || t.name.ToLowerInvariant().Contains("title") || t.name.ToLowerInvariant().Contains("name"))
+                {
+                    t.text = "INFINITY: Leczenie apteczki (+5 HP)";
+                }
+                else
+                {
+                    t.text = "Trwale zwiększa leczenie każdej apteczki o +5 HP bez limitu poziomów.";
+                }
+            }
+        }
+
+        private void OnBuyInfinityMedkitHealClicked()
+        {
+            if (PlayerProgression.TryBuyInfinityMedkitHeal(1))
+            {
+                PlaySkillUpgradeSound();
+                RefreshSkillTreeUI();
+            }
         }
 
         private void BindTieredNode(int level, int maxLevel, int points, Button btn, TMP_Text statusTxt, TMP_Text levelTxt, Image bg, string currentBonus)

@@ -24,6 +24,7 @@ namespace FPS.Systems.UI
         [SerializeField] private UpgradeManager upgradeManager;
         [SerializeField] private TrapUpgradeStats trapUpgradeStats;
         [SerializeField] private PlayerStats playerStats;
+        [SerializeField] private PlayerMedkitController medkitController;
 
         [Header("HUD: Pasek broni 1–5, Amunicja, Inspekcja pułapki i prompt podnoszenia")]
         [SerializeField] private HotbarWeaponSlotUI[] weaponSlotUIs = new HotbarWeaponSlotUI[WeaponHotbarController.HotbarSize];
@@ -57,6 +58,7 @@ namespace FPS.Systems.UI
         private bool[] _hudActiveStateBeforeUpgrade;
         private bool _isMainHudHiddenByUpgrade;
         private float _dryFireFlashUntil;
+        private float _medkitPromptUntil;
 
         private void Awake()
         {
@@ -69,6 +71,9 @@ namespace FPS.Systems.UI
             if (upgradeManager == null) upgradeManager = FindAnyObjectByType<UpgradeManager>();
             if (trapUpgradeStats == null) trapUpgradeStats = FindAnyObjectByType<TrapUpgradeStats>();
             if (playerStats == null) playerStats = FindAnyObjectByType<PlayerStats>();
+            if (medkitController == null) medkitController = FindAnyObjectByType<PlayerMedkitController>();
+            if (medkitController == null && hotbarController != null)
+                medkitController = hotbarController.gameObject.AddComponent<PlayerMedkitController>();
 
             if (inventoryTabButton != null)
                 inventoryTabButton.onClick.AddListener(ShowInventoryTab);
@@ -115,6 +120,13 @@ namespace FPS.Systems.UI
 
             if (playerStats != null)
                 playerStats.OnPlayerDied += HandlePlayerDied;
+
+            if (medkitController != null)
+            {
+                medkitController.OnMedkitCountChanged += HandleMedkitCountChanged;
+                medkitController.OnMedkitUseStateChanged += HandleMedkitUseStateChanged;
+                medkitController.OnMedkitMessage += HandleMedkitMessage;
+            }
         }
 
         private void OnDisable()
@@ -152,11 +164,19 @@ namespace FPS.Systems.UI
 
             if (playerStats != null)
                 playerStats.OnPlayerDied -= HandlePlayerDied;
+
+            if (medkitController != null)
+            {
+                medkitController.OnMedkitCountChanged -= HandleMedkitCountChanged;
+                medkitController.OnMedkitUseStateChanged -= HandleMedkitUseStateChanged;
+                medkitController.OnMedkitMessage -= HandleMedkitMessage;
+            }
         }
 
         private void Start()
         {
             BuildDynamicUI();
+            EnsureEnemyRadarUI();
             RefreshHotbarUI();
             RefreshInventoryAndCraftingUI();
             HandleInteractPromptChanged(string.Empty);
@@ -396,6 +416,26 @@ namespace FPS.Systems.UI
                 sb.AppendLine($"• <b>[Infinity] Obrażenia pałki</b> [x{PlayerProgression.InfinityMeleeDamagePurchases}] — +{PlayerProgression.GetInfinityMeleeDamageBonus():0} DMG.");
                 anyPermanent = true;
             }
+            if (PlayerProgression.MedkitHealLevel > 0)
+            {
+                sb.AppendLine($"• <b>Leczenie apteczki</b> [{PlayerProgression.MedkitHealLevel}/{PlayerProgression.MaxSectorTierLevel}] — +{PlayerProgression.GetMedkitHealBonus():0} HP.");
+                anyPermanent = true;
+            }
+            if (PlayerProgression.MedkitSpeedLevel > 0)
+            {
+                sb.AppendLine($"• <b>Szybkość apteczki</b> [{PlayerProgression.MedkitSpeedLevel}/{PlayerProgression.MaxSectorTierLevel}] — -{PlayerProgression.MedkitSpeedLevel * 10}% czasu użycia.");
+                anyPermanent = true;
+            }
+            if (PlayerProgression.MedkitCapacityDropLevel > 0)
+            {
+                sb.AppendLine($"• <b>Zapas apteczek</b> [{PlayerProgression.MedkitCapacityDropLevel}/{PlayerProgression.MaxMedkitCapacityDropLevel}] — +{PlayerProgression.GetMedkitMaxCapacityBonus()} maks. szt., +{Mathf.RoundToInt(PlayerProgression.GetMedkitBonusDropChance() * 100f)}% szansy na bonus ze skrzynki.");
+                anyPermanent = true;
+            }
+            if (PlayerProgression.InfinityMedkitHealPurchases > 0)
+            {
+                sb.AppendLine($"• <b>[Infinity] Leczenie apteczki</b> [x{PlayerProgression.InfinityMedkitHealPurchases}] — +{PlayerProgression.GetInfinityMedkitHealBonus():0} HP.");
+                anyPermanent = true;
+            }
             if (!anyPermanent)
             {
                 sb.AppendLine("<color=#9AA5B4>Brak odblokowanych stałych umiejętności (odblokuj w Menu Głównym).</color>");
@@ -498,6 +538,18 @@ namespace FPS.Systems.UI
             }
         }
 
+        private void EnsureEnemyRadarUI()
+        {
+            Canvas parentCanvas = GetComponentInParent<Canvas>();
+            if (parentCanvas == null)
+                return;
+
+            if (parentCanvas.GetComponent<EnemyRadarHUD>() == null)
+            {
+                parentCanvas.gameObject.AddComponent<EnemyRadarHUD>();
+            }
+        }
+
         private void BuildDynamicUI()
         {
             if (resourceInventory != null && inventorySlotsContainer != null && inventorySlotPrefab != null)
@@ -519,24 +571,140 @@ namespace FPS.Systems.UI
             }
         }
 
+        private void Update()
+        {
+            if (_medkitPromptUntil > 0f && Time.unscaledTime >= _medkitPromptUntil)
+            {
+                _medkitPromptUntil = 0f;
+                if (interactPromptText != null && (playerInteractor == null || !playerInteractor.IsPlacementPreviewActive))
+                    interactPromptText.gameObject.SetActive(false);
+            }
+        }
+
+        private void HandleMedkitCountChanged(int _, int __)
+        {
+            RefreshHotbarUI();
+        }
+
+        private void HandleMedkitUseStateChanged(bool isUsing, float progress)
+        {
+            RefreshHotbarUI();
+            if (ammoStatusText != null)
+            {
+                if (isUsing)
+                {
+                    ammoStatusText.text = $"APTECZKA\n<size=70%>LECZENIE... {Mathf.RoundToInt(progress * 100f)}%</size>";
+                    ammoStatusText.color = new Color(0.35f, 1f, 0.55f);
+                }
+                else if (weaponController != null)
+                {
+                    weaponController.NotifyAmmoStateChanged();
+                }
+            }
+        }
+
+        private void HandleMedkitMessage(string msg)
+        {
+            if (string.IsNullOrEmpty(msg))
+                return;
+
+            _medkitPromptUntil = Time.unscaledTime + 2.2f;
+            HandleInteractPromptChanged(msg);
+        }
+
         private void RefreshHotbarUI()
         {
             if (hotbarController == null || weaponSlotUIs == null)
                 return;
 
+            RectTransform hotbarParent = null;
             for (int i = 0; i < weaponSlotUIs.Length && i < WeaponHotbarController.HotbarSize; i++)
             {
-                if (weaponSlotUIs[i] == null)
+                HotbarWeaponSlotUI slotUI = weaponSlotUIs[i];
+                if (slotUI == null)
                     continue;
 
-                bool isActive = i == hotbarController.ActiveSlotIndex;
-                bool isUnlocked = hotbarController.IsSlotUnlocked(i);
-                weaponSlotUIs[i].Bind(i, hotbarController.GetSlot(i), isActive, isUnlocked);
+                if (hotbarParent == null)
+                    hotbarParent = slotUI.transform.parent as RectTransform;
+
+                // Slot 5 (indeks 4): dedykowany slot Apteczki — widoczny wyłącznie gdy gracz posiada >= 1 apteczkę lub jej używa
+                if (i == (int)HotbarSlotType.Extra)
+                {
+                    int medkits = medkitController != null ? medkitController.MedkitCount : 0;
+                    int maxMedkits = medkitController != null ? medkitController.MaxMedkits : 3;
+                    bool isUsing = medkitController != null && medkitController.IsUsingMedkit;
+                    bool showMedkit = medkits > 0 || isUsing;
+
+                    slotUI.gameObject.SetActive(showMedkit);
+                    if (showMedkit)
+                    {
+                        slotUI.BindMedkit(medkits, maxMedkits, isUsing, medkitController != null ? medkitController.UseProgress : 0f);
+                    }
+                    continue;
+                }
+
+                WeaponSlotData slotData = hotbarController.GetSlot(i);
+                bool isUnlocked = hotbarController.IsSlotUnlocked(i) && slotData != null;
+
+                // Slot 4 (indeks 3 — Pułapki / Wyposażenie): ukrywany, gdy gracz nie ma żadnej pułapki w ekwipunku
+                if (i == (int)HotbarSlotType.Equipment)
+                {
+                    isUnlocked = isUnlocked && HasAnyPlaceableTrapInInventory();
+                }
+
+                slotUI.gameObject.SetActive(isUnlocked);
+                if (isUnlocked)
+                {
+                    bool isActive = i == hotbarController.ActiveSlotIndex;
+                    slotUI.Bind(i, slotData, isActive, true);
+                }
             }
+
+            // Przebudowa układu, aby po ukryciu pustych slotów pozostałe układały się czysto bez przerw i rozciągania
+            if (hotbarParent != null)
+            {
+                HorizontalLayoutGroup hlg = hotbarParent.GetComponent<HorizontalLayoutGroup>();
+                if (hlg != null)
+                {
+                    hlg.childAlignment = TextAnchor.MiddleCenter;
+                    hlg.childForceExpandWidth = false;
+                }
+
+                for (int i = 0; i < weaponSlotUIs.Length && i < WeaponHotbarController.HotbarSize; i++)
+                {
+                    if (weaponSlotUIs[i] == null) continue;
+                    LayoutElement le = weaponSlotUIs[i].GetComponent<LayoutElement>();
+                    if (le == null) le = weaponSlotUIs[i].gameObject.AddComponent<LayoutElement>();
+                    le.preferredWidth = 108f;
+                    le.minWidth = 100f;
+                }
+
+                ContentSizeFitter csf = hotbarParent.GetComponent<ContentSizeFitter>();
+                if (csf == null) csf = hotbarParent.gameObject.AddComponent<ContentSizeFitter>();
+                csf.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+                csf.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
+
+                LayoutRebuilder.ForceRebuildLayoutImmediate(hotbarParent);
+            }
+        }
+
+        private bool HasAnyPlaceableTrapInInventory()
+        {
+            if (resourceInventory == null)
+                return false;
+
+            for (int i = 0; i < resourceInventory.SlotCount; i++)
+            {
+                InventorySlot s = resourceInventory.Slots[i];
+                if (!s.IsEmpty && s.item != null && s.item.isPlaceableTrap && s.amount > 0)
+                    return true;
+            }
+            return false;
         }
 
         private void RefreshInventoryAndCraftingUI()
         {
+            RefreshHotbarUI();
             if (resourceInventory != null)
             {
                 for (int i = 0; i < _spawnedInventorySlots.Count && i < resourceInventory.SlotCount; i++)

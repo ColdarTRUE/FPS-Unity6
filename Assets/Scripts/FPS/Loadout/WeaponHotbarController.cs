@@ -38,6 +38,7 @@ namespace FPS.Systems
         public GameObject CurrentViewModel => _currentViewModel;
         public Transform CurrentMuzzlePoint { get; private set; }
         public Transform WeaponHolder => weaponHolder;
+        public GameObject FppArmPrefab => fppArmPrefab;
         public bool IsInventoryMenuOpen { get; private set; }
         public bool IsRifleUnlocked => IsSlotUnlocked((int)HotbarSlotType.PrimaryWeapon);
         public bool IsPistolUnlocked => IsSlotUnlocked((int)HotbarSlotType.SecondaryWeapon);
@@ -103,7 +104,7 @@ namespace FPS.Systems
             else if (kb.digit2Key.wasPressedThisFrame) SelectSlot(1);
             else if (kb.digit3Key.wasPressedThisFrame) SelectSlot(2);
             else if (kb.digit4Key.wasPressedThisFrame) SelectSlot(3);
-            else if (kb.digit5Key.wasPressedThisFrame) SelectSlot(4);
+            // Slot 5 (digit5Key) jest obsługiwany dedykowanie przez PlayerMedkitController (Apteczka)
         }
 
         public WeaponSlotData GetSlot(int index)
