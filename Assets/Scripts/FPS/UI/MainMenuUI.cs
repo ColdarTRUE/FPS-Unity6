@@ -1,5 +1,6 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -210,7 +211,13 @@ namespace FPS.Systems.UI
 
         public void ShowSkillsSubTab()
         {
-            if (skillsSubPanel != null) skillsSubPanel.SetActive(true);
+            ClearUiSelection();
+            if (skillsSubPanel != null)
+            {
+                skillsSubPanel.SetActive(true);
+                SkillTreeBranchesUI branches = skillsSubPanel.GetComponent<SkillTreeBranchesUI>();
+                if (branches != null) branches.ClearTemporaryHighlightsAndSelection();
+            }
             if (infinitySubPanel != null) infinitySubPanel.SetActive(false);
             RefreshSkillTreeUI();
         }
@@ -220,9 +227,21 @@ namespace FPS.Systems.UI
             if (!PlayerProgression.IsInfinityUnlocked)
                 return;
 
-            if (skillsSubPanel != null) skillsSubPanel.SetActive(false);
+            ClearUiSelection();
+            if (skillsSubPanel != null)
+            {
+                SkillTreeBranchesUI branches = skillsSubPanel.GetComponent<SkillTreeBranchesUI>();
+                if (branches != null) branches.ClearTemporaryHighlightsAndSelection();
+                skillsSubPanel.SetActive(false);
+            }
             if (infinitySubPanel != null) infinitySubPanel.SetActive(true);
             RefreshSkillTreeUI();
+        }
+
+        private static void ClearUiSelection()
+        {
+            if (EventSystem.current != null)
+                EventSystem.current.SetSelectedGameObject(null);
         }
 
         public void ShowOptionsPanel()

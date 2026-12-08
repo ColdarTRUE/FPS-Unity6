@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace FPS.Systems.UI
@@ -52,6 +53,10 @@ namespace FPS.Systems.UI
         private AudioSource _audioSource;
         private bool _built;
 
+        // Krótki feedback wizualny wyłącznie dla pojedynczego klikniętego węzła
+        private string _lastUpgradedNodeId;
+        private float _lastUpgradedFlashUntil;
+
         private void Awake()
         {
             _audioSource = gameObject.AddComponent<AudioSource>();
@@ -63,6 +68,7 @@ namespace FPS.Systems.UI
         private void OnEnable()
         {
             EnsureBuilt();
+            ClearTemporaryHighlightsAndSelection();
             PlayerProgression.OnProgressionChanged += RefreshCurrentSector;
             RefreshCurrentSector();
         }
@@ -70,6 +76,26 @@ namespace FPS.Systems.UI
         private void OnDisable()
         {
             PlayerProgression.OnProgressionChanged -= RefreshCurrentSector;
+            ClearTemporaryHighlightsAndSelection();
+        }
+
+        private void Update()
+        {
+            if (!string.IsNullOrEmpty(_lastUpgradedNodeId) && Time.unscaledTime >= _lastUpgradedFlashUntil)
+            {
+                _lastUpgradedNodeId = null;
+                _lastUpgradedFlashUntil = 0f;
+                RefreshCurrentSector();
+            }
+        }
+
+        public void ClearTemporaryHighlightsAndSelection()
+        {
+            _lastUpgradedNodeId = null;
+            _lastUpgradedFlashUntil = 0f;
+
+            if (EventSystem.current != null)
+                EventSystem.current.SetSelectedGameObject(null);
         }
 
         private void BuildDefinitions()
@@ -305,10 +331,10 @@ namespace FPS.Systems.UI
                 transform.GetChild(i).gameObject.SetActive(false);
 
             // Szeroki, poziomy pasek 4 sektorów u góry planszy drzewka (pełne, niełamiące się etykiety)
-            GameObject tabBar = CreateRect("SectorTabsBar", transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -8f), new Vector2(-24f, 64f));
+            GameObject tabBar = CreateRect("SectorTabsBar", transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -4f), new Vector2(-24f, 50f));
             HorizontalLayoutGroup hlg = tabBar.AddComponent<HorizontalLayoutGroup>();
-            hlg.spacing = 16f;
-            hlg.padding = new RectOffset(6, 6, 4, 4);
+            hlg.spacing = 14f;
+            hlg.padding = new RectOffset(6, 6, 3, 3);
             hlg.childControlWidth = true;
             hlg.childControlHeight = true;
             hlg.childForceExpandWidth = true;
@@ -320,18 +346,19 @@ namespace FPS.Systems.UI
             CreateSectorTab(SkillSectorId.Bat, "PAŁKA");
             CreateSectorTab(SkillSectorId.Firearms, "BROŃ PALNA");
 
-            // Przestronny kontener na 2 duże, czytelne gałęzie drzewka z wyraźnymi połączeniami
+            // Kompaktowy, wyśrodkowany kontener na 2 czytelne gałęzie drzewka (bez rozciągania na siłę)
             GameObject box = CreateRect("BranchesBoard", transform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
             RectTransform rt = box.GetComponent<RectTransform>();
-            rt.offsetMin = new Vector2(12f, 12f);
-            rt.offsetMax = new Vector2(-12f, -84f);
+            rt.offsetMin = new Vector2(16f, 14f);
+            rt.offsetMax = new Vector2(-16f, -64f);
             VerticalLayoutGroup vlg = box.AddComponent<VerticalLayoutGroup>();
-            vlg.spacing = 24f;
-            vlg.padding = new RectOffset(8, 8, 8, 8);
+            vlg.spacing = 20f;
+            vlg.padding = new RectOffset(8, 8, 10, 10);
+            vlg.childAlignment = TextAnchor.MiddleCenter;
             vlg.childControlWidth = true;
-            vlg.childControlHeight = true;
+            vlg.childControlHeight = false;
             vlg.childForceExpandWidth = true;
-            vlg.childForceExpandHeight = true;
+            vlg.childForceExpandHeight = false;
             _branchesContainer = box.transform;
         }
 
@@ -340,18 +367,19 @@ namespace FPS.Systems.UI
             GameObject go = new GameObject("SectorTab_" + sector, typeof(RectTransform));
             go.transform.SetParent(_sectorTabsBar, false);
             LayoutElement le = go.AddComponent<LayoutElement>();
-            le.minWidth = 180f;
-            le.preferredHeight = 58f;
+            le.minWidth = 160f;
+            le.preferredHeight = 44f;
 
             Image img = go.AddComponent<Image>();
             img.color = new Color(0.14f, 0.18f, 0.25f, 1f);
             Outline ol = go.AddComponent<Outline>();
-            ol.effectColor = new Color(1f, 1f, 1f, 0.28f);
-            ol.effectDistance = new Vector2(2f, -2f);
+            ol.effectColor = new Color(1f, 1f, 1f, 0.25f);
+            ol.effectDistance = new Vector2(1.5f, -1.5f);
             Button btn = go.AddComponent<Button>();
+            ConfigureCleanButtonColors(btn);
             btn.onClick.AddListener(() => SelectSector(sector));
 
-            TMP_Text txt = CreateText("Label", go.transform, $"<b>{label}</b>", 22, TextAlignmentOptions.Center);
+            TMP_Text txt = CreateText("Label", go.transform, $"<b>{label}</b>", 18, TextAlignmentOptions.Center);
             txt.textWrappingMode = TextWrappingModes.NoWrap;
             txt.color = Color.white;
             _sectorButtons[sector] = btn;
@@ -360,6 +388,7 @@ namespace FPS.Systems.UI
         public void SelectSector(SkillSectorId sector)
         {
             _activeSector = sector;
+            ClearTemporaryHighlightsAndSelection();
             RefreshCurrentSector();
         }
 
@@ -394,34 +423,38 @@ namespace FPS.Systems.UI
                 SkillBranchDef branch = branches[b];
                 GameObject row = new GameObject("BranchRow_" + b, typeof(RectTransform));
                 row.transform.SetParent(_branchesContainer, false);
+                LayoutElement rowLe = row.AddComponent<LayoutElement>();
+                rowLe.preferredHeight = 225f;
+                rowLe.minHeight = 200f;
+
                 Image rowBg = row.AddComponent<Image>();
                 rowBg.color = new Color(0.07f, 0.09f, 0.13f, 0.88f);
                 Outline rowOl = row.AddComponent<Outline>();
-                rowOl.effectColor = new Color(0.32f, 0.62f, 0.90f, 0.25f);
+                rowOl.effectColor = new Color(0.32f, 0.62f, 0.90f, 0.26f);
                 rowOl.effectDistance = new Vector2(1.2f, -1.2f);
                 _spawnedBranchObjects.Add(row);
 
-                // Etykieta gałęzi w lewym górnym rogu wiersza (duża, wyraźna czcionka)
-                GameObject hdrGo = CreateRect("BranchTitle", row.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -10f), new Vector2(-32f, 34f));
+                // Etykieta gałęzi w lewym górnym rogu wiersza
+                GameObject hdrGo = CreateRect("BranchTitle", row.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -8f), new Vector2(-28f, 28f));
                 TextMeshProUGUI hdrTmp = hdrGo.AddComponent<TextMeshProUGUI>();
                 hdrTmp.text = $"<color=#FBBF24><b>{branch.branchName}</b></color>";
-                hdrTmp.fontSize = 20;
+                hdrTmp.fontSize = 17;
                 hdrTmp.alignment = TextAlignmentOptions.Left;
                 hdrTmp.raycastTarget = false;
 
-                // Poziomy układ: Węzeł 1 ═══► Węzeł 2 ═══► (Węzeł 3)
+                // Poziomy układ wyśrodkowanych, kompaktowych węzłów: Węzeł 1 ══► Węzeł 2 ══► (Węzeł 3)
                 GameObject chain = CreateRect("NodeChain", row.transform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
                 RectTransform chainRt = chain.GetComponent<RectTransform>();
-                chainRt.offsetMin = new Vector2(18f, 16f);
-                chainRt.offsetMax = new Vector2(-18f, -48f);
+                chainRt.offsetMin = new Vector2(16f, 12f);
+                chainRt.offsetMax = new Vector2(-16f, -38f);
 
                 HorizontalLayoutGroup chHlg = chain.AddComponent<HorizontalLayoutGroup>();
                 chHlg.spacing = 0f;
                 chHlg.childAlignment = TextAnchor.MiddleCenter;
                 chHlg.childControlWidth = true;
-                chHlg.childControlHeight = true;
+                chHlg.childControlHeight = false;
                 chHlg.childForceExpandWidth = false;
-                chHlg.childForceExpandHeight = true;
+                chHlg.childForceExpandHeight = false;
 
                 for (int n = 0; n < branch.nodes.Count; n++)
                 {
@@ -446,22 +479,23 @@ namespace FPS.Systems.UI
             GameObject conn = new GameObject("BranchConnector", typeof(RectTransform));
             conn.transform.SetParent(parent, false);
             LayoutElement le = conn.AddComponent<LayoutElement>();
-            le.preferredWidth = 84f;
-            le.minWidth = 64f;
+            le.preferredWidth = 66f;
+            le.minWidth = 52f;
+            le.preferredHeight = 40f;
             le.flexibleWidth = 0f;
 
-            // Gruba, kontrastowa linia łącząca (odblokowana = jasny cyjan/złoto, zablokowana = ciemnoszary)
-            GameObject line = CreateRect("Line", conn.transform, new Vector2(0f, 0.5f), new Vector2(0.76f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(0f, 10f));
+            // Wyraźna linia łącząca (odblokowana = cyjan, zablokowana = ciemnoszary)
+            GameObject line = CreateRect("Line", conn.transform, new Vector2(0f, 0.5f), new Vector2(0.76f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(0f, 7f));
             Image lineImg = line.AddComponent<Image>();
-            lineImg.color = unlocked ? new Color(0.24f, 0.84f, 1.0f, 1f) : new Color(0.26f, 0.29f, 0.36f, 0.72f);
+            lineImg.color = unlocked ? new Color(0.24f, 0.84f, 1.0f, 1f) : new Color(0.28f, 0.31f, 0.38f, 0.72f);
 
-            // Duży, wyraźny grot strzałki ►
-            GameObject arrow = CreateRect("Arrow", conn.transform, new Vector2(0.68f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(32f, 36f));
+            // Grot strzałki ►
+            GameObject arrow = CreateRect("Arrow", conn.transform, new Vector2(0.68f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(26f, 28f));
             TextMeshProUGUI arrowTxt = arrow.AddComponent<TextMeshProUGUI>();
             arrowTxt.text = "►";
-            arrowTxt.fontSize = 34;
+            arrowTxt.fontSize = 26;
             arrowTxt.alignment = TextAlignmentOptions.Center;
-            arrowTxt.color = unlocked ? new Color(0.24f, 0.84f, 1.0f, 1f) : new Color(0.32f, 0.35f, 0.42f, 0.80f);
+            arrowTxt.color = unlocked ? new Color(0.24f, 0.84f, 1.0f, 1f) : new Color(0.34f, 0.37f, 0.44f, 0.80f);
             arrowTxt.raycastTarget = false;
         }
 
@@ -469,41 +503,51 @@ namespace FPS.Systems.UI
         {
             int level = node.getLevel();
             bool isMax = level >= node.maxLevel;
+            bool isJustUpgraded = !string.IsNullOrEmpty(_lastUpgradedNodeId)
+                && _lastUpgradedNodeId == node.id
+                && Time.unscaledTime < _lastUpgradedFlashUntil;
 
             GameObject card = new GameObject("Node_" + node.id, typeof(RectTransform));
             card.transform.SetParent(parent, false);
             LayoutElement le = card.AddComponent<LayoutElement>();
-            le.flexibleWidth = 1f;
-            le.minWidth = 220f;
+            le.preferredWidth = 315f;
+            le.minWidth = 250f;
+            le.preferredHeight = 166f;
+            le.flexibleWidth = 0f;
 
             Color bgCol;
             Color borderCol;
-            if (!reqMet)
+            if (isJustUpgraded)
             {
-                bgCol = new Color(0.09f, 0.10f, 0.13f, 0.86f);
-                borderCol = new Color(0.35f, 0.37f, 0.43f, 0.50f);
+                bgCol = new Color(0.12f, 0.32f, 0.20f, 0.98f);
+                borderCol = new Color(0.32f, 0.96f, 0.54f, 1f);
+            }
+            else if (!reqMet)
+            {
+                bgCol = new Color(0.09f, 0.10f, 0.13f, 0.88f);
+                borderCol = new Color(0.34f, 0.36f, 0.42f, 0.50f);
             }
             else if (isMax)
             {
-                bgCol = new Color(0.10f, 0.28f, 0.17f, 0.96f);
-                borderCol = new Color(0.28f, 0.90f, 0.50f, 0.95f);
+                bgCol = new Color(0.10f, 0.25f, 0.16f, 0.96f);
+                borderCol = new Color(0.28f, 0.86f, 0.48f, 0.92f);
             }
             else if (level > 0)
             {
-                bgCol = new Color(0.11f, 0.22f, 0.34f, 0.96f);
-                borderCol = new Color(0.25f, 0.74f, 0.98f, 0.95f);
+                bgCol = new Color(0.11f, 0.20f, 0.30f, 0.96f);
+                borderCol = new Color(0.28f, 0.72f, 0.96f, 0.88f);
             }
             else
             {
-                bgCol = new Color(0.14f, 0.17f, 0.24f, 0.96f);
-                borderCol = new Color(0.95f, 0.72f, 0.24f, 0.75f);
+                bgCol = new Color(0.13f, 0.16f, 0.22f, 0.96f);
+                borderCol = new Color(0.42f, 0.52f, 0.66f, 0.65f);
             }
 
             Image bg = card.AddComponent<Image>();
             bg.color = bgCol;
             Outline ol = card.AddComponent<Outline>();
             ol.effectColor = borderCol;
-            ol.effectDistance = new Vector2(2f, -2f);
+            ol.effectDistance = new Vector2(1.8f, -1.8f);
             ol.useGraphicAlpha = false;
 
             string levelBadge = isMax
@@ -511,47 +555,80 @@ namespace FPS.Systems.UI
                 : (reqMet ? $"<color=#38BDF8><b>[{level}/{node.maxLevel}]</b></color>" : "<color=#94A3B8><b>[ZABLOKOWANE]</b></color>");
 
             string bodyText = $"{levelBadge}  <b>{node.title}</b>\n" +
-                              $"<size=86%><color=#E2E8F0>{node.description}</color></size>\n" +
-                              $"<size=90%><color=#FDE047><b>{node.getBonusText()}</b></color></size>";
+                              $"<size=84%><color=#CBD5E1>{node.description}</color></size>\n" +
+                              $"<size=88%><color=#FDE047><b>{node.getBonusText()}</b></color></size>";
 
             if (!reqMet && !string.IsNullOrEmpty(node.requiredPrevTitle))
-                bodyText += $"\n<size=84%><color=#F87171><b>Wymaga: {node.requiredPrevTitle} (poz. 1+)</b></color></size>";
+                bodyText += $"\n<size=80%><color=#F87171><b>Wymaga: {node.requiredPrevTitle} (poz. 1+)</b></color></size>";
 
             GameObject textGo = CreateRect("Info", card.transform, new Vector2(0f, 0.28f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, Vector2.zero);
             TextMeshProUGUI tmp = textGo.AddComponent<TextMeshProUGUI>();
             tmp.text = bodyText;
-            tmp.fontSize = 20;
+            tmp.fontSize = 16;
             tmp.alignment = TextAlignmentOptions.TopLeft;
-            tmp.margin = new Vector4(16f, 12f, 16f, 6f);
+            tmp.margin = new Vector4(12f, 8f, 12f, 4f);
             tmp.textWrappingMode = TextWrappingModes.Normal;
-            tmp.color = reqMet ? Color.white : new Color(0.72f, 0.76f, 0.82f, 0.92f);
+            tmp.color = reqMet ? Color.white : new Color(0.70f, 0.74f, 0.80f, 0.92f);
             tmp.raycastTarget = false;
 
-            // Duży, czytelny przycisk ulepszenia u dołu węzła
-            GameObject btnGo = CreateRect("UpgradeBtn", card.transform, new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.26f), new Vector2(0.5f, 0f), Vector2.zero, Vector2.zero);
+            // Przycisk ulepszenia: stonowany niebieski w spoczynku, podświetlenie TYLKO dla klikniętego węzła
+            GameObject btnGo = CreateRect("UpgradeBtn", card.transform, new Vector2(0.06f, 0.06f), new Vector2(0.94f, 0.27f), new Vector2(0.5f, 0f), Vector2.zero, Vector2.zero);
             Image btnImg = btnGo.AddComponent<Image>();
             Button btn = btnGo.AddComponent<Button>();
+            ConfigureCleanButtonColors(btn);
 
             bool canBuy = reqMet && !isMax && points >= 1;
             btn.interactable = canBuy;
-            btnImg.color = isMax
-                ? new Color(0.16f, 0.48f, 0.26f, 0.95f)
-                : (canBuy ? new Color(0.86f, 0.56f, 0.14f, 1f) : new Color(0.20f, 0.22f, 0.26f, 0.88f));
 
-            string btnLabel = !reqMet ? "ZABLOKOWANE" : (isMax ? "MAKS. POZIOM" : (points >= 1 ? "ULEPSZ (1 PKT)" : "BRAK PKT (1 PKT)"));
-            TMP_Text btnTxt = CreateText("BtnLabel", btnGo.transform, $"<b>{btnLabel}</b>", 18, TextAlignmentOptions.Center);
+            if (isJustUpgraded)
+                btnImg.color = new Color(0.24f, 0.78f, 0.42f, 1f);
+            else if (isMax)
+                btnImg.color = new Color(0.16f, 0.42f, 0.24f, 0.95f);
+            else if (canBuy)
+                btnImg.color = new Color(0.18f, 0.38f, 0.58f, 1f);
+            else
+                btnImg.color = new Color(0.19f, 0.21f, 0.26f, 0.88f);
+
+            string btnLabel = isJustUpgraded
+                ? "ULEPSZONO!"
+                : (!reqMet ? "ZABLOKOWANE" : (isMax ? "MAKS. POZIOM" : (points >= 1 ? "ULEPSZ (1 PKT)" : "BRAK PKT (1 PKT)")));
+
+            TMP_Text btnTxt = CreateText("BtnLabel", btnGo.transform, $"<b>{btnLabel}</b>", 15, TextAlignmentOptions.Center);
             btnTxt.textWrappingMode = TextWrappingModes.NoWrap;
-            btnTxt.color = canBuy || isMax ? Color.white : new Color(0.75f, 0.78f, 0.84f, 0.9f);
+            btnTxt.color = canBuy || isMax || isJustUpgraded ? Color.white : new Color(0.72f, 0.76f, 0.82f, 0.88f);
 
+            string capturedNodeId = node.id;
             btn.onClick.AddListener(() =>
             {
+                if (EventSystem.current != null)
+                    EventSystem.current.SetSelectedGameObject(null);
+
                 if (node.tryUpgrade != null && node.tryUpgrade())
                 {
+                    _lastUpgradedNodeId = capturedNodeId;
+                    _lastUpgradedFlashUntil = Time.unscaledTime + 0.45f;
                     if (skillUpgradeClip != null && _audioSource != null)
                         _audioSource.PlayOneShot(skillUpgradeClip, 0.82f);
                     RefreshCurrentSector();
                 }
             });
+        }
+
+        private static void ConfigureCleanButtonColors(Button btn)
+        {
+            if (btn == null) return;
+            ColorBlock cb = btn.colors;
+            cb.normalColor = Color.white;
+            cb.highlightedColor = new Color(1.14f, 1.14f, 1.14f, 1f);
+            cb.pressedColor = new Color(0.88f, 0.88f, 0.88f, 1f);
+            cb.selectedColor = Color.white; // Nie zostawia "świecącego" stanu selected po kliknięciu
+            cb.disabledColor = new Color(0.72f, 0.72f, 0.72f, 0.85f);
+            cb.fadeDuration = 0.08f;
+            btn.colors = cb;
+
+            Navigation nav = btn.navigation;
+            nav.mode = Navigation.Mode.None;
+            btn.navigation = nav;
         }
 
         private static GameObject CreateRect(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax, Vector2 pivot, Vector2 pos, Vector2 size)

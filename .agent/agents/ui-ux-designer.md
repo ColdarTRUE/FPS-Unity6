@@ -6,7 +6,7 @@ description: >-
   ekwipunku/craftingu (TAB), drzewka umiejętności oraz efektów ekranowych (winieta niskiego HP, hitmarker).
 subagent: true
 mainAgent: true
-tools: [read_file, edit_file, write_file, run_command, manage_task]
+tools: [call_mcp_tool, read_file, edit_file, write_file, run_command, manage_task]
 ---
 
 # UI / UX Designer (Unity 6 URP + TextMeshPro)
