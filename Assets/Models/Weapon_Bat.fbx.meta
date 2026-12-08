@@ -17,6 +17,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Mat_WeaponAccent
+    second: {fileID: 2100000, guid: 390c88cb95eacaa4787f5c6dc0460d38, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Mat_WeaponMetal
     second: {fileID: 2100000, guid: f9b53922fac207744aa4c3292f7dff8c, type: 2}
   materials:

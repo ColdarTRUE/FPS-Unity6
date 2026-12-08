@@ -100,8 +100,10 @@ public class WeaponController : MonoBehaviour
     public AudioSource weaponAudioSource;
     public AudioClip shootClip;
     public AudioClip[] shootClipVariants;
+    public AudioClip[] pistolSuppressedClipVariants;
     public AudioClip rifleShootClip;
     public AudioClip[] rifleShootClipVariants;
+    public AudioClip[] rifleSuppressedClipVariants;
     public AudioClip reloadClip;
     [Range(0f, 1f)] public float shootVolume = 0.85f;
     [Range(0f, 1f)] public float reloadVolume = 0.9f;
@@ -137,6 +139,20 @@ public class WeaponController : MonoBehaviour
     private Quaternion _weaponInitialLocalRot;
     private Vector3 _currentRecoilPosOffset;
     private float _currentRecoilPitch;
+
+    // Bazowe wartości i modyfikatory Rusznikarza
+    private float _baseFirearmDamage;
+    private float _baseFirearmFireRate;
+    private float _baseRecoilDistance;
+    private float _baseRecoilPitchAngle;
+    private float _baseSpreadAngle;
+    private bool _gunsmithBaseCaptured;
+    private bool _gunsmithMeleeApplied;
+    private bool _gunsmithIsSuppressed;
+    private float _gunsmithDamageDelta;
+    private float _gunsmithFireRateMult = 1f;
+    private float _gunsmithRecoilMult = 1f;
+    private float _gunsmithSpreadMult = 1f;
 
     private struct PooledImpactMark
     {
@@ -557,16 +573,77 @@ public class WeaponController : MonoBehaviour
         }
 
         if (weaponData == null || !weaponData.usesAmmo)
+        {
+            ApplyGunsmithBatBonusesOnce();
             return;
+        }
+
+        CaptureGunsmithBaseFirearmStats();
+
+        // Cofamy poprzedni delta z Rusznikarza, aby wielokrotne przełączanie broni nie kumulowało bonusów
+        damage -= _gunsmithDamageDelta;
+        if (_gunsmithFireRateMult > 0.01f)
+            fireRate /= _gunsmithFireRateMult;
+
+        GunsmithWeaponId gId = weaponData.ammoType == AmmoType.Rifle ? GunsmithWeaponId.Rifle : GunsmithWeaponId.Pistol;
+        GunsmithWeaponComputedStats gStats = GunsmithProgression.ComputeWeaponStats(gId);
+        float baseWeaponDmg = gId == GunsmithWeaponId.Rifle ? 30f : 25f;
+        float baseWeaponRoF = gId == GunsmithWeaponId.Rifle ? 7.5f : 4.0f;
+        int baseWeaponMag = gId == GunsmithWeaponId.Rifle ? 24 : 7;
+        float baseWeaponReload = gId == GunsmithWeaponId.Rifle ? 2.0f : 1.5f;
+
+        _gunsmithDamageDelta = gStats.damage - baseWeaponDmg;
+        _gunsmithFireRateMult = Mathf.Max(0.5f, gStats.attackSpeedOrFireRate / baseWeaponRoF);
+        _gunsmithRecoilMult = gStats.recoilMultiplier;
+        _gunsmithSpreadMult = gStats.spreadMultiplier;
+        _gunsmithIsSuppressed = gStats.isSuppressed;
+
+        damage += _gunsmithDamageDelta;
+        fireRate *= _gunsmithFireRateMult;
+        recoilDistance = _baseRecoilDistance * _gunsmithRecoilMult;
+        recoilPitchAngle = _baseRecoilPitchAngle * _gunsmithRecoilMult;
+        spreadAngle = _baseSpreadAngle * _gunsmithSpreadMult;
+
+        int gunsmithMagBonus = gStats.magazineCapacity - baseWeaponMag;
+        float gunsmithReloadScale = gStats.reloadTime / baseWeaponReload;
 
         currentAmmoType = weaponData.ammoType;
-        magazineCapacity = Mathf.Max(1, weaponData.magazineCapacity + _bonusMagazineCapacity);
-        reloadDuration = Mathf.Max(0.25f, weaponData.reloadTime * _reloadTimeMultiplier);
+        magazineCapacity = Mathf.Max(1, weaponData.magazineCapacity + _bonusMagazineCapacity + gunsmithMagBonus);
+        reloadDuration = Mathf.Max(0.25f, weaponData.reloadTime * _reloadTimeMultiplier * gunsmithReloadScale);
 
         if (refillMag)
             CurrentAmmoInMag = magazineCapacity;
         else
             CurrentAmmoInMag = Mathf.Clamp(CurrentAmmoInMag, 0, magazineCapacity);
+    }
+
+    private void CaptureGunsmithBaseFirearmStats()
+    {
+        if (_gunsmithBaseCaptured)
+            return;
+
+        _gunsmithBaseCaptured = true;
+        _baseFirearmDamage = damage;
+        _baseFirearmFireRate = fireRate;
+        _baseRecoilDistance = recoilDistance;
+        _baseRecoilPitchAngle = recoilPitchAngle;
+        _baseSpreadAngle = spreadAngle;
+    }
+
+    private void ApplyGunsmithBatBonusesOnce()
+    {
+        if (_gunsmithMeleeApplied)
+            return;
+
+        _gunsmithMeleeApplied = true;
+        GunsmithWeaponComputedStats batStats = GunsmithProgression.ComputeWeaponStats(GunsmithWeaponId.Bat);
+        float dmgBonus = batStats.damage - 32f;
+        float speedMult = Mathf.Max(0.5f, batStats.attackSpeedOrFireRate / 1.82f);
+
+        meleeDamage += dmgBonus;
+        meleeSwingCooldown = Mathf.Max(0.22f, meleeSwingCooldown / speedMult);
+        meleeKnockback *= batStats.knockbackMultiplier;
+        meleeStunChance = Mathf.Clamp01(meleeStunChance + batStats.meleeStunBonus);
     }
 
     private void PerformMeleeSwing()
@@ -840,16 +917,30 @@ public class WeaponController : MonoBehaviour
         }
 
         ApplyRecoilKick();
-        TriggerMuzzleFlash(visualStart, originTransform.rotation);
+        if (!_gunsmithIsSuppressed)
+            TriggerMuzzleFlash(visualStart, originTransform.rotation);
         OnFirearmShot?.Invoke();
 
-        AudioClip activeShotClip = currentAmmoType == AmmoType.Rifle
-            ? PickRandomClip(rifleShootClipVariants, rifleShootClip != null ? rifleShootClip : shootClip)
-            : PickRandomClip(shootClipVariants, shootClip);
+        AudioClip activeShotClip;
+        float activeVolume = shootVolume;
+        if (_gunsmithIsSuppressed)
+        {
+            activeShotClip = currentAmmoType == AmmoType.Rifle
+                ? PickRandomClip(rifleSuppressedClipVariants, rifleShootClip)
+                : PickRandomClip(pistolSuppressedClipVariants, shootClip);
+            activeVolume = shootVolume * 0.62f;
+        }
+        else
+        {
+            activeShotClip = currentAmmoType == AmmoType.Rifle
+                ? PickRandomClip(rifleShootClipVariants, rifleShootClip != null ? rifleShootClip : shootClip)
+                : PickRandomClip(shootClipVariants, shootClip);
+        }
+
         if (activeShotClip != null && weaponAudioSource != null)
         {
             weaponAudioSource.pitch = UnityEngine.Random.Range(0.95f, 1.05f);
-            weaponAudioSource.PlayOneShot(activeShotClip, shootVolume);
+            weaponAudioSource.PlayOneShot(activeShotClip, activeVolume);
         }
     }
 

@@ -125,6 +125,18 @@ namespace FPS.Systems
             SkillPoints = SkillPoints + amount;
         }
 
+        public static bool TrySpendSkillPoints(int cost)
+        {
+            if (cost <= 0)
+                return true;
+
+            if (SkillPoints < cost)
+                return false;
+
+            SkillPoints = SkillPoints - cost;
+            return true;
+        }
+
         public static bool TryUnlockDodge(int cost = 1)
         {
             if (IsDodgeUnlocked || cost < 0 || SkillPoints < cost)

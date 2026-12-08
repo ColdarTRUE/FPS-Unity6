@@ -226,6 +226,14 @@ namespace FPS.Systems
             _currentTppWeaponObj.transform.localRotation = Quaternion.Euler(localEuler);
             _currentTppWeaponObj.transform.localScale = Vector3.one;
 
+            // Stosujemy zamontowane u Rusznikarza dodatki 3D również na modelu TPS i cieniu gracza
+            WeaponAttachmentVisuals tppAtt = _currentTppWeaponObj.GetComponent<WeaponAttachmentVisuals>();
+            if (tppAtt == null) tppAtt = _currentTppWeaponObj.AddComponent<WeaponAttachmentVisuals>();
+            tppAtt.weaponId = slotType == HotbarSlotType.PrimaryWeapon
+                ? GunsmithWeaponId.Rifle
+                : (slotType == HotbarSlotType.SecondaryWeapon ? GunsmithWeaponId.Pistol : GunsmithWeaponId.Bat);
+            tppAtt.ApplyFromProgression();
+
             foreach (Collider col in _currentTppWeaponObj.GetComponentsInChildren<Collider>(true))
                 Destroy(col);
 

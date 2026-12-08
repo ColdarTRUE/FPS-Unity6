@@ -21,11 +21,13 @@ namespace FPS.Systems.UI
         [SerializeField] private GameObject mainPanel;
         [SerializeField] private GameObject playModePanel;
         [SerializeField] private GameObject skillTreePanel;
+        [SerializeField] private GameObject gunsmithPanel;
         [SerializeField] private GameObject optionsPanel;
 
         [Header("Przyciski Menu Głównego")]
         [SerializeField] private Button playButton;
         [SerializeField] private Button skillTreeButton;
+        [SerializeField] private Button gunsmithButton;
         [SerializeField] private Button optionsButton;
 
         [Header("Panel Wyboru Trybu (Graj)")]
@@ -115,6 +117,7 @@ namespace FPS.Systems.UI
         {
             if (playButton != null) playButton.onClick.AddListener(ShowPlayModePanel);
             if (skillTreeButton != null) skillTreeButton.onClick.AddListener(ShowSkillTreePanel);
+            if (gunsmithButton != null) gunsmithButton.onClick.AddListener(ShowGunsmithPanel);
             if (optionsButton != null) optionsButton.onClick.AddListener(ShowOptionsPanel);
 
             if (singleplayerButton != null) singleplayerButton.onClick.AddListener(StartSingleplayer);
@@ -175,19 +178,24 @@ namespace FPS.Systems.UI
 
         public void ShowMainPanel()
         {
-            SetPanels(main: true, playMode: false, skillTree: false, options: false);
+            SetPanels(main: true, playMode: false, skillTree: false, gunsmith: false, options: false);
         }
 
         public void ShowPlayModePanel()
         {
-            SetPanels(main: false, playMode: true, skillTree: false, options: false);
+            SetPanels(main: false, playMode: true, skillTree: false, gunsmith: false, options: false);
         }
 
         public void ShowSkillTreePanel()
         {
             RefreshSkillTreeUI();
             ShowSkillsSubTab();
-            SetPanels(main: false, playMode: false, skillTree: true, options: false);
+            SetPanels(main: false, playMode: false, skillTree: true, gunsmith: false, options: false);
+        }
+
+        public void ShowGunsmithPanel()
+        {
+            SetPanels(main: false, playMode: false, skillTree: false, gunsmith: true, options: false);
         }
 
         public void ShowSkillsSubTab()
@@ -212,7 +220,7 @@ namespace FPS.Systems.UI
             if (volumeSlider != null)
                 volumeSlider.SetValueWithoutNotify(PlayerProgression.MasterVolume);
             UpdateVolumeLabel(PlayerProgression.MasterVolume);
-            SetPanels(main: false, playMode: false, skillTree: false, options: true);
+            SetPanels(main: false, playMode: false, skillTree: false, gunsmith: false, options: true);
         }
 
         public void StartSingleplayer()
@@ -370,11 +378,12 @@ namespace FPS.Systems.UI
                 btn.interactable = !isMax && points >= 1;
         }
 
-        private void SetPanels(bool main, bool playMode, bool skillTree, bool options)
+        private void SetPanels(bool main, bool playMode, bool skillTree, bool gunsmith, bool options)
         {
             if (mainPanel != null) mainPanel.SetActive(main);
             if (playModePanel != null) playModePanel.SetActive(playMode);
             if (skillTreePanel != null) skillTreePanel.SetActive(skillTree);
+            if (gunsmithPanel != null) gunsmithPanel.SetActive(gunsmith);
             if (optionsPanel != null) optionsPanel.SetActive(options);
         }
     }

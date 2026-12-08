@@ -203,6 +203,14 @@ namespace FPS.Systems
                 _currentViewModel.transform.localPosition = Vector3.zero;
                 _currentViewModel.transform.localRotation = Quaternion.identity;
 
+                // Stosujemy zamontowane u Rusznikarza dodatki 3D na widoku FPP
+                WeaponAttachmentVisuals attVis = _currentViewModel.GetComponent<WeaponAttachmentVisuals>();
+                if (attVis == null) attVis = _currentViewModel.AddComponent<WeaponAttachmentVisuals>();
+                attVis.weaponId = data.slotType == HotbarSlotType.PrimaryWeapon
+                    ? GunsmithWeaponId.Rifle
+                    : (data.slotType == HotbarSlotType.SecondaryWeapon ? GunsmithWeaponId.Pistol : GunsmithWeaponId.Bat);
+                attVis.ApplyFromProgression();
+
                 // Podpinamy widoczną dłoń i przedramię FPP zsynchronizowane z ruchem broni/pałki
                 if (fppArmPrefab != null)
                 {
