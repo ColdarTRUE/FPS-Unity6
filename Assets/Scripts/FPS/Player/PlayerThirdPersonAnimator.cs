@@ -50,7 +50,10 @@ namespace FPS.Systems
         private Quaternion _rightLegBaseRot;
 
         private GameObject _currentTppWeaponObj;
+        private Transform _currentTppMuzzlePoint;
         private HotbarSlotType _currentSlotType = HotbarSlotType.MeleeWeapon;
+
+        public Transform CurrentTppMuzzleOrSocket => _currentTppMuzzlePoint != null ? _currentTppMuzzlePoint : _rightHandSocket;
 
         private float _gaitPhase;
         private float _idlePhase;
@@ -126,7 +129,10 @@ namespace FPS.Systems
                     case "RightArm":        _rightArm = t; break;
                     case "LeftLeg":         _leftLeg = t; break;
                     case "RightLeg":        _rightLeg = t; break;
-                    case "RightHandSocket": _rightHandSocket = t; break;
+                    case "RightHandWeaponSocket":
+                    case "RightHandSocket":
+                        _rightHandSocket = t;
+                        break;
                 }
             }
 
@@ -180,6 +186,7 @@ namespace FPS.Systems
                 Destroy(_currentTppWeaponObj);
                 _currentTppWeaponObj = null;
             }
+            _currentTppMuzzlePoint = null;
 
             Transform socket = _rightHandSocket != null ? _rightHandSocket : _rightArm;
             if (socket == null)
@@ -193,20 +200,20 @@ namespace FPS.Systems
             {
                 case HotbarSlotType.MeleeWeapon:
                     prefab = tppBatPrefab;
-                    localOffset = new Vector3(0f, -0.02f, 0.04f);
-                    localEuler = new Vector3(68f, 0f, 0f);
+                    localOffset = Vector3.zero;
+                    localEuler = new Vector3(16f, 0f, 0f);
                     break;
 
                 case HotbarSlotType.SecondaryWeapon:
                     prefab = tppPistolPrefab;
-                    localOffset = new Vector3(0f, -0.02f, 0.05f);
-                    localEuler = new Vector3(84f, 0f, 0f);
+                    localOffset = Vector3.zero;
+                    localEuler = new Vector3(86f, 0f, 0f);
                     break;
 
                 case HotbarSlotType.PrimaryWeapon:
                     prefab = tppRiflePrefab;
-                    localOffset = new Vector3(-0.02f, -0.02f, 0.07f);
-                    localEuler = new Vector3(82f, -6f, 0f);
+                    localOffset = Vector3.zero;
+                    localEuler = new Vector3(84f, -4f, 0f);
                     break;
             }
 
@@ -221,6 +228,15 @@ namespace FPS.Systems
 
             foreach (Collider col in _currentTppWeaponObj.GetComponentsInChildren<Collider>(true))
                 Destroy(col);
+
+            foreach (Transform t in _currentTppWeaponObj.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == "MuzzlePoint")
+                {
+                    _currentTppMuzzlePoint = t;
+                    break;
+                }
+            }
 
             ApplyShadowMode(_currentTppWeaponObj);
         }

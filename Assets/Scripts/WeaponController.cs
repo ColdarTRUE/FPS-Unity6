@@ -951,6 +951,13 @@ public class WeaponController : MonoBehaviour
 
     private Vector3 GetMuzzleWorldPosition(Transform camTransform)
     {
+        if (CameraViewModeController.IsThirdPersonActive
+            && CameraViewModeController.ActiveTppAnimator != null
+            && CameraViewModeController.ActiveTppAnimator.CurrentTppMuzzleOrSocket != null)
+        {
+            return CameraViewModeController.ActiveTppAnimator.CurrentTppMuzzleOrSocket.position;
+        }
+
         if (hotbarController != null && hotbarController.CurrentMuzzlePoint != null)
             return hotbarController.CurrentMuzzlePoint.position;
 

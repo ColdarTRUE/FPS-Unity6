@@ -16,7 +16,7 @@ namespace FPS.EditorTools
     [InitializeOnLoad]
     public static class PlayerTppAnimationAutoSetup
     {
-        private const string DonePrefKey = "FPS_PlayerTppAnimationAutoSetup_v1_Done";
+        private const string DonePrefKey = "FPS_PlayerTppAnimationAutoSetup_v3_Done";
 
         static PlayerTppAnimationAutoSetup()
         {
@@ -79,11 +79,15 @@ namespace FPS.EditorTools
             }
 
             // 2. Zapisujemy gotowy prefab TPP pod przyszły multiplayer: Assets/Prefabs/FPS/Player_Survivor_TPP.prefab
+            //    W Unity spinamy płaskie części z FBX w czystą hierarchię stawów (worldPositionStays = true),
+            //    dzięki czemu żadna kość nie ma błędnych offsetów z FBX bake_space_transform!
             const string tppPrefabPath = "Assets/Prefabs/FPS/Player_Survivor_TPP.prefab";
-            GameObject tempRoot = (GameObject)PrefabUtility.InstantiatePrefab(playerFbx);
+            GameObject tempRoot = Object.Instantiate(playerFbx);
             tempRoot.name = "Player_Survivor_TPP";
             foreach (Collider c in tempRoot.GetComponentsInChildren<Collider>(true))
                 Object.DestroyImmediate(c);
+
+            AssembleTppBoneHierarchy(tempRoot.transform);
 
             PlayerThirdPersonAnimator prefabAnim = tempRoot.AddComponent<PlayerThirdPersonAnimator>();
             prefabAnim.isLocalFirstPersonShadowOnly = false;
@@ -147,6 +151,20 @@ namespace FPS.EditorTools
                 SetObjRef(so, "tppRiflePrefab", rifleFbx);
                 so.ApplyModifiedPropertiesWithoutUndo();
                 EditorUtility.SetDirty(tppAnim);
+
+                // Podpinamy przełącznik kamery FPP <-> TPS (klawisz V lub F5)
+                CameraViewModeController viewSwitch = playerRoot.GetComponent<CameraViewModeController>();
+                if (viewSwitch == null)
+                    viewSwitch = playerRoot.gameObject.AddComponent<CameraViewModeController>();
+
+                SerializedObject vso = new SerializedObject(viewSwitch);
+                SetObjRef(vso, "thirdPersonFollow", Object.FindAnyObjectByType<Unity.Cinemachine.CinemachineThirdPersonFollow>());
+                SetObjRef(vso, "cameraPivotTarget", playerRoot.Find("PlayerCameraRoot"));
+                SetObjRef(vso, "tppAnimator", tppAnim);
+                SetObjRef(vso, "hotbarController", Object.FindAnyObjectByType<WeaponHotbarController>());
+                SetObjRef(vso, "playerStats", playerStats);
+                vso.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(viewSwitch);
             }
 
             AssetDatabase.SaveAssets();
@@ -157,6 +175,47 @@ namespace FPS.EditorTools
 
             Debug.Log("[PlayerTppAnimationAutoSetup] Podpięto artykułowany model TPP gracza (Player_Survivor_TPP) z animacjami Idle/Walk/Sprint/Jump/Reload/Attack i cieniem na SampleScene.");
             return true;
+        }
+
+        private static void AssembleTppBoneHierarchy(Transform root)
+        {
+            Transform pelvis = FindDeepChild(root, "Pelvis");
+            Transform torso = FindDeepChild(root, "Torso");
+            Transform head = FindDeepChild(root, "Head");
+            Transform leftArm = FindDeepChild(root, "LeftArm");
+            Transform rightArm = FindDeepChild(root, "RightArm");
+            Transform leftLeg = FindDeepChild(root, "LeftLeg");
+            Transform rightLeg = FindDeepChild(root, "RightLeg");
+            Transform handSocket = FindDeepChild(root, "RightHandWeaponSocket");
+
+            if (pelvis != null)
+            {
+                if (torso != null) torso.SetParent(pelvis, true);
+                if (leftLeg != null) leftLeg.SetParent(pelvis, true);
+                if (rightLeg != null) rightLeg.SetParent(pelvis, true);
+            }
+
+            if (torso != null)
+            {
+                if (head != null) head.SetParent(torso, true);
+                if (leftArm != null) leftArm.SetParent(torso, true);
+                if (rightArm != null) rightArm.SetParent(torso, true);
+            }
+
+            if (rightArm != null && handSocket != null)
+            {
+                handSocket.SetParent(rightArm, true);
+            }
+        }
+
+        private static Transform FindDeepChild(Transform parent, string targetName)
+        {
+            foreach (Transform t in parent.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == targetName)
+                    return t;
+            }
+            return null;
         }
 
         private static void WireTppWeaponPrefabs(PlayerThirdPersonAnimator anim, GameObject bat, GameObject pistol, GameObject rifle)
