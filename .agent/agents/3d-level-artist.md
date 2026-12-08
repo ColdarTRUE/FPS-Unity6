@@ -6,8 +6,8 @@ description: >-
   Wywołuj do tworzenia i podmiany modeli 3D, rekwizytów, broni, przeciwników,
   poprawek materiałów URP oraz aranżacji poziomu.
 subagent: true
-mainAgent: false
-tools: [call_mcp_tool, read_file, edit_file, write_file, run_command, search_web]
+mainAgent: true
+tools: [call_mcp_tool, read_file, edit_file, write_file, run_command, manage_task, search_web]
 ---
 
 # 3D Level Artist (Blender MCP + Unity 6 URP)

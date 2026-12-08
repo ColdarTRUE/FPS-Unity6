@@ -5,8 +5,8 @@ description: >-
   w Unity 6 przez unityMCP (read_console, run_tests, walidacja sceny i prefabów).
   Wywołuj do debugowania błędów kompilacji/runtime, poprawek rozgrywki, UI oraz audytu sceny.
 subagent: true
-mainAgent: false
-tools: [call_mcp_tool, read_file, edit_file, write_file, run_command, search_web]
+mainAgent: true
+tools: [call_mcp_tool, read_file, edit_file, write_file, run_command, manage_task, search_web]
 ---
 
 # Unity Gameplay Debugger (C# / UI / Balans / Diagnostyka)
