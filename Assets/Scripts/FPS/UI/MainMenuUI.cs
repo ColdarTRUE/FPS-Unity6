@@ -775,15 +775,6 @@ namespace FPS.Systems.UI
                     // Wstawiamy tuż po Rusznikarzu (przed Opcjami)
                     cloned.transform.SetSiblingIndex(sourceBtnT.GetSiblingIndex() + 1);
 
-                    // Jeśli kontener nie ma LayoutGroup, przesuwamy lekko w dół pod przyciskiem źródłowym
-                    if (sourceBtnT.parent.GetComponent<LayoutGroup>() == null)
-                    {
-                        RectTransform srcRt = sourceBtnT as RectTransform;
-                        RectTransform dstRt = cloned.GetComponent<RectTransform>();
-                        if (srcRt != null && dstRt != null)
-                            dstRt.anchoredPosition = srcRt.anchoredPosition + new Vector2(0f, -(srcRt.sizeDelta.y + 14f));
-                    }
-
                     _customizationButton = cloned.GetComponent<Button>();
                     TMP_Text lbl = cloned.GetComponentInChildren<TMP_Text>(true);
                     if (lbl != null) lbl.text = "CUSTOMIZACJA";
@@ -795,6 +786,9 @@ namespace FPS.Systems.UI
                     _customizationButton.onClick.AddListener(ShowCustomizationPanel);
                 }
             }
+
+            // Równe wyrównanie wszystkich 5 przycisków w MainPanel (bez nakładania CUSTOMIZACJA na OPCJE)
+            LayoutMainMenuButtons();
 
             // 2. Tworzymy pełnoekranowy panel CharacterCustomizationPanel na Canvasie
             Transform canvasParent = mainPanel.transform.parent != null ? mainPanel.transform.parent : transform;
@@ -814,9 +808,92 @@ namespace FPS.Systems.UI
             ui.playerPreviewPrefab = playerPreviewPrefab;
         }
 
+        private void LayoutMainMenuButtons()
+        {
+            if (mainPanel == null)
+                return;
+
+            RectTransform panelRt = mainPanel.GetComponent<RectTransform>();
+            if (panelRt != null)
+                panelRt.sizeDelta = new Vector2(520f, 580f);
+
+            Transform titleT = mainPanel.transform.Find("TitleText");
+            if (titleT is RectTransform titleRt)
+            {
+                titleRt.anchoredPosition = new Vector2(0f, 228f);
+                titleRt.sizeDelta = new Vector2(460f, 66f);
+            }
+
+            Button[] ordered = { playButton, skillTreeButton, gunsmithButton, _customizationButton, optionsButton };
+            float startY = 134f;
+            float stepY = 76f;
+            Vector2 btnSize = new Vector2(380f, 62f);
+
+            for (int i = 0; i < ordered.Length; i++)
+            {
+                if (ordered[i] == null) continue;
+                RectTransform rt = ordered[i].GetComponent<RectTransform>();
+                if (rt != null)
+                {
+                    rt.anchorMin = new Vector2(0.5f, 0.5f);
+                    rt.anchorMax = new Vector2(0.5f, 0.5f);
+                    rt.pivot = new Vector2(0.5f, 0.5f);
+                    rt.sizeDelta = btnSize;
+                    rt.anchoredPosition = new Vector2(0f, startY - i * stepY);
+                }
+            }
+        }
+
+        private void LayoutOptionsPanel()
+        {
+            if (optionsPanel == null)
+                return;
+
+            RectTransform optRt = optionsPanel.GetComponent<RectTransform>();
+            if (optRt != null)
+                optRt.sizeDelta = new Vector2(680f, 680f);
+
+            Transform headerT = optionsPanel.transform.Find("HeaderText");
+            if (headerT is RectTransform headerRt)
+            {
+                headerRt.anchoredPosition = new Vector2(0f, 290f);
+                headerRt.sizeDelta = new Vector2(560f, 54f);
+            }
+
+            if (volumeValueText != null && volumeValueText.transform is RectTransform volLblRt)
+            {
+                volLblRt.anchoredPosition = new Vector2(0f, 224f);
+                volLblRt.sizeDelta = new Vector2(480f, 36f);
+            }
+
+            if (volumeSlider != null && volumeSlider.transform is RectTransform sliderRt)
+            {
+                sliderRt.anchoredPosition = new Vector2(0f, 178f);
+                sliderRt.sizeDelta = new Vector2(460f, 34f);
+            }
+
+            if (authorText != null && authorText.transform is RectTransform authorRt)
+            {
+                authorRt.anchoredPosition = new Vector2(0f, -64f);
+                authorRt.sizeDelta = new Vector2(480f, 38f);
+            }
+
+            if (optionsBackButton != null && optionsBackButton.transform is RectTransform backRt)
+            {
+                backRt.anchoredPosition = new Vector2(0f, -258f);
+                backRt.sizeDelta = new Vector2(260f, 56f);
+            }
+        }
+
         private void EnsureResetProgressUI()
         {
-            if (optionsPanel == null || _resetProgressButton != null)
+            if (optionsPanel == null)
+                return;
+
+            // Zawsze pilnujemy przestronnego, czytelnego układu panelu OPCJE bez nachodzenia elementów
+            LayoutOptionsPanel();
+
+            if (_resetProgressButton != null)
                 return;
 
             TMP_FontAsset sharedFont = authorText != null ? authorText.font
@@ -836,17 +913,8 @@ namespace FPS.Systems.UI
                 rt.anchorMin = new Vector2(0.5f, 0.5f);
                 rt.anchorMax = new Vector2(0.5f, 0.5f);
                 rt.pivot = new Vector2(0.5f, 0.5f);
-                rt.sizeDelta = new Vector2(360f, 50f);
-
-                // Ustawienie nad przyciskiem Powrót lub w dolnej części panelu Opcji
-                float btnY = -105f;
-                if (optionsBackButton != null)
-                {
-                    RectTransform backRt = optionsBackButton.GetComponent<RectTransform>();
-                    if (backRt != null)
-                        btnY = backRt.anchoredPosition.y + 68f;
-                }
-                rt.anchoredPosition = new Vector2(0f, btnY);
+                rt.sizeDelta = new Vector2(420f, 50f);
+                rt.anchoredPosition = new Vector2(0f, -162f);
 
                 Image img = btnObj.GetComponent<Image>();
                 img.color = new Color(0.68f, 0.14f, 0.14f, 0.96f);
@@ -876,15 +944,15 @@ namespace FPS.Systems.UI
                 label.alignment = TextAlignmentOptions.Center;
                 label.raycastTarget = false;
 
-                // Krótki komunikat potwierdzający po zresetowaniu
+                // Krótki komunikat potwierdzający po zresetowaniu (nad przyciskiem resetu)
                 GameObject statusObj = new GameObject("ResetStatusText", typeof(RectTransform), typeof(TextMeshProUGUI));
                 statusObj.transform.SetParent(optionsPanel.transform, false);
                 RectTransform srt = statusObj.GetComponent<RectTransform>();
                 srt.anchorMin = new Vector2(0.5f, 0.5f);
                 srt.anchorMax = new Vector2(0.5f, 0.5f);
                 srt.pivot = new Vector2(0.5f, 0.5f);
-                srt.sizeDelta = new Vector2(460f, 30f);
-                srt.anchoredPosition = new Vector2(0f, btnY + 42f);
+                srt.sizeDelta = new Vector2(520f, 30f);
+                srt.anchoredPosition = new Vector2(0f, -112f);
 
                 _resetStatusText = statusObj.GetComponent<TextMeshProUGUI>();
                 _resetStatusText.font = sharedFont;
@@ -894,19 +962,19 @@ namespace FPS.Systems.UI
                 _resetStatusText.alignment = TextAlignmentOptions.Center;
                 _resetStatusText.raycastTarget = false;
 
-                // Sekcja CHEATY (God Mode + Odblokuj INFINITY) bezpośrednio nad przyciskiem resetu
+                // Sekcja CHEATY (wyraźnie pod suwakiem głośności, nad informacją o autorze)
                 GameObject cheatHeader = new GameObject("CheatsHeader", typeof(RectTransform), typeof(TextMeshProUGUI));
                 cheatHeader.transform.SetParent(optionsPanel.transform, false);
                 RectTransform chRt = cheatHeader.GetComponent<RectTransform>();
                 chRt.anchorMin = new Vector2(0.5f, 0.5f);
                 chRt.anchorMax = new Vector2(0.5f, 0.5f);
                 chRt.pivot = new Vector2(0.5f, 0.5f);
-                chRt.sizeDelta = new Vector2(400f, 28f);
-                chRt.anchoredPosition = new Vector2(0f, btnY + 178f);
+                chRt.sizeDelta = new Vector2(460f, 30f);
+                chRt.anchoredPosition = new Vector2(0f, 114f);
                 TMP_Text chTxt = cheatHeader.GetComponent<TextMeshProUGUI>();
                 chTxt.font = sharedFont;
                 chTxt.text = "— CHEATY —";
-                chTxt.fontSize = 18f;
+                chTxt.fontSize = 19f;
                 chTxt.fontStyle = FontStyles.Bold;
                 chTxt.color = new Color(1f, 0.80f, 0.30f, 1f);
                 chTxt.alignment = TextAlignmentOptions.Center;
@@ -914,10 +982,10 @@ namespace FPS.Systems.UI
 
                 _cheatGodModeButton = CreateModalButton(
                     optionsPanel.transform, "CheatGodModeButton", "God Mode (skrót B): WYŁĄCZONY",
-                    new Vector2(0f, btnY + 136f), new Vector2(360f, 42f),
+                    new Vector2(0f, 64f), new Vector2(420f, 46f),
                     new Color(0.22f, 0.25f, 0.32f, 0.96f), sharedFont);
                 _cheatGodModeLabel = _cheatGodModeButton.GetComponentInChildren<TMP_Text>(true);
-                if (_cheatGodModeLabel != null) _cheatGodModeLabel.fontSize = 17f;
+                if (_cheatGodModeLabel != null) _cheatGodModeLabel.fontSize = 18f;
                 _cheatGodModeButton.onClick.AddListener(() =>
                 {
                     PlayerProgression.CheatGodMode = !PlayerProgression.CheatGodMode;
@@ -927,10 +995,10 @@ namespace FPS.Systems.UI
 
                 _cheatInfinityButton = CreateModalButton(
                     optionsPanel.transform, "CheatUnlockInfinityButton", "Odblokuj INFINITY: WYŁĄCZONE",
-                    new Vector2(0f, btnY + 86f), new Vector2(360f, 42f),
+                    new Vector2(0f, 6f), new Vector2(420f, 46f),
                     new Color(0.22f, 0.25f, 0.32f, 0.96f), sharedFont);
                 _cheatInfinityLabel = _cheatInfinityButton.GetComponentInChildren<TMP_Text>(true);
-                if (_cheatInfinityLabel != null) _cheatInfinityLabel.fontSize = 17f;
+                if (_cheatInfinityLabel != null) _cheatInfinityLabel.fontSize = 18f;
                 _cheatInfinityButton.onClick.AddListener(() =>
                 {
                     PlayerProgression.CheatUnlockInfinity = !PlayerProgression.CheatUnlockInfinity;

@@ -374,7 +374,7 @@ namespace FPS.Systems.UI
                 descTxt.textWrappingMode = TextWrappingModes.Normal;
 
                 string itemId = item.id;
-                string btnLabel = isEquipped ? "✓ ZAŁOŻONO" : (isUnlocked ? "ZAŁÓŻ" : $"ODBLOKUJ ({item.skillPointCost} PKT)");
+                string btnLabel = isEquipped ? "[X] ZAŁOŻONO" : (isUnlocked ? "ZAŁÓŻ" : $"ODBLOKUJ ({item.skillPointCost} PKT)");
                 Color btnCol = isEquipped
                     ? new Color(0.16f, 0.56f, 0.30f, 1f)
                     : (isUnlocked

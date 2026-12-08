@@ -393,7 +393,7 @@ namespace FPS.Systems.UI
                 if (sbImg != null)
                     sbImg.color = isStart ? new Color(0.16f, 0.56f, 0.30f, 1f) : new Color(0.18f, 0.42f, 0.68f, 1f);
                 if (_setStartingWeaponLabel != null)
-                    _setStartingWeaponLabel.text = isStart ? "<b>✓ BROŃ POCZĄTKOWA</b>" : "<b>USTAW JAKO STARTOWĄ</b>";
+                    _setStartingWeaponLabel.text = isStart ? "<b>[X] BROŃ POCZĄTKOWA</b>" : "<b>USTAW JAKO STARTOWĄ</b>";
             }
 
             foreach (var kv in _weaponTabButtons)
