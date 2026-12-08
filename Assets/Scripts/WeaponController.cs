@@ -1738,6 +1738,14 @@ public class WeaponController : MonoBehaviour
             _muzzleFlashLight.intensity = 3.6f;
         }
 
+        if (_muzzleFlashLight != null)
+        {
+            // W ciemnej nocy rozbłysk wystrzału mocniej rozświetla otoczenie i nadchodzące zombie
+            float night = ArenaDayNightCycle.CurrentNightFactor;
+            _muzzleFlashLight.intensity = Mathf.Lerp(3.6f, 8.8f, night);
+            _muzzleFlashLight.range = Mathf.Lerp(4.8f, 9.2f, night);
+        }
+
         _muzzleFlashObj.transform.SetPositionAndRotation(worldPos, camRot * Quaternion.Euler(0f, 0f, UnityEngine.Random.Range(0f, 180f)));
         _muzzleFlashObj.SetActive(true);
 

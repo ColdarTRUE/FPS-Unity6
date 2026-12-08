@@ -147,8 +147,9 @@ namespace FPS.Systems
                 transform.Rotate(0f, 65f * dt, 0f, Space.World);
 
                 float pulse = 0.85f + 0.15f * Mathf.Sin(tSince * 4.2f);
+                float nightBoost = Mathf.Lerp(1f, 1.55f, ArenaDayNightCycle.CurrentNightFactor);
                 if (_lootGlowLight != null)
-                    _lootGlowLight.intensity = _baseLightIntensity * pulse;
+                    _lootGlowLight.intensity = _baseLightIntensity * pulse * nightBoost;
                 if (_groundHalo != null)
                 {
                     float s = 0.44f + 0.06f * pulse;

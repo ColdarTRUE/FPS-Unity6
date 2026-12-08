@@ -2165,6 +2165,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FPS.Systems.ArenaDayNightCycle
   sunLight: {fileID: 0}
+  globalVolume: {fileID: 0}
   phaseDurationSeconds: 65
   daySunEuler: {x: 52, y: 35, z: 0}
   dayLightColor: {r: 1, g: 0.96, b: 0.88, a: 1}
@@ -2172,18 +2173,24 @@ MonoBehaviour:
   dayAmbientColor: {r: 0.48, g: 0.58, b: 0.72, a: 1}
   dayFogColor: {r: 0.64, g: 0.76, b: 0.88, a: 1}
   dayFogDensity: 0.007
+  dayReflectionIntensity: 1
+  dayPostExposure: 0
   sunsetSunEuler: {x: 14, y: 64, z: 0}
   sunsetLightColor: {r: 1, g: 0.54, b: 0.22, a: 1}
   sunsetLightIntensity: 1.15
   sunsetAmbientColor: {r: 0.68, g: 0.36, b: 0.22, a: 1}
   sunsetFogColor: {r: 0.88, g: 0.48, b: 0.24, a: 1}
   sunsetFogDensity: 0.012
+  sunsetReflectionIntensity: 0.72
+  sunsetPostExposure: -0.08
   nightSunEuler: {x: 28, y: -42, z: 0}
-  nightLightColor: {r: 0.42, g: 0.56, b: 0.82, a: 1}
-  nightLightIntensity: 0.42
-  nightAmbientColor: {r: 0.11, g: 0.16, b: 0.26, a: 1}
-  nightFogColor: {r: 0.06, g: 0.09, b: 0.16, a: 1}
-  nightFogDensity: 0.017
+  nightLightColor: {r: 0.26, g: 0.4, b: 0.72, a: 1}
+  nightLightIntensity: 0.16
+  nightAmbientColor: {r: 0.042, g: 0.062, b: 0.115, a: 1}
+  nightFogColor: {r: 0.022, g: 0.035, b: 0.068, a: 1}
+  nightFogDensity: 0.024
+  nightReflectionIntensity: 0.22
+  nightPostExposure: -0.55
 --- !u!1 &332203349
 GameObject:
   m_ObjectHideFlags: 0

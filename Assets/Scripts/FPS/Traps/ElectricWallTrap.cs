@@ -234,6 +234,7 @@ namespace FPS.Systems
                 }
 
                 SpawnElectricArc(transform.position + transform.forward * 0.15f, enemy.transform.position + Vector3.up * 1.0f);
+                SpawnElectricFlashLight(transform.position + transform.forward * 0.35f + Vector3.up * 0.35f);
 
                 dealtAnyDamage = true;
                 _remainingHits--;
@@ -254,6 +255,19 @@ namespace FPS.Systems
             }
 
             return dealtAnyDamage;
+        }
+
+        private static void SpawnElectricFlashLight(Vector3 worldPos)
+        {
+            GameObject flashObj = new GameObject("ElectricTrap_NightFlash");
+            flashObj.transform.position = worldPos;
+            Light l = flashObj.AddComponent<Light>();
+            l.type = LightType.Point;
+            l.color = new Color(0.28f, 0.85f, 1f, 1f);
+            float night = ArenaDayNightCycle.CurrentNightFactor;
+            l.intensity = Mathf.Lerp(2.2f, 6.8f, night);
+            l.range = Mathf.Lerp(4.0f, 8.0f, night);
+            Destroy(flashObj, 0.14f);
         }
 
         private static AudioClip PickRandomClip(AudioClip[] variants, AudioClip fallback)
