@@ -1,0 +1,312 @@
+using FPS.Systems;
+using StarterAssets;
+using TMPro;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+/// <summary>
+/// Zarządza zdrowiem gracza (HP), punktami doświadczenia (XP), poziomem postaci
+/// oraz ekranem końca gry (Game Over). Podpinany pod obiekt PlayerCapsule.
+/// </summary>
+public class PlayerStats : MonoBehaviour
+{
+    [Header("Statystyki Zdrowia (HP)")]
+    public float maxHealth = 100f;
+    public float currentHealth = 100f;
+    [Tooltip("Niezniszczalność (przełączana klawiszem B).")]
+    public bool isGodmode = false;
+
+    [Header("Poziom i Doświadczenie (XP / PD)")]
+    public int level = 1;
+    public float currentXP = 0f;
+    public float baseXpToNextLevel = 50f;
+    public float xpToNextLevel = 50f;
+    [Tooltip("Współczynnik krzywej rosnącego PD na każdy kolejny poziom (baseXP * growth^(level-1)).")]
+    public float xpGrowthMultiplier = 1.45f;
+
+    [Header("Referencje Systemowe (auto-wyszukiwane jeśli puste)")]
+    public UpgradeManager upgradeManager;
+    public WeaponController weaponController;
+    public FirstPersonController firstPersonController;
+    public StarterAssetsInputs starterInputs;
+    public PlayerInput playerInput;
+
+    [Header("Interfejs HUD i Game Over")]
+    public Slider hpSlider;
+    public TMP_Text hpText;
+    public Slider xpSlider;
+    public TMP_Text xpText;
+    public TMP_Text levelText;
+    public TMP_Text godmodeIndicatorText;
+    public GameObject crosshairUI;
+    public GameObject gameOverPanel;
+    public Button restartButton;
+    public Button mainMenuButton;
+
+    public bool IsDead { get; private set; }
+    private float _healFlashUntil;
+
+    private void Awake()
+    {
+        if (firstPersonController == null)
+            firstPersonController = GetComponent<FirstPersonController>();
+
+        if (starterInputs == null)
+            starterInputs = GetComponent<StarterAssetsInputs>();
+
+        if (playerInput == null)
+            playerInput = GetComponent<PlayerInput>();
+
+        if (weaponController == null)
+            weaponController = FindAnyObjectByType<WeaponController>();
+
+        if (upgradeManager == null)
+            upgradeManager = FindAnyObjectByType<UpgradeManager>();
+    }
+
+    private void Start()
+    {
+        IsDead = false;
+        currentHealth = maxHealth;
+        xpToNextLevel = PlayerProgression.CalculateXpForLevel(level, baseXpToNextLevel, xpGrowthMultiplier);
+        PlayerProgression.RecordLevelReached(level);
+        PlayerProgression.ApplySavedSettings();
+
+        // Upewniamy się, że po starcie lub restarcie sceny gra działa płynnie, a kursor jest zablokowany
+        Time.timeScale = 1f;
+        SetPlayerControlState(true);
+
+        if (gameOverPanel != null)
+            gameOverPanel.SetActive(false);
+
+        if (restartButton != null)
+        {
+            restartButton.onClick.RemoveListener(RestartScene);
+            restartButton.onClick.AddListener(RestartScene);
+        }
+
+        if (mainMenuButton != null)
+        {
+            mainMenuButton.onClick.RemoveListener(ReturnToMainMenu);
+            mainMenuButton.onClick.AddListener(ReturnToMainMenu);
+        }
+
+        UpdateUI();
+    }
+
+    private void Update()
+    {
+        if (IsDead)
+            return;
+
+        // Klawisz B: przełącznik Godmode (niezniszczalność)
+        if (Keyboard.current != null && Keyboard.current.bKey.wasPressedThisFrame)
+        {
+            ToggleGodmode();
+        }
+
+        if (hpText != null && _healFlashUntil > 0f && Time.time >= _healFlashUntil)
+        {
+            _healFlashUntil = 0f;
+            hpText.color = Color.white;
+        }
+    }
+
+    public void ToggleGodmode()
+    {
+        SetGodmode(!isGodmode);
+    }
+
+    public void SetGodmode(bool enabled)
+    {
+        isGodmode = enabled;
+        UpdateUI();
+    }
+
+    /// <summary>
+    /// Dodaje punkty doświadczenia. Po przekroczeniu progu zwiększa poziom,
+    /// skaluje wymagane XP i wywołuje ekran wyboru ulepszeń.
+    /// </summary>
+    public void AddXP(float amount)
+    {
+        if (IsDead || amount <= 0f)
+            return;
+
+        currentXP += amount;
+
+        while (currentXP >= xpToNextLevel)
+        {
+            currentXP -= xpToNextLevel;
+            level++;
+            xpToNextLevel = PlayerProgression.CalculateXpForLevel(level, baseXpToNextLevel, xpGrowthMultiplier);
+
+            // Za każdy zdobyty poziom gracz otrzymuje 1 trwały punkt umiejętności do drzewka
+            PlayerProgression.RecordLevelReached(level);
+            PlayerProgression.AddSkillPoints(1);
+
+            if (upgradeManager != null)
+                upgradeManager.TriggerLevelUp();
+        }
+
+        UpdateUI();
+    }
+
+    /// <summary>
+    /// Zadaje obrażenia graczowi. Przy spadku HP do 0 uruchamia ekran Game Over.
+    /// </summary>
+    public void TakeDamage(float amount)
+    {
+        if (IsDead || isGodmode || amount <= 0f)
+            return;
+
+        currentHealth = Mathf.Max(0f, currentHealth - amount);
+        UpdateUI();
+
+        if (currentHealth <= 0f)
+            Die();
+    }
+
+    /// <summary>
+    /// Leczy gracza o podaną wartość (np. z wampiryzmu lub karty ulepszenia), nie przekraczając maxHealth.
+    /// </summary>
+    public void Heal(float amount)
+    {
+        HealAndReturnAmount(amount);
+    }
+
+    /// <summary>
+    /// Leczy gracza nie przekraczając maxHealth, zwraca faktycznie odzyskaną liczbę HP i uruchamia krótki zielony błysk HUD.
+    /// </summary>
+    public float HealAndReturnAmount(float amount)
+    {
+        if (IsDead || amount <= 0f)
+            return 0f;
+
+        float before = currentHealth;
+        currentHealth = Mathf.Min(maxHealth, currentHealth + amount);
+        float gained = currentHealth - before;
+
+        if (gained > 0.01f && hpText != null)
+        {
+            hpText.color = new Color(0.3f, 1f, 0.5f, 1f);
+            _healFlashUntil = Time.time + 0.35f;
+        }
+
+        UpdateUI();
+        return gained;
+    }
+
+    /// <summary>
+    /// Zwiększa maksymalne HP i jednocześnie leczy gracza.
+    /// </summary>
+    public void IncreaseMaxHealth(float bonusMaxHP, float healAmount)
+    {
+        if (IsDead)
+            return;
+
+        maxHealth += bonusMaxHP;
+        currentHealth = Mathf.Min(maxHealth, currentHealth + healAmount);
+        UpdateUI();
+    }
+
+    /// <summary>
+    /// Włącza lub wyłącza sterowanie postacią, kamerą i bronią z pakietu Starter Assets.
+    /// </summary>
+    public void SetPlayerControlState(bool active)
+    {
+        if (starterInputs != null)
+        {
+            starterInputs.cursorLocked = active;
+            starterInputs.cursorInputForLook = active;
+
+            if (!active)
+            {
+                starterInputs.move = Vector2.zero;
+                starterInputs.look = Vector2.zero;
+                starterInputs.jump = false;
+                starterInputs.sprint = false;
+            }
+        }
+
+        if (firstPersonController != null)
+            firstPersonController.enabled = active;
+
+        if (playerInput != null)
+            playerInput.enabled = active;
+
+        if (weaponController != null)
+            weaponController.enabled = active;
+
+        if (crosshairUI != null)
+            crosshairUI.SetActive(active);
+
+        Cursor.lockState = active ? CursorLockMode.Locked : CursorLockMode.None;
+        Cursor.visible = !active;
+    }
+
+    private void Die()
+    {
+        IsDead = true;
+        Time.timeScale = 0f;
+
+        SetPlayerControlState(false);
+
+        if (upgradeManager != null)
+            upgradeManager.ForceCloseOnDeath();
+
+        if (gameOverPanel != null)
+            gameOverPanel.SetActive(true);
+    }
+
+    /// <summary>
+    /// Metoda podpinana pod przycisk Restart na ekranie Game Over.
+    /// </summary>
+    public void RestartScene()
+    {
+        Time.timeScale = 1f;
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
+        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+    }
+
+    public void ReturnToMainMenu()
+    {
+        Time.timeScale = 1f;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+        SceneManager.LoadScene("MainMenu");
+    }
+
+    public void UpdateUI()
+    {
+        if (hpSlider != null)
+        {
+            hpSlider.maxValue = maxHealth;
+            hpSlider.value = currentHealth;
+        }
+
+        if (hpText != null)
+            hpText.text = $"HP: {Mathf.CeilToInt(currentHealth)} / {Mathf.CeilToInt(maxHealth)}";
+
+        if (xpSlider != null)
+        {
+            xpSlider.maxValue = xpToNextLevel;
+            xpSlider.value = currentXP;
+        }
+
+        if (xpText != null)
+            xpText.text = $"PD: {Mathf.FloorToInt(currentXP)} / {Mathf.CeilToInt(xpToNextLevel)}";
+
+        if (levelText != null)
+            levelText.text = $"POZIOM {level}  |  PKT UM.: {PlayerProgression.SkillPoints}";
+
+        if (godmodeIndicatorText != null)
+        {
+            godmodeIndicatorText.gameObject.SetActive(isGodmode);
+            if (isGodmode)
+                godmodeIndicatorText.text = "GODMODE: ON";
+        }
+    }
+}

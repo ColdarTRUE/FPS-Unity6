@@ -1,0 +1,60 @@
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace FPS.Systems.UI
+{
+    /// <summary>
+    /// Wizualizacja pojedynczego slotu 1–5 na pasku broni w HUD.
+    /// Obsługuje stan odblokowany / zablokowany (np. Karabin na slocie 1 zablokowany na start).
+    /// </summary>
+    public class HotbarWeaponSlotUI : MonoBehaviour
+    {
+        [SerializeField] private TMP_Text keyNumberText;
+        [SerializeField] private TMP_Text weaponNameText;
+        [SerializeField] private Image iconImage;
+        [SerializeField] private Image backgroundImage;
+
+        [Header("Kolory podświetlenia")]
+        [SerializeField] private Color normalColor = new Color(0.15f, 0.15f, 0.15f, 0.8f);
+        [SerializeField] private Color activeColor = new Color(0.9f, 0.65f, 0.15f, 0.95f);
+        [SerializeField] private Color lockedColor = new Color(0.08f, 0.08f, 0.09f, 0.55f);
+
+        public void Bind(int slotIndex, WeaponSlotData data, bool isActive, bool isUnlocked = true)
+        {
+            if (keyNumberText != null)
+            {
+                keyNumberText.text = (slotIndex + 1).ToString();
+                keyNumberText.color = isUnlocked ? new Color(1f, 0.85f, 0.25f) : new Color(0.45f, 0.45f, 0.45f);
+            }
+
+            if (weaponNameText != null)
+            {
+                if (data == null)
+                    weaponNameText.text = "-";
+                else if (!isUnlocked)
+                    weaponNameText.text = $"[{data.displayName}]";
+                else
+                    weaponNameText.text = data.displayName;
+
+                weaponNameText.color = isUnlocked ? Color.white : new Color(0.5f, 0.5f, 0.5f);
+            }
+
+            if (iconImage != null)
+            {
+                bool hasIcon = data != null && data.icon != null;
+                iconImage.enabled = hasIcon;
+                iconImage.sprite = hasIcon ? data.icon : null;
+                iconImage.color = isUnlocked ? Color.white : new Color(0.4f, 0.4f, 0.4f, 0.5f);
+            }
+
+            if (backgroundImage != null)
+            {
+                if (!isUnlocked)
+                    backgroundImage.color = lockedColor;
+                else
+                    backgroundImage.color = isActive ? activeColor : normalColor;
+            }
+        }
+    }
+}

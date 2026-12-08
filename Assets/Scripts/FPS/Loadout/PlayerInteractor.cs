@@ -1,0 +1,744 @@
+using System;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace FPS.Systems
+{
+    /// <summary>
+    /// Obsługuje interakcję ze światem (podnoszenie surowców i amunicji klawiszem E),
+    /// inspekcję postawionych pułapek (podłogowych i ściennych prądowych) przy celowaniu,
+    /// oraz tryb podglądu i stawiania pułapek pod klawiszem F (zielony = OK, czerwony = blokada, rolka/Q = zmiana typu pułapki).
+    /// </summary>
+    public class PlayerInteractor : MonoBehaviour
+    {
+        [Header("Automatyczne zbieranie przedmiotów (przechodzenie po nich)")]
+        [SerializeField] private Camera playerCamera;
+        [SerializeField] private Transform playerBodyTransform;
+        [Min(0.5f)]
+        public float autoPickupRadius = 2.0f;
+        [SerializeField] private float pickupCollectDistance = 1.05f;
+        [SerializeField] private float pickupMagnetSpeed = 9.5f;
+        [SerializeField] private float interactDistance = 3.2f;
+        [SerializeField] private LayerMask interactLayers = ~0;
+        public AudioClip pickupClip;
+        [SerializeField] private AudioSource pickupAudioSource;
+
+        [Header("Podgląd i stawianie pułapek (F)")]
+        [SerializeField] private float trapPlaceDistance = 5.0f;
+        [SerializeField] private LayerMask groundLayers = ~0;
+        [SerializeField] private float trapSurfaceOffset = 0.02f;
+        [SerializeField] private Vector3 floorClearanceHalfExtents = new Vector3(0.58f, 0.22f, 0.58f);
+        [SerializeField] private Vector3 wallClearanceHalfExtents = new Vector3(0.45f, 0.45f, 0.16f);
+        [SerializeField] private Color validPreviewColor = new Color(0.15f, 0.95f, 0.25f, 0.48f);
+        [SerializeField] private Color invalidPreviewColor = new Color(0.95f, 0.18f, 0.18f, 0.48f);
+
+        [Header("Inspekcja postawionej pułapki")]
+        [SerializeField] private float trapInspectDistance = 6.0f;
+
+        [Header("Referencje (auto-wyszukiwane jeśli puste)")]
+        [SerializeField] private ResourceInventory resourceInventory;
+        [SerializeField] private AmmoPool ammoPool;
+        [SerializeField] private WeaponHotbarController hotbarController;
+        [SerializeField] private TrapUpgradeStats trapUpgradeStats;
+
+        private WorldPickup _focusedPickup;
+        private AmmoPickup _focusedAmmoPickup;
+        private WeaponSupplyCrate _focusedCrate;
+        private string _lastTrapInspectText = string.Empty;
+
+        private bool _isPlacementPreviewActive;
+        private ItemData _equippedTrapItem;
+        private int _previewTrapSlotIndex = -1;
+        private GameObject _previewInstance;
+        private Renderer[] _previewRenderers;
+        private Material _previewMaterial;
+        private bool _canPlaceAtPreview;
+        private Vector3 _previewTargetPos;
+        private Quaternion _previewTargetRot;
+        private string _lastPromptText = string.Empty;
+        private string _transientPromptText = string.Empty;
+        private float _transientPromptUntil;
+
+        public WorldPickup FocusedPickup => _focusedPickup;
+        public AmmoPickup FocusedAmmoPickup => _focusedAmmoPickup;
+        public bool IsPlacementPreviewActive => _isPlacementPreviewActive;
+        public ItemData EquippedTrapItem => _equippedTrapItem;
+        public event Action<string> OnInteractPromptChanged;
+        public event Action<string> OnTrapInspectChanged;
+
+        private void Awake()
+        {
+            if (playerCamera == null)
+                playerCamera = Camera.main;
+
+            if (playerBodyTransform == null)
+            {
+                PlayerStats ps = FindAnyObjectByType<PlayerStats>();
+                playerBodyTransform = ps != null ? ps.transform : transform;
+            }
+
+            if (resourceInventory == null)
+                resourceInventory = FindAnyObjectByType<ResourceInventory>();
+
+            if (ammoPool == null)
+                ammoPool = FindAnyObjectByType<AmmoPool>();
+
+            if (hotbarController == null)
+                hotbarController = GetComponent<WeaponHotbarController>();
+
+            if (trapUpgradeStats == null)
+                trapUpgradeStats = FindAnyObjectByType<TrapUpgradeStats>();
+
+            if (pickupAudioSource == null)
+            {
+                pickupAudioSource = gameObject.AddComponent<AudioSource>();
+                pickupAudioSource.playOnAwake = false;
+                pickupAudioSource.spatialBlend = 0f;
+            }
+
+            groundLayers &= ~(1 << 2);
+            groundLayers &= ~(1 << 8);
+        }
+
+        private void OnDisable()
+        {
+            CancelTrapPlacementPreview();
+        }
+
+        private void OnDestroy()
+        {
+            CancelTrapPlacementPreview();
+            if (_previewMaterial != null)
+                Destroy(_previewMaterial);
+        }
+
+        private void Update()
+        {
+            if (hotbarController != null && hotbarController.IsInventoryMenuOpen)
+            {
+                if (_isPlacementPreviewActive)
+                    CancelTrapPlacementPreview();
+
+                SetFocusedTarget(null, null, null);
+                UpdateTrapInspectState(null);
+                return;
+            }
+
+            Keyboard kb = Keyboard.current;
+            Mouse mouse = Mouse.current;
+
+            if (_isPlacementPreviewActive)
+            {
+                UpdateTrapInspectState(null);
+
+                // Klawisz Q lub rolka myszy: przełączenie na inny typ pułapki w ekwipunku
+                bool cycleNext = (kb != null && kb.qKey.wasPressedThisFrame)
+                    || (mouse != null && Mathf.Abs(mouse.scroll.ReadValue().y) > 0.1f);
+                if (cycleNext)
+                {
+                    CyclePreviewTrapSlot();
+                }
+
+                UpdateTrapPlacementPreview();
+
+                bool cancelPressed = (mouse != null && mouse.rightButton.wasPressedThisFrame)
+                    || (kb != null && kb.escapeKey.wasPressedThisFrame);
+
+                if (cancelPressed)
+                {
+                    CancelTrapPlacementPreview();
+                    return;
+                }
+
+                if (kb != null && kb.fKey.wasPressedThisFrame)
+                {
+                    if (_canPlaceAtPreview)
+                        ConfirmTrapPlacement();
+                    else
+                        CancelTrapPlacementPreview();
+                }
+
+                return;
+            }
+
+            UpdateAutoPickupMagnet();
+            UpdateCrateFocus();
+            UpdateTrapInspectionFocus();
+
+            if (_focusedCrate == null && Time.time >= _transientPromptUntil && !string.IsNullOrEmpty(_transientPromptText))
+            {
+                _transientPromptText = string.Empty;
+                EmitPrompt(string.Empty);
+            }
+
+            if (kb == null)
+                return;
+
+            // Klawisz E: otwieranie skrzynki z bronią (surowce i amunicja zbierają się automatycznie przy przejściu)
+            if (kb.eKey.wasPressedThisFrame && _focusedCrate != null)
+            {
+                TryOpenFocusedCrate();
+            }
+
+            if (kb.fKey.wasPressedThisFrame)
+            {
+                TryStartEquippedTrapPreview();
+            }
+        }
+
+        /// <summary>
+        /// Wyposaża wybraną pułapkę z ekwipunku (TAB) do aktywnego użycia pod klawiszem F oraz odblokowuje slot 4.
+        /// </summary>
+        public bool EquipTrapFromSlot(int slotIndex)
+        {
+            if (resourceInventory == null || slotIndex < 0 || slotIndex >= resourceInventory.SlotCount)
+                return false;
+
+            InventorySlot slot = resourceInventory.Slots[slotIndex];
+            if (slot.IsEmpty || !slot.item.isPlaceableTrap || slot.item.trapPrefab == null)
+                return false;
+
+            _equippedTrapItem = slot.item;
+
+            if (hotbarController != null)
+            {
+                hotbarController.UnlockSlot((int)HotbarSlotType.Equipment, equipImmediately: true);
+            }
+
+            ShowTransientPrompt($"Wyposażono: {_equippedTrapItem.displayName} — naciśnij [F], aby postawić", 2.5f);
+            return true;
+        }
+
+        public bool TryStartEquippedTrapPreview()
+        {
+            if (resourceInventory == null)
+                return false;
+
+            if (_equippedTrapItem == null)
+            {
+                ShowTransientPrompt("Najpierw wyposaż pułapkę z ekwipunku [TAB]", 2.0f);
+                return false;
+            }
+
+            int slotIndex = FindSlotForItem(_equippedTrapItem);
+            if (slotIndex < 0)
+            {
+                _equippedTrapItem = null;
+                ShowTransientPrompt("Brak wyposażonej pułapki — wybierz inną w ekwipunku [TAB]", 2.0f);
+                return false;
+            }
+
+            return StartTrapPlacementFromSlot(slotIndex);
+        }
+
+        private int FindSlotForItem(ItemData targetItem)
+        {
+            if (resourceInventory == null || targetItem == null)
+                return -1;
+
+            for (int i = 0; i < resourceInventory.SlotCount; i++)
+            {
+                InventorySlot slot = resourceInventory.Slots[i];
+                if (!slot.IsEmpty && slot.item == targetItem)
+                    return i;
+            }
+            return -1;
+        }
+
+        private void ShowTransientPrompt(string message, float duration)
+        {
+            _transientPromptText = message;
+            _transientPromptUntil = Time.time + duration;
+            EmitPrompt(message);
+        }
+
+        public bool StartTrapPlacementFromSlot(int slotIndex)
+        {
+            if (resourceInventory == null || slotIndex < 0 || slotIndex >= resourceInventory.SlotCount)
+                return false;
+
+            InventorySlot slot = resourceInventory.Slots[slotIndex];
+            if (slot.IsEmpty || !slot.item.isPlaceableTrap || slot.item.trapPrefab == null)
+                return false;
+
+            CancelTrapPlacementPreview();
+
+            _previewTrapSlotIndex = slotIndex;
+            _isPlacementPreviewActive = true;
+            _focusedPickup = null;
+            _focusedAmmoPickup = null;
+
+            CreatePreviewGhost(slot.item.trapPrefab);
+            UpdateTrapPlacementPreview();
+            return true;
+        }
+
+        public void CancelTrapPlacementPreview()
+        {
+            _isPlacementPreviewActive = false;
+            _previewTrapSlotIndex = -1;
+            _canPlaceAtPreview = false;
+
+            if (_previewInstance != null)
+            {
+                Destroy(_previewInstance);
+                _previewInstance = null;
+                _previewRenderers = null;
+            }
+
+            EmitPrompt(string.Empty);
+        }
+
+        private void CyclePreviewTrapSlot()
+        {
+            if (resourceInventory == null || resourceInventory.SlotCount <= 1)
+                return;
+
+            for (int offset = 1; offset < resourceInventory.SlotCount; offset++)
+            {
+                int candidate = (_previewTrapSlotIndex + offset) % resourceInventory.SlotCount;
+                InventorySlot slot = resourceInventory.Slots[candidate];
+                if (!slot.IsEmpty && slot.item.isPlaceableTrap && slot.item.trapPrefab != null)
+                {
+                    StartTrapPlacementFromSlot(candidate);
+                    return;
+                }
+            }
+        }
+
+        private void CreatePreviewGhost(GameObject trapPrefab)
+        {
+            _previewInstance = Instantiate(trapPrefab);
+            _previewInstance.name = "TrapPlacementPreviewGhost";
+
+            foreach (WoodenFloorTrap t in _previewInstance.GetComponentsInChildren<WoodenFloorTrap>(true))
+                Destroy(t);
+            foreach (ElectricWallTrap t in _previewInstance.GetComponentsInChildren<ElectricWallTrap>(true))
+                Destroy(t);
+            foreach (AudioSource a in _previewInstance.GetComponentsInChildren<AudioSource>(true))
+                Destroy(a);
+            foreach (TrapInspectTarget it in _previewInstance.GetComponentsInChildren<TrapInspectTarget>(true))
+                Destroy(it);
+            foreach (Rigidbody rb in _previewInstance.GetComponentsInChildren<Rigidbody>(true))
+                Destroy(rb);
+            foreach (Collider col in _previewInstance.GetComponentsInChildren<Collider>(true))
+                Destroy(col);
+
+            EnsurePreviewMaterial();
+
+            _previewRenderers = _previewInstance.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < _previewRenderers.Length; i++)
+            {
+                _previewRenderers[i].sharedMaterial = _previewMaterial;
+                _previewRenderers[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                _previewRenderers[i].receiveShadows = false;
+            }
+        }
+
+        private void EnsurePreviewMaterial()
+        {
+            if (_previewMaterial != null)
+                return;
+
+            Shader shader = Shader.Find("Sprites/Default");
+            if (shader == null)
+                shader = Shader.Find("Universal Render Pipeline/Unlit");
+
+            _previewMaterial = new Material(shader);
+            _previewMaterial.color = validPreviewColor;
+        }
+
+        private void UpdateTrapPlacementPreview()
+        {
+            if (_previewInstance == null || playerCamera == null || resourceInventory == null)
+            {
+                CancelTrapPlacementPreview();
+                return;
+            }
+
+            if (_previewTrapSlotIndex < 0 || _previewTrapSlotIndex >= resourceInventory.SlotCount
+                || resourceInventory.Slots[_previewTrapSlotIndex].IsEmpty)
+            {
+                CancelTrapPlacementPreview();
+                return;
+            }
+
+            ItemData trapItem = resourceInventory.Slots[_previewTrapSlotIndex].item;
+            bool isWallTrap = trapItem.trapPlacementSurface == TrapPlacementSurface.Wall;
+
+            Ray ray = new Ray(playerCamera.transform.position, playerCamera.transform.forward);
+            bool hitSurface = Physics.Raycast(ray, out RaycastHit hit, trapPlaceDistance, groundLayers, QueryTriggerInteraction.Ignore);
+
+            Quaternion yawOnly = Quaternion.Euler(0f, playerCamera.transform.eulerAngles.y, 0f);
+            _canPlaceAtPreview = false;
+
+            if (hitSurface)
+            {
+                _previewTargetPos = hit.point + hit.normal * trapSurfaceOffset;
+                float upDot = Vector3.Dot(hit.normal, Vector3.up);
+
+                if (isWallTrap)
+                {
+                    _previewTargetRot = Quaternion.LookRotation(hit.normal, Vector3.up);
+                    bool verticalWall = Mathf.Abs(upDot) <= 0.3f;
+                    bool clear = !HasPlacementObstruction(_previewTargetPos, _previewTargetRot, hit.collider, true, hit.normal);
+                    _canPlaceAtPreview = verticalWall && clear;
+                }
+                else
+                {
+                    _previewTargetRot = Quaternion.FromToRotation(Vector3.up, hit.normal) * yawOnly;
+                    bool flatFloor = upDot >= 0.75f;
+                    bool clear = !HasPlacementObstruction(_previewTargetPos, _previewTargetRot, hit.collider, false, hit.normal);
+                    _canPlaceAtPreview = flatFloor && clear;
+                }
+            }
+            else
+            {
+                _previewTargetPos = playerCamera.transform.position + playerCamera.transform.forward * trapPlaceDistance;
+                _previewTargetRot = isWallTrap ? Quaternion.LookRotation(-playerCamera.transform.forward, Vector3.up) : yawOnly;
+                _canPlaceAtPreview = false;
+            }
+
+            _previewInstance.transform.SetPositionAndRotation(_previewTargetPos, _previewTargetRot);
+            if (!isWallTrap)
+            {
+                float floorScale = PlayerProgression.GetFloorTrapScaleMultiplier();
+                _previewInstance.transform.localScale = new Vector3(floorScale, 1f, floorScale);
+            }
+            else
+            {
+                _previewInstance.transform.localScale = Vector3.one;
+            }
+
+            if (_previewMaterial != null)
+            {
+                _previewMaterial.color = _canPlaceAtPreview ? validPreviewColor : invalidPreviewColor;
+            }
+
+            string surfaceHint = isWallTrap ? "ścianie" : "podłodze";
+            EmitPrompt(_canPlaceAtPreview
+                ? $"[F] Postaw: {trapItem.displayName}  |  [Q] Zmień  |  [PPM/ESC] Anuluj"
+                : $"Wyceluj w wolne miejsce na {surfaceHint} ({trapItem.displayName})  |  [PPM/ESC] Anuluj");
+        }
+
+        private bool HasPlacementObstruction(Vector3 placePos, Quaternion placeRot, Collider surfaceCollider, bool isWallTrap, Vector3 surfaceNormal)
+        {
+            Vector3 halfExtents = isWallTrap ? wallClearanceHalfExtents : floorClearanceHalfExtents;
+            if (!isWallTrap)
+            {
+                float floorScale = PlayerProgression.GetFloorTrapScaleMultiplier();
+                halfExtents = new Vector3(halfExtents.x * floorScale, halfExtents.y, halfExtents.z * floorScale);
+            }
+            float normalPush = isWallTrap ? (halfExtents.z + 0.06f) : (halfExtents.y + 0.08f);
+            Vector3 checkCenter = placePos + surfaceNormal * normalPush;
+
+            Collider[] overlaps = Physics.OverlapBox(
+                checkCenter,
+                halfExtents,
+                placeRot,
+                ~0,
+                QueryTriggerInteraction.Collide
+            );
+
+            for (int i = 0; i < overlaps.Length; i++)
+            {
+                Collider col = overlaps[i];
+                if (col == null || col == surfaceCollider)
+                    continue;
+
+                if (isWallTrap)
+                {
+                    // Pułapka ścienna: ignorujemy pułapki podłogowe oraz ich triggery;
+                    // blokujemy tylko inną pułapkę ścienną w tym samym miejscu lub solidną przeszkodę
+                    ElectricWallTrap otherWallTrap = col.GetComponentInParent<ElectricWallTrap>();
+                    if (otherWallTrap != null)
+                    {
+                        if (Vector3.Distance(otherWallTrap.transform.position, placePos) < 0.85f)
+                            return true;
+                        continue;
+                    }
+
+                    if (col.GetComponentInParent<WoodenFloorTrap>() != null)
+                        continue;
+
+                    if (!col.isTrigger)
+                        return true;
+                }
+                else
+                {
+                    // Pułapka podłogowa: ignorujemy strefę rażenia/trigger pułapki prądowej na ścianie;
+                    // blokujemy tylko inną pułapkę podłogową lub solidną bryłę przeszkody
+                    if (col.GetComponentInParent<ElectricWallTrap>() != null)
+                        continue;
+
+                    if (col.GetComponentInParent<WoodenFloorTrap>() != null)
+                        return true;
+
+                    if (!col.isTrigger)
+                        return true;
+                }
+            }
+
+            return false;
+        }
+
+        private void ConfirmTrapPlacement()
+        {
+            if (!_canPlaceAtPreview || resourceInventory == null)
+                return;
+
+            InventorySlot slot = resourceInventory.Slots[_previewTrapSlotIndex];
+            if (slot.IsEmpty || !slot.item.isPlaceableTrap || slot.item.trapPrefab == null)
+            {
+                CancelTrapPlacementPreview();
+                return;
+            }
+
+            GameObject placedObj = Instantiate(slot.item.trapPrefab, _previewTargetPos, _previewTargetRot);
+            if (trapUpgradeStats != null)
+            {
+                WoodenFloorTrap floorTrap = placedObj.GetComponent<WoodenFloorTrap>();
+                if (floorTrap != null)
+                    trapUpgradeStats.ApplyToNewTrap(floorTrap);
+
+                ElectricWallTrap wallTrap = placedObj.GetComponent<ElectricWallTrap>();
+                if (wallTrap != null)
+                    trapUpgradeStats.ApplyToNewElectricTrap(wallTrap);
+            }
+
+            resourceInventory.ConsumeOneFromSlot(_previewTrapSlotIndex);
+
+            // Jeśli zużyto ostatnią sztukę wyposażonej pułapki, czyścimy stan wyposażenia
+            if (_equippedTrapItem != null && FindSlotForItem(_equippedTrapItem) < 0)
+            {
+                _equippedTrapItem = null;
+            }
+
+            CancelTrapPlacementPreview();
+        }
+
+        public void IncreasePickupRadius(float bonusMeters)
+        {
+            if (bonusMeters <= 0f)
+                return;
+
+            autoPickupRadius += bonusMeters;
+        }
+
+        private void UpdateAutoPickupMagnet()
+        {
+            Transform body = playerBodyTransform != null ? playerBodyTransform : transform;
+            Vector3 center = body.position + Vector3.up * 0.6f;
+
+            Collider[] hits = Physics.OverlapSphere(center, autoPickupRadius, ~0, QueryTriggerInteraction.Collide);
+            if (hits == null || hits.Length == 0)
+                return;
+
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Collider col = hits[i];
+                if (col == null)
+                    continue;
+
+                AmmoPickup ammoPickup = col.GetComponentInParent<AmmoPickup>();
+                if (ammoPickup != null && ammoPool != null)
+                {
+                    if (PullOrCollect(ammoPickup.transform, center))
+                    {
+                        int gained = ammoPool.AddFoundAmmo(ammoPickup.ammoType, ammoPickup.baseAmount);
+                        Destroy(ammoPickup.gameObject);
+                        PlayPickupSound();
+                        ShowTransientPrompt($"+{gained} {ammoPickup.displayName}", 1.3f);
+                    }
+                    continue;
+                }
+
+                WorldPickup worldPickup = col.GetComponentInParent<WorldPickup>();
+                if (worldPickup != null && resourceInventory != null && worldPickup.itemData != null)
+                {
+                    if (PullOrCollect(worldPickup.transform, center))
+                    {
+                        if (resourceInventory.TryAddItem(worldPickup.itemData, worldPickup.amount, out int remaining))
+                        {
+                            string itemName = worldPickup.itemData.displayName;
+                            int collected = worldPickup.amount - remaining;
+                            if (remaining <= 0)
+                            {
+                                Destroy(worldPickup.gameObject);
+                            }
+                            else
+                            {
+                                worldPickup.amount = remaining;
+                            }
+                            PlayPickupSound();
+                            ShowTransientPrompt($"Zebrano: {itemName} x{collected}", 1.3f);
+                        }
+                    }
+                }
+            }
+        }
+
+        private void PlayPickupSound()
+        {
+            if (pickupClip != null && pickupAudioSource != null)
+            {
+                pickupAudioSource.pitch = UnityEngine.Random.Range(0.95f, 1.08f);
+                pickupAudioSource.PlayOneShot(pickupClip, 0.7f);
+            }
+        }
+
+        private bool PullOrCollect(Transform pickupTransform, Vector3 targetPos)
+        {
+            float dist = Vector3.Distance(pickupTransform.position, targetPos);
+            if (dist <= pickupCollectDistance)
+                return true;
+
+            // Płynne przyciąganie przedmiotu w stronę gracza
+            pickupTransform.position = Vector3.MoveTowards(pickupTransform.position, targetPos, pickupMagnetSpeed * Time.deltaTime);
+            return Vector3.Distance(pickupTransform.position, targetPos) <= pickupCollectDistance;
+        }
+
+        private void UpdateCrateFocus()
+        {
+            if (playerCamera == null)
+                return;
+
+            Ray ray = new Ray(playerCamera.transform.position, playerCamera.transform.forward);
+            if (Physics.Raycast(ray, out RaycastHit hit, interactDistance, interactLayers, QueryTriggerInteraction.Collide))
+            {
+                WeaponSupplyCrate crate = hit.collider.GetComponentInParent<WeaponSupplyCrate>();
+                SetFocusedTarget(null, null, crate);
+            }
+            else
+            {
+                SetFocusedTarget(null, null, null);
+            }
+        }
+
+        private void SetFocusedTarget(WorldPickup pickup, AmmoPickup ammoPickup, WeaponSupplyCrate crate)
+        {
+            if (_focusedPickup == pickup && _focusedAmmoPickup == ammoPickup && _focusedCrate == crate)
+                return;
+
+            _focusedPickup = pickup;
+            _focusedAmmoPickup = ammoPickup;
+            _focusedCrate = crate;
+
+            if (_focusedCrate != null)
+                EmitPrompt(_focusedCrate.GetPromptText());
+            else if (_focusedAmmoPickup != null)
+                EmitPrompt(_focusedAmmoPickup.GetPromptText(ammoPool));
+            else if (_focusedPickup != null)
+                EmitPrompt(_focusedPickup.GetPromptText());
+            else if (Time.time < _transientPromptUntil)
+                EmitPrompt(_transientPromptText);
+            else
+                EmitPrompt(string.Empty);
+        }
+
+        private void TryOpenFocusedCrate()
+        {
+            if (_focusedCrate == null)
+                return;
+
+            string msg = _focusedCrate.OpenCrate(hotbarController, ammoPool);
+            _focusedCrate = null;
+            if (!string.IsNullOrEmpty(msg))
+            {
+                ShowTransientPrompt(msg, 3.8f);
+            }
+        }
+
+        private void EmitPrompt(string text)
+        {
+            if (_lastPromptText == text)
+                return;
+
+            _lastPromptText = text;
+            OnInteractPromptChanged?.Invoke(text);
+        }
+
+        private void UpdateTrapInspectionFocus()
+        {
+            if (playerCamera == null)
+                return;
+
+            Ray ray = new Ray(playerCamera.transform.position, playerCamera.transform.forward);
+            RaycastHit[] hits = Physics.RaycastAll(ray, trapInspectDistance, ~0, QueryTriggerInteraction.Collide);
+            Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+
+            IInspectableTrap targetTrap = null;
+
+            for (int i = 0; i < hits.Length; i++)
+            {
+                RaycastHit hit = hits[i];
+                if (hit.collider == null)
+                    continue;
+
+                if (hit.collider.CompareTag("Player") || hit.collider.GetComponentInParent<PlayerStats>() != null)
+                    continue;
+
+                // Dopasowujemy wyłącznie ścisły hitbox modelu pułapki (TrapInspectTarget),
+                // ignorując rozległą strefę rażenia (trigger) pułapki prądowej w pustej przestrzeni
+                TrapInspectTarget inspectTarget = hit.collider.GetComponent<TrapInspectTarget>();
+                if (inspectTarget != null)
+                {
+                    targetTrap = inspectTarget.GetTrap();
+                    break;
+                }
+
+                // Solidna ściana lub przeszkoda zasłania pułapki za nią
+                if (!hit.collider.isTrigger)
+                    break;
+            }
+
+            UpdateTrapInspectState(targetTrap);
+        }
+
+        private void UpdateTrapInspectState(IInspectableTrap trap)
+        {
+            string nextText = trap != null ? trap.GetInspectText() : string.Empty;
+
+            if (_lastTrapInspectText == nextText)
+                return;
+
+            _lastTrapInspectText = nextText;
+            OnTrapInspectChanged?.Invoke(nextText);
+        }
+
+        private void TryPickupFocusedAmmo()
+        {
+            if (_focusedAmmoPickup == null || ammoPool == null)
+                return;
+
+            ammoPool.AddFoundAmmo(_focusedAmmoPickup.ammoType, _focusedAmmoPickup.baseAmount);
+            Destroy(_focusedAmmoPickup.gameObject);
+            SetFocusedTarget(null, null, null);
+        }
+
+        private void TryPickupFocused()
+        {
+            if (_focusedPickup == null || resourceInventory == null || _focusedPickup.itemData == null)
+                return;
+
+            if (resourceInventory.TryAddItem(_focusedPickup.itemData, _focusedPickup.amount, out int remaining))
+            {
+                if (remaining <= 0)
+                {
+                    Destroy(_focusedPickup.gameObject);
+                    SetFocusedTarget(null, null, null);
+                }
+                else
+                {
+                    _focusedPickup.amount = remaining;
+                    EmitPrompt(_focusedPickup.GetPromptText());
+                }
+            }
+        }
+
+        public bool TryPlaceTrapFromSlot(int slotIndex)
+        {
+            return EquipTrapFromSlot(slotIndex);
+        }
+    }
+}

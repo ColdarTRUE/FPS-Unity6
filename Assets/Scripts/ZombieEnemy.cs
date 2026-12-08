@@ -1,0 +1,644 @@
+using System.Collections;
+using FPS.Systems.UI;
+using UnityEngine;
+using UnityEngine.AI;
+
+/// <summary>
+/// Skrypt przeciwnika Zombie oparty o NavMeshAgent.
+/// Obsługuje pościg za graczem, atak wręcz, wariant wybuchowy (AoE),
+/// przyjmowanie obrażeń, nagrodę XP oraz powiadamianie WaveManagera o śmierci.
+/// </summary>
+[RequireComponent(typeof(NavMeshAgent))]
+public class ZombieEnemy : MonoBehaviour
+{
+    [Header("Bazowe Statystyki Zombie")]
+    public float maxHealth = 60f;
+    public float moveSpeed = 3.2f;
+    public float damage = 12f;
+    public float xpReward = 20f;
+
+    [Header("Atak Wręcz")]
+    public float attackRange = 1.8f;
+    public float attackCooldown = 1.0f;
+
+    [Header("Wariant Wybuchowy (Runda 6+)")]
+    [Tooltip("Zaznacz dla typu Wybuchowego – eksploduje po zbliżeniu się do gracza.")]
+    public bool isExploder = false;
+    [Tooltip("Dystans do gracza aktywujący samozniszczenie.")]
+    public float explosionTriggerDistance = 2.2f;
+    [Tooltip("Promień rażenia eksplozji obszarowej (AoE).")]
+    public float explosionRadius = 4.5f;
+    public Color explosionEffectColor = new Color(1f, 0.35f, 0.05f, 0.55f);
+
+    [Header("Łupy po śmierci (Deski / Złom / Amunicja)")]
+    public GameObject pistolAmmoDropPrefab;
+    public GameObject scrapDropPrefab;
+    public GameObject woodPlankDropPrefab;
+    [Range(0f, 1f)] public float ammoDropChance = 0.12f;
+    [Range(0f, 1f)] public float woodDropChance = 0.28f;
+    [Range(0f, 1f)] public float scrapDropChance = 0.22f;
+
+    private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+    private static readonly int LegacyColorId = Shader.PropertyToID("_Color");
+
+    public bool IsDead { get; private set; }
+    public bool IsBurning => Time.time < _burnUntilTime;
+    public bool IsFrozen => Time.time < _freezeUntilTime;
+    public bool IsPoisoned => Time.time < _poisonUntilTime;
+    public bool IsStunned => Time.time < _stunUntilTime;
+    public bool IsSkillSlowed => Time.time < _skillSlowUntilTime;
+
+    private float _currentHealth;
+    private float _nextAttackTime;
+    private float _nextPathUpdateTime;
+    private float _slowUntilTime;
+    private float _activeSlowMultiplier = 1f;
+    private Vector3 _knockbackVelocity;
+    private float _knockbackTimeRemaining;
+
+    // Statusy żywiołów (Burn, Freeze/Chill, Poison) i synergie
+    private float _burnUntilTime;
+    private float _burnDamagePerTick;
+    private float _nextBurnTickTime;
+
+    private float _freezeUntilTime;
+    private float _freezeSlowMultiplier = 1f;
+
+    private float _poisonUntilTime;
+    private float _poisonDamagePerTick;
+    private float _nextPoisonTickTime;
+
+    private float _nextBurnPoisonSynergyTime;
+    private float _stunUntilTime;
+    private bool _wasStunned;
+    private float _skillSlowUntilTime;
+    private float _skillSlowPercent;
+    private bool _isHitFlashing;
+
+    private NavMeshAgent _agent;
+    private PlayerStats _playerStats;
+    private Transform _playerTransform;
+    private WaveManager _waveManager;
+
+    private Renderer[] _renderers;
+    private Color[] _originalColors;
+    private MaterialPropertyBlock _propBlock;
+    private Coroutine _hitFlashCoroutine;
+
+    private void Awake()
+    {
+        _agent = GetComponent<NavMeshAgent>();
+        _renderers = GetComponentsInChildren<Renderer>();
+        _propBlock = new MaterialPropertyBlock();
+
+        _originalColors = new Color[_renderers.Length];
+        for (int i = 0; i < _renderers.Length; i++)
+        {
+            Material mat = _renderers[i].sharedMaterial;
+            if (mat != null)
+            {
+                if (mat.HasProperty(BaseColorId))
+                    _originalColors[i] = mat.GetColor(BaseColorId);
+                else if (mat.HasProperty(LegacyColorId))
+                    _originalColors[i] = mat.GetColor(LegacyColorId);
+                else
+                    _originalColors[i] = Color.white;
+            }
+            else
+            {
+                _originalColors[i] = Color.white;
+            }
+        }
+
+        _currentHealth = maxHealth;
+    }
+
+    private void Start()
+    {
+        if (_playerStats == null)
+            _playerStats = FindAnyObjectByType<PlayerStats>();
+
+        if (_playerStats != null)
+            _playerTransform = _playerStats.transform;
+        else
+        {
+            GameObject playerObj = GameObject.FindGameObjectWithTag("Player");
+            if (playerObj != null)
+                _playerTransform = playerObj.transform;
+        }
+
+        ConfigureAgent();
+        IgnorePlayerCharacterCollision();
+    }
+
+    /// <summary>
+    /// Inicjalizuje statystyki zombie przeskalowane przez aktualny numer rundy.
+    /// </summary>
+    public void InitializeForWave(float hpMultiplier, float damageMultiplier, WaveManager waveManager, PlayerStats player)
+    {
+        _waveManager = waveManager;
+        if (player != null)
+        {
+            _playerStats = player;
+            _playerTransform = player.transform;
+        }
+
+        maxHealth *= hpMultiplier;
+        _currentHealth = maxHealth;
+        damage *= damageMultiplier;
+
+        ConfigureAgent();
+        IgnorePlayerCharacterCollision();
+    }
+
+    private void IgnorePlayerCharacterCollision()
+    {
+        if (_playerTransform == null)
+            return;
+
+        CharacterController playerController = _playerTransform.GetComponent<CharacterController>();
+        if (playerController == null)
+            playerController = _playerTransform.GetComponentInParent<CharacterController>();
+
+        if (playerController == null)
+            return;
+
+        Collider[] myColliders = GetComponentsInChildren<Collider>();
+        for (int i = 0; i < myColliders.Length; i++)
+        {
+            if (myColliders[i] != null && !myColliders[i].isTrigger)
+            {
+                Physics.IgnoreCollision(myColliders[i], playerController, true);
+            }
+        }
+    }
+
+    private void ConfigureAgent()
+    {
+        if (_agent == null)
+            return;
+
+        _agent.speed = moveSpeed;
+        float desiredStop = isExploder ? explosionTriggerDistance * 0.75f : attackRange * 0.75f;
+        _agent.stoppingDistance = Mathf.Max(0.5f, desiredStop);
+    }
+
+    private void Update()
+    {
+        if (IsDead || _playerTransform == null || (_playerStats != null && _playerStats.IsDead))
+            return;
+
+        UpdateTrapImpactEffects();
+        UpdateStatusEffects();
+
+        // Ogłuszony zombie zatrzymuje ruch oraz atak do czasu wygaśnięcia ogłuszenia
+        if (IsStunned)
+        {
+            if (_agent != null && _agent.enabled && _agent.isOnNavMesh)
+                _agent.isStopped = true;
+            return;
+        }
+        else if (_wasStunned)
+        {
+            _wasStunned = false;
+            if (_agent != null && _agent.enabled && _agent.isOnNavMesh)
+                _agent.isStopped = false;
+            RefreshStatusTint();
+        }
+
+        // Odświeżanie ścieżki NavMesh co 0.15s odciąża CPU przy dużej liczbie zombie
+        if (Time.time >= _nextPathUpdateTime && _agent != null && _agent.isOnNavMesh)
+        {
+            _nextPathUpdateTime = Time.time + 0.15f;
+            _agent.SetDestination(_playerTransform.position);
+        }
+
+        // Sprawdzamy dystans w płaszczyźnie poziomej / 3D do gracza
+        float distanceToPlayer = Vector3.Distance(transform.position, _playerTransform.position);
+
+        if (isExploder)
+        {
+            if (distanceToPlayer <= explosionTriggerDistance)
+            {
+                TriggerExplosionAndDie(killedByPlayer: false);
+            }
+        }
+        else
+        {
+            if (distanceToPlayer <= attackRange && Time.time >= _nextAttackTime)
+            {
+                float effectiveCooldown = IsFrozen ? attackCooldown / Mathf.Clamp(_freezeSlowMultiplier, 0.25f, 1f) : attackCooldown;
+                _nextAttackTime = Time.time + effectiveCooldown;
+                if (_playerStats != null)
+                    _playerStats.TakeDamage(damage);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Zadaje obrażenia zombie. Zwraca true, jeśli ten strzał zabił przeciwnika (używane przez Lifesteal).
+    /// </summary>
+    public bool TakeDamage(float amount)
+    {
+        if (IsDead || amount <= 0f)
+            return false;
+
+        _currentHealth -= amount;
+
+        if (_currentHealth <= 0f)
+        {
+            if (isExploder)
+                TriggerExplosionAndDie(killedByPlayer: true);
+            else
+                Die(killedByPlayer: true);
+
+            return true;
+        }
+
+        if (gameObject.activeInHierarchy)
+        {
+            if (_hitFlashCoroutine != null)
+                StopCoroutine(_hitFlashCoroutine);
+            _hitFlashCoroutine = StartCoroutine(HitFlashRoutine());
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Aplikuje efekt spowolnienia i lekkiego odrzutu po trafieniu przez pułapkę podłogową.
+    /// </summary>
+    public void ApplyTrapImpact(float slowMultiplier, float slowDuration, Vector3 knockbackDisplacement)
+    {
+        if (IsDead)
+            return;
+
+        _activeSlowMultiplier = Mathf.Clamp(slowMultiplier, 0.1f, 1f);
+        _slowUntilTime = Mathf.Max(_slowUntilTime, Time.time + Mathf.Max(0.05f, slowDuration));
+
+        if (_agent != null && _agent.enabled)
+            _agent.speed = GetEffectiveMoveSpeed();
+
+        if (knockbackDisplacement.sqrMagnitude > 0.0001f)
+        {
+            const float knockbackDuration = 0.12f;
+            _knockbackVelocity = knockbackDisplacement / knockbackDuration;
+            _knockbackTimeRemaining = knockbackDuration;
+        }
+    }
+
+    public void ApplyBurn(float damagePerTick, float duration)
+    {
+        if (IsDead || damagePerTick <= 0f || duration <= 0f)
+            return;
+
+        bool wasBurning = IsBurning;
+        _burnDamagePerTick = Mathf.Max(_burnDamagePerTick, damagePerTick);
+        _burnUntilTime = Mathf.Max(_burnUntilTime, Time.time + duration);
+        if (!wasBurning)
+            _nextBurnTickTime = Time.time + 0.5f;
+
+        RefreshStatusTint();
+    }
+
+    public void ApplyFreeze(float slowMultiplier, float duration)
+    {
+        if (IsDead || duration <= 0f)
+            return;
+
+        _freezeSlowMultiplier = Mathf.Clamp(slowMultiplier, 0.25f, 0.9f);
+        _freezeUntilTime = Mathf.Max(_freezeUntilTime, Time.time + duration);
+
+        if (_agent != null && _agent.enabled)
+            _agent.speed = GetEffectiveMoveSpeed();
+
+        RefreshStatusTint();
+    }
+
+    public void ApplyPoison(float damagePerTick, float duration)
+    {
+        if (IsDead || damagePerTick <= 0f || duration <= 0f)
+            return;
+
+        bool wasPoisoned = IsPoisoned;
+        _poisonDamagePerTick = Mathf.Max(_poisonDamagePerTick, damagePerTick);
+        _poisonUntilTime = Mathf.Max(_poisonUntilTime, Time.time + duration);
+        if (!wasPoisoned)
+            _nextPoisonTickTime = Time.time + 0.5f;
+
+        RefreshStatusTint();
+    }
+
+    public void ApplyStun(float duration)
+    {
+        if (IsDead || duration <= 0f)
+            return;
+
+        _stunUntilTime = Mathf.Max(_stunUntilTime, Time.time + duration);
+        _wasStunned = true;
+
+        if (_agent != null && _agent.enabled && _agent.isOnNavMesh)
+            _agent.isStopped = true;
+
+        DamageNumberPopup.SpawnLabel(
+            transform.position + Vector3.up * 2.15f,
+            "OGŁUSZONY!",
+            new Color(1f, 0.92f, 0.2f, 1f),
+            1.15f
+        );
+
+        RefreshStatusTint();
+    }
+
+    /// <summary>
+    /// Aplikuje spowolnienie z Drzewka Umiejętności (maksymalnie do 25%), bez kumulowania w nieskończoność
+    /// i z czystym przywróceniem bazowej prędkości po wygaśnięciu.
+    /// </summary>
+    public void ApplySkillSlow(float slowPercent, float duration)
+    {
+        if (IsDead || slowPercent <= 0f || duration <= 0f)
+            return;
+
+        _skillSlowPercent = Mathf.Clamp(Mathf.Max(_skillSlowPercent, slowPercent), 0f, 0.25f);
+        _skillSlowUntilTime = Mathf.Max(_skillSlowUntilTime, Time.time + duration);
+
+        if (_agent != null && _agent.enabled)
+            _agent.speed = GetEffectiveMoveSpeed();
+    }
+
+    private float GetEffectiveMoveSpeed()
+    {
+        float mult = 1f;
+        if (Time.time < _slowUntilTime)
+            mult = Mathf.Min(mult, _activeSlowMultiplier);
+        if (IsFrozen)
+            mult = Mathf.Min(mult, _freezeSlowMultiplier);
+        if (IsSkillSlowed)
+            mult = Mathf.Min(mult, 1f - Mathf.Clamp(_skillSlowPercent, 0f, 0.25f));
+
+        return moveSpeed * Mathf.Clamp(mult, 0.2f, 1f);
+    }
+
+    private void UpdateStatusEffects()
+    {
+        bool anyChanged = false;
+
+        // 1. Podpalenie (Burn) — co 0.5 s
+        if (IsBurning && Time.time >= _nextBurnTickTime)
+        {
+            _nextBurnTickTime = Time.time + 0.5f;
+            DamageNumberPopup.Spawn(transform.position + Vector3.up * 1.75f, _burnDamagePerTick, new Color(1f, 0.35f, 0.1f, 1f));
+            TakeDamage(_burnDamagePerTick);
+            if (IsDead) return;
+        }
+        else if (!IsBurning && _burnDamagePerTick > 0f)
+        {
+            _burnDamagePerTick = 0f;
+            anyChanged = true;
+        }
+
+        // 2. Zatrucie (Poison) — co 0.5 s
+        if (IsPoisoned && Time.time >= _nextPoisonTickTime)
+        {
+            _nextPoisonTickTime = Time.time + 0.5f;
+            DamageNumberPopup.Spawn(transform.position + Vector3.up * 1.55f, _poisonDamagePerTick, new Color(0.25f, 0.95f, 0.3f, 1f));
+            TakeDamage(_poisonDamagePerTick);
+            if (IsDead) return;
+        }
+        else if (!IsPoisoned && _poisonDamagePerTick > 0f)
+        {
+            _poisonDamagePerTick = 0f;
+            anyChanged = true;
+        }
+
+        // 3. Synergia Podpalenie + Zatrucie (Spalenie Toksyn): bonusowy krytyczny tick co 1.0 s
+        if (IsBurning && IsPoisoned && Time.time >= _nextBurnPoisonSynergyTime)
+        {
+            _nextBurnPoisonSynergyTime = Time.time + 1.0f;
+            const float synergyDamage = 25f;
+            DamageNumberPopup.SpawnLabel(
+                transform.position + Vector3.up * 2.05f,
+                $"{Mathf.RoundToInt(synergyDamage)}! SYNERGIA",
+                new Color(1f, 0.2f, 0.85f, 1f),
+                1.3f
+            );
+            TakeDamage(synergyDamage);
+            if (IsDead) return;
+        }
+
+        // 4. Wygaśnięcie Zamrożenia (Freeze)
+        if (!IsFrozen && _freezeSlowMultiplier < 0.999f)
+        {
+            _freezeSlowMultiplier = 1f;
+            if (_agent != null && _agent.enabled)
+                _agent.speed = GetEffectiveMoveSpeed();
+            anyChanged = true;
+        }
+
+        // 5. Wygaśnięcie Spowolnienia z Drzewka Umiejętności
+        if (!IsSkillSlowed && _skillSlowPercent > 0f)
+        {
+            _skillSlowPercent = 0f;
+            if (_agent != null && _agent.enabled)
+                _agent.speed = GetEffectiveMoveSpeed();
+        }
+
+        if (anyChanged)
+            RefreshStatusTint();
+    }
+
+    private void UpdateTrapImpactEffects()
+    {
+        if (_agent == null || !_agent.enabled)
+            return;
+
+        // Przywracanie prędkości po wygaśnięciu spowolnienia z pułapki
+        if (_activeSlowMultiplier < 0.999f && Time.time >= _slowUntilTime)
+        {
+            _activeSlowMultiplier = 1f;
+            _agent.speed = GetEffectiveMoveSpeed();
+        }
+
+        // Płynny, krótki odrzut bezpieczny dla NavMeshAgent
+        if (_knockbackTimeRemaining > 0f && _agent.isOnNavMesh)
+        {
+            float dt = Mathf.Min(Time.deltaTime, _knockbackTimeRemaining);
+            _agent.Move(_knockbackVelocity * dt);
+            _knockbackTimeRemaining -= dt;
+        }
+    }
+
+    private void TriggerExplosionAndDie(bool killedByPlayer)
+    {
+        if (IsDead)
+            return;
+
+        IsDead = true;
+
+        // Obrażenia obszarowe (AoE) dla gracza, jeśli znajduje się w promieniu wybuchu
+        if (_playerTransform != null && _playerStats != null && !_playerStats.IsDead)
+        {
+            float dist = Vector3.Distance(transform.position, _playerTransform.position);
+            if (dist <= explosionRadius)
+            {
+                _playerStats.TakeDamage(damage);
+            }
+        }
+
+        SpawnExplosionVisual();
+        FinalizeDeath(killedByPlayer);
+    }
+
+    private void Die(bool killedByPlayer)
+    {
+        if (IsDead)
+            return;
+
+        IsDead = true;
+        FinalizeDeath(killedByPlayer);
+    }
+
+    private void FinalizeDeath(bool killedByPlayer)
+    {
+        if (_agent != null && _agent.enabled)
+            _agent.enabled = false;
+
+        if (killedByPlayer && _playerStats != null)
+            _playerStats.AddXP(xpReward);
+
+        if (killedByPlayer)
+            TrySpawnLootDrop();
+
+        if (_waveManager != null)
+            _waveManager.NotifyZombieDied();
+
+        Destroy(gameObject);
+    }
+
+    private void TrySpawnLootDrop()
+    {
+        float roll = UnityEngine.Random.value;
+        Vector3 dropPos = transform.position + Vector3.up * 0.5f;
+
+        if (pistolAmmoDropPrefab != null && roll < ammoDropChance)
+        {
+            Instantiate(pistolAmmoDropPrefab, dropPos, Quaternion.identity);
+        }
+        else if (woodPlankDropPrefab != null && roll < ammoDropChance + woodDropChance)
+        {
+            Instantiate(woodPlankDropPrefab, dropPos, Quaternion.identity);
+        }
+        else if (scrapDropPrefab != null && roll < ammoDropChance + woodDropChance + scrapDropChance)
+        {
+            Instantiate(scrapDropPrefab, dropPos, Quaternion.identity);
+        }
+    }
+
+    private void SpawnExplosionVisual()
+    {
+        GameObject blastSphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        blastSphere.name = "ZombieExplosionVFX";
+        blastSphere.transform.position = transform.position + Vector3.up * 0.8f;
+        blastSphere.transform.localScale = Vector3.one * (explosionRadius * 2f);
+
+        Collider col = blastSphere.GetComponent<Collider>();
+        if (col != null)
+            Destroy(col);
+
+        Renderer rend = blastSphere.GetComponent<Renderer>();
+        if (rend != null)
+        {
+            Shader shader = Shader.Find("Sprites/Default");
+            if (shader == null)
+                shader = Shader.Find("Universal Render Pipeline/Unlit");
+
+            if (shader != null)
+            {
+                Material mat = new Material(shader);
+                mat.color = explosionEffectColor;
+                rend.material = mat;
+            }
+            rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        Destroy(blastSphere, 0.22f);
+    }
+
+    private IEnumerator HitFlashRoutine()
+    {
+        _isHitFlashing = true;
+        SetRenderersColor(Color.white);
+        yield return new WaitForSeconds(0.07f);
+        _isHitFlashing = false;
+        RefreshStatusTint();
+        _hitFlashCoroutine = null;
+    }
+
+    private void RefreshStatusTint()
+    {
+        if (_isHitFlashing || _renderers == null)
+            return;
+
+        Color statusTint = Color.black;
+        int activeCount = 0;
+
+        if (IsBurning) { statusTint += new Color(1f, 0.4f, 0.1f, 1f); activeCount++; }
+        if (IsFrozen) { statusTint += new Color(0.25f, 0.8f, 1f, 1f); activeCount++; }
+        if (IsPoisoned) { statusTint += new Color(0.2f, 0.95f, 0.3f, 1f); activeCount++; }
+        if (IsStunned) { statusTint += new Color(1f, 0.92f, 0.15f, 1f); activeCount++; }
+
+        if (activeCount == 0)
+        {
+            RestoreRenderersColor();
+            return;
+        }
+
+        statusTint /= activeCount;
+
+        for (int i = 0; i < _renderers.Length; i++)
+        {
+            if (_renderers[i] == null)
+                continue;
+
+            Color blended = Color.Lerp(_originalColors[i], statusTint, 0.55f);
+            _renderers[i].GetPropertyBlock(_propBlock);
+            _propBlock.SetColor(BaseColorId, blended);
+            _propBlock.SetColor(LegacyColorId, blended);
+            _renderers[i].SetPropertyBlock(_propBlock);
+        }
+    }
+
+    private void SetRenderersColor(Color flashColor)
+    {
+        for (int i = 0; i < _renderers.Length; i++)
+        {
+            if (_renderers[i] == null)
+                continue;
+
+            _renderers[i].GetPropertyBlock(_propBlock);
+            _propBlock.SetColor(BaseColorId, flashColor);
+            _propBlock.SetColor(LegacyColorId, flashColor);
+            _renderers[i].SetPropertyBlock(_propBlock);
+        }
+    }
+
+    private void RestoreRenderersColor()
+    {
+        for (int i = 0; i < _renderers.Length; i++)
+        {
+            if (_renderers[i] == null)
+                continue;
+
+            _renderers[i].GetPropertyBlock(_propBlock);
+            _propBlock.SetColor(BaseColorId, _originalColors[i]);
+            _propBlock.SetColor(LegacyColorId, _originalColors[i]);
+            _renderers[i].SetPropertyBlock(_propBlock);
+        }
+    }
+
+    private void OnDrawGizmosSelected()
+    {
+        Gizmos.color = isExploder ? Color.yellow : Color.red;
+        Gizmos.DrawWireSphere(transform.position, isExploder ? explosionRadius : attackRange);
+    }
+}

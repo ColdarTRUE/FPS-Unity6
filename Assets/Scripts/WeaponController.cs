@@ -1,0 +1,991 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using FPS.Systems;
+using FPS.Systems.UI;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+/// <summary>
+/// Obsługuje strzelanie raycastem na LPM (nowy Input System), magazynek i przeładowanie na R,
+/// zużycie amunicji z AmmoPool, rozrzut wielostrzału, przebijanie wrogów, wampiryzm (lifesteal),
+/// smugi pocisków (LineRenderer), wyskakujące liczby obrażeń oraz odrzut broni.
+/// Podpinany pod obiekt MainCamera z prefaba First Person.
+/// </summary>
+public class WeaponController : MonoBehaviour
+{
+    [Header("Statystyki Broni (modyfikowane przez ulepszenia)")]
+    [Tooltip("Obrażenia zadawane przez pojedynczy pocisk/śrut.")]
+    public float damage = 25f;
+    [Tooltip("Liczba strzałów na sekundę.")]
+    public float fireRate = 4f;
+    [Tooltip("Liczba pocisków wystrzeliwanych jednocześnie (1 = pojedynczy strzał, >1 = wielostrzał).")]
+    public int pelletCount = 1;
+    [Tooltip("Kąt rozrzutu w stopniach, aktywny gdy pelletCount > 1.")]
+    public float spreadAngle = 4.5f;
+    [Tooltip("Liczba dodatkowych wrogów, których może przebić pojedynczy pocisk (0 = brak przebicia).")]
+    public int piercingCount = 0;
+    [Tooltip("Punkty HP przywracane graczowi za każde zabójstwo.")]
+    public float lifesteal = 0f;
+
+    [Header("Magazynek i Przeładowanie (Pistolet / Broń aktywna)")]
+    public AmmoType currentAmmoType = AmmoType.Pistol;
+    [Min(1)]
+    public int magazineCapacity = 7;
+    [Min(0.2f)]
+    public float reloadDuration = 1.5f;
+    [Tooltip("Automatycznie rozpoczyna przeładowanie przy próbie strzału na pustym magazynku (gdy jest zapas).")]
+    public bool autoReloadOnEmptyTrigger = true;
+    public Color shotDamageNumberColor = new Color(1f, 0.92f, 0.25f, 1f);
+
+    [Header("Celny strzał (Headshot) i efekty statusowe (Level Up)")]
+    [Tooltip("Mnożnik obrażeń przy trafieniu w górną część modelu zombie.")]
+    public float headshotMultiplier = 1.5f;
+    [Range(0.5f, 0.9f)]
+    public float headshotHeightRatio = 0.68f;
+    public Color headshotDamageColor = new Color(1f, 0.25f, 0.2f, 1f);
+
+    [Range(0f, 1f)] public float burnChance = 0f;
+    public float burnDamagePerTick = 6f;
+    public float burnDuration = 3.5f;
+
+    [Range(0f, 1f)] public float freezeChance = 0f;
+    [Range(0.25f, 0.9f)] public float freezeSlowFactor = 0.55f;
+    public float freezeDuration = 3.0f;
+
+    [Header("Walka wręcz (Pałka startowa — modyfikowana przez Drzewko i Level Up)")]
+    public float meleeDamage = 32f;
+    public float meleeRange = 3.1f;
+    public float meleeSwingCooldown = 0.55f;
+    [Min(1)]
+    public int meleeMaxTargets = 1;
+    [Range(25f, 140f)]
+    public float meleeHitArcAngle = 75f;
+    public float meleeKnockback = 0.45f;
+    [Range(0f, 1f)]
+    public float meleeStunChance = 0f;
+    public float meleeStunDuration = 1.0f;
+    public Color meleeDamageColor = new Color(1f, 0.78f, 0.35f, 1f);
+    public AudioClip meleeSwingClip;
+    public AudioClip meleeHitClip;
+
+    [Header("Parametry Raycastu")]
+    public float range = 100f;
+    [Tooltip("Warstwy wykrywane przez pociski (domyślnie wszystko poza Ignore Raycast).")]
+    public LayerMask hitLayers = ~0;
+
+    [Header("Model Broni i Odrzut (Recoil)")]
+    [Tooltip("Obiekt modelu broni (dziecko kamery), który cofa się przy strzale.")]
+    public Transform weaponModel;
+    [Tooltip("Punkt wylotu lufy (skąd rysowana jest smuga). Jeśli pusty, używa pozycji modelu broni lub kamery.")]
+    public Transform muzzlePoint;
+    public float recoilDistance = 0.08f;
+    public float recoilPitchAngle = 6f;
+    public float recoilRecoverySpeed = 14f;
+
+    [Header("Efekt Wizualny Smugi, Błysku Wylotowego i Śladów Trafień")]
+    [Tooltip("Opcjonalny materiał smugi. Jeśli pusty, zostanie utworzony domyślny materiał URP.")]
+    public Material tracerMaterial;
+    public Color tracerColor = new Color(1f, 0.85f, 0.2f, 1f);
+    public float tracerDuration = 0.05f;
+    public float tracerWidth = 0.025f;
+    public float muzzleFlashDuration = 0.045f;
+    public Color muzzleFlashColor = new Color(1f, 0.72f, 0.18f, 1f);
+    public int maxImpactMarksPool = 20;
+    public float impactMarkLifetime = 6.0f;
+
+    [Header("Dźwięki Broni")]
+    public AudioSource weaponAudioSource;
+    public AudioClip shootClip;
+    public AudioClip rifleShootClip;
+    public AudioClip reloadClip;
+    [Range(0f, 1f)] public float shootVolume = 0.85f;
+    [Range(0f, 1f)] public float reloadVolume = 0.9f;
+
+    [Header("Referencje (auto-wyszukiwane jeśli puste)")]
+    public PlayerStats playerStats;
+    public AmmoPool ammoPool;
+    public WeaponHotbarController hotbarController;
+
+    public int CurrentAmmoInMag { get; private set; }
+    public bool IsReloading { get; private set; }
+    public float ReloadProgress { get; private set; }
+    public int ReserveAmmo => ammoPool != null ? ammoPool.GetAmmo(currentAmmoType) : 0;
+
+    public event Action<int, int, int, bool, float> OnAmmoStateChanged;
+    public event Action OnDryFire;
+
+    private Camera _cam;
+    private float _nextFireTime;
+    private float _nextMeleeTime;
+    private float _resumeInputGuardUntil;
+    private Coroutine _reloadCoroutine;
+    private Coroutine _meleeSwingCoroutine;
+    private int _bonusMagazineCapacity;
+    private float _reloadTimeMultiplier = 1f;
+
+    private Vector3 _weaponInitialLocalPos;
+    private Quaternion _weaponInitialLocalRot;
+    private Vector3 _currentRecoilPosOffset;
+    private float _currentRecoilPitch;
+
+    private struct PooledImpactMark
+    {
+        public GameObject obj;
+        public float expireAt;
+    }
+
+    private Material _runtimeTracerMaterial;
+    private Material _muzzleFlashMaterial;
+    private Material _impactMarkMaterial;
+    private Transform _impactPoolRoot;
+    private GameObject _muzzleFlashObj;
+    private Light _muzzleFlashLight;
+    private Coroutine _muzzleFlashCoroutine;
+    private readonly Queue<LineRenderer> _tracerPool = new Queue<LineRenderer>();
+    private readonly List<PooledImpactMark> _impactMarks = new List<PooledImpactMark>();
+    private int _impactMarkWriteIndex = 0;
+    private readonly Queue<GameObject> _impactSparkPool = new Queue<GameObject>();
+
+    private void Awake()
+    {
+        _cam = GetComponent<Camera>();
+        if (_cam == null)
+            _cam = Camera.main;
+
+        if (playerStats == null)
+            playerStats = FindAnyObjectByType<PlayerStats>();
+
+        if (ammoPool == null)
+            ammoPool = FindAnyObjectByType<AmmoPool>();
+
+        if (hotbarController == null)
+            hotbarController = FindAnyObjectByType<WeaponHotbarController>();
+
+        if (weaponAudioSource == null)
+            weaponAudioSource = GetComponent<AudioSource>();
+
+        if (weaponAudioSource == null)
+        {
+            weaponAudioSource = gameObject.AddComponent<AudioSource>();
+            weaponAudioSource.playOnAwake = false;
+            weaponAudioSource.spatialBlend = 0f;
+        }
+
+        if (weaponModel != null)
+        {
+            _weaponInitialLocalPos = weaponModel.localPosition;
+            _weaponInitialLocalRot = weaponModel.localRotation;
+        }
+
+        // Domyślnie ignorujemy warstwę "Ignore Raycast" (warstwa nr 2)
+        hitLayers &= ~(1 << 2);
+
+        EnsureTracerMaterial();
+        InitMuzzleFlashAndImpactMaterials();
+        CurrentAmmoInMag = Mathf.Max(1, magazineCapacity);
+        meleeRange += PlayerProgression.GetTotalPermanentMeleeRangeBonus();
+        meleeDamage += PlayerProgression.GetInfinityMeleeDamageBonus();
+        meleeStunChance = Mathf.Clamp01(meleeStunChance + PlayerProgression.GetMeleeStunChanceBonus());
+        lifesteal += PlayerProgression.GetVampirismHealBonus();
+    }
+
+    private void Start()
+    {
+        if (hotbarController != null)
+        {
+            hotbarController.OnActiveSlotChanged += HandleActiveWeaponChanged;
+            if (hotbarController.ActiveWeapon != null)
+            {
+                ApplyWeaponSlotConfig(hotbarController.ActiveWeapon, refillMag: true);
+            }
+        }
+
+        if (ammoPool != null)
+        {
+            ammoPool.OnAmmoChanged += HandleReserveAmmoChanged;
+        }
+
+        NotifyAmmoStateChanged();
+    }
+
+    private void OnDestroy()
+    {
+        if (hotbarController != null)
+            hotbarController.OnActiveSlotChanged -= HandleActiveWeaponChanged;
+
+        if (ammoPool != null)
+            ammoPool.OnAmmoChanged -= HandleReserveAmmoChanged;
+    }
+
+    private void OnEnable()
+    {
+        // Krótka blokada po zamknięciu panelu kart lub TAB, aby kliknięcie UI nie oddało od razu strzału
+        _resumeInputGuardUntil = Time.unscaledTime + 0.12f;
+    }
+
+    private void OnDisable()
+    {
+        CancelReload();
+
+        foreach (LineRenderer lr in GetComponentsInChildren<LineRenderer>())
+        {
+            lr.enabled = false;
+        }
+    }
+
+    private void Update()
+    {
+        if (Time.timeScale <= 0f || (playerStats != null && playerStats.IsDead))
+            return;
+
+        UpdateExpiredImpactMarks();
+
+        if (hotbarController != null && hotbarController.IsInventoryMenuOpen)
+            return;
+
+        RecoverRecoil();
+
+        if (Time.unscaledTime < _resumeInputGuardUntil)
+            return;
+
+        // Sprawdzamy czy aktywny slot na pasku to walka wręcz (Pałka) czy broń palna
+        WeaponSlotData activeSlot = hotbarController != null ? hotbarController.ActiveWeapon : null;
+        if (activeSlot != null && !activeSlot.usesAmmo)
+        {
+            if (activeSlot.slotType == HotbarSlotType.MeleeWeapon)
+            {
+                bool swingPressed = Mouse.current != null && Mouse.current.leftButton.isPressed;
+                if (swingPressed && Time.time >= _nextMeleeTime)
+                {
+                    _nextMeleeTime = Time.time + Mathf.Max(0.18f, meleeSwingCooldown);
+                    PerformMeleeSwing();
+                }
+            }
+            return;
+        }
+
+        // Ręczne przeładowanie klawiszem R
+        if (Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame)
+        {
+            TryStartReload();
+        }
+
+        // Blokada strzału w trakcie przeładowania
+        if (IsReloading)
+            return;
+
+        // Strzelanie na LPM przy użyciu nowego UnityEngine.InputSystem
+        bool isFiring = Mouse.current != null && Mouse.current.leftButton.isPressed;
+        if (isFiring && Time.time >= _nextFireTime)
+        {
+            _nextFireTime = Time.time + (1f / Mathf.Max(0.1f, fireRate));
+
+            if (CurrentAmmoInMag <= 0)
+            {
+                if (autoReloadOnEmptyTrigger && ReserveAmmo > 0)
+                {
+                    TryStartReload();
+                }
+                else
+                {
+                    // Kliknięcie na pusto (brak nabojów w magazynku i zapasie)
+                    OnDryFire?.Invoke();
+                    NotifyAmmoStateChanged();
+                }
+                return;
+            }
+
+            CurrentAmmoInMag--;
+            Shoot();
+            NotifyAmmoStateChanged();
+
+            // Jeśli skończył się magazynek i mamy zapas, opcjonalnie od razu przeładujemy
+            if (CurrentAmmoInMag <= 0 && autoReloadOnEmptyTrigger && ReserveAmmo > 0)
+            {
+                TryStartReload();
+            }
+        }
+    }
+
+    public bool TryStartReload()
+    {
+        if (IsReloading)
+            return false;
+
+        if (CurrentAmmoInMag >= magazineCapacity)
+            return false;
+
+        if (ReserveAmmo <= 0)
+            return false;
+
+        _reloadCoroutine = StartCoroutine(ReloadRoutine());
+        return true;
+    }
+
+    public void IncreaseMagazineCapacity(int bonusRounds)
+    {
+        if (bonusRounds <= 0)
+            return;
+
+        _bonusMagazineCapacity += bonusRounds;
+        magazineCapacity += bonusRounds;
+        CurrentAmmoInMag = Mathf.Min(magazineCapacity, CurrentAmmoInMag + bonusRounds);
+        NotifyAmmoStateChanged();
+    }
+
+    public void MultiplyReloadDuration(float factor)
+    {
+        if (factor <= 0f)
+            return;
+
+        _reloadTimeMultiplier = Mathf.Clamp(_reloadTimeMultiplier * factor, 0.25f, 2f);
+        reloadDuration = Mathf.Max(0.25f, reloadDuration * factor);
+        NotifyAmmoStateChanged();
+    }
+
+    private IEnumerator ReloadRoutine()
+    {
+        IsReloading = true;
+        ReloadProgress = 0f;
+        NotifyAmmoStateChanged();
+
+        if (reloadClip != null && weaponAudioSource != null)
+        {
+            weaponAudioSource.pitch = 1f;
+            weaponAudioSource.PlayOneShot(reloadClip, reloadVolume);
+        }
+
+        float duration = Mathf.Max(0.2f, reloadDuration);
+        float elapsed = 0f;
+
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            ReloadProgress = Mathf.Clamp01(elapsed / duration);
+            NotifyAmmoStateChanged();
+            yield return null;
+        }
+
+        int needed = Mathf.Max(0, magazineCapacity - CurrentAmmoInMag);
+        int loaded = ammoPool != null ? ammoPool.ConsumeAmmo(currentAmmoType, needed) : needed;
+        CurrentAmmoInMag += loaded;
+
+        IsReloading = false;
+        ReloadProgress = 0f;
+        _reloadCoroutine = null;
+        NotifyAmmoStateChanged();
+    }
+
+    private void CancelReload()
+    {
+        if (_reloadCoroutine != null)
+        {
+            StopCoroutine(_reloadCoroutine);
+            _reloadCoroutine = null;
+        }
+
+        if (IsReloading)
+        {
+            IsReloading = false;
+            ReloadProgress = 0f;
+            NotifyAmmoStateChanged();
+        }
+    }
+
+    private void HandleActiveWeaponChanged(int slotIndex, WeaponSlotData weaponData)
+    {
+        CancelReload();
+        ApplyWeaponSlotConfig(weaponData, refillMag: false);
+        NotifyAmmoStateChanged();
+    }
+
+    private void ApplyWeaponSlotConfig(WeaponSlotData weaponData, bool refillMag)
+    {
+        if (weaponModel != null)
+        {
+            bool isSharedHolder = hotbarController != null && weaponModel == hotbarController.WeaponHolder;
+            if (!isSharedHolder)
+            {
+                // Ukrywamy stary bazowy model broni palnej, gdy gracz trzyma pałkę; wspólny WeaponHolder pozostaje aktywny
+                weaponModel.gameObject.SetActive(weaponData != null && weaponData.usesAmmo);
+            }
+        }
+
+        if (weaponData == null || !weaponData.usesAmmo)
+            return;
+
+        currentAmmoType = weaponData.ammoType;
+        magazineCapacity = Mathf.Max(1, weaponData.magazineCapacity + _bonusMagazineCapacity);
+        reloadDuration = Mathf.Max(0.25f, weaponData.reloadTime * _reloadTimeMultiplier);
+
+        if (refillMag)
+            CurrentAmmoInMag = magazineCapacity;
+        else
+            CurrentAmmoInMag = Mathf.Clamp(CurrentAmmoInMag, 0, magazineCapacity);
+    }
+
+    private void PerformMeleeSwing()
+    {
+        Transform origin = _cam != null ? _cam.transform : transform;
+
+        if (_meleeSwingCoroutine != null)
+            StopCoroutine(_meleeSwingCoroutine);
+        _meleeSwingCoroutine = StartCoroutine(AnimateMeleeViewModelRoutine());
+
+        if (meleeSwingClip != null && weaponAudioSource != null)
+        {
+            weaponAudioSource.pitch = UnityEngine.Random.Range(0.92f, 1.12f);
+            weaponAudioSource.PlayOneShot(meleeSwingClip, 0.75f);
+        }
+
+        Collider[] hits = Physics.OverlapSphere(origin.position, meleeRange, hitLayers, QueryTriggerInteraction.Ignore);
+        List<ZombieEnemy> candidates = new List<ZombieEnemy>();
+        HashSet<ZombieEnemy> seen = new HashSet<ZombieEnemy>();
+
+        for (int i = 0; i < hits.Length; i++)
+        {
+            Collider col = hits[i];
+            if (col == null) continue;
+            if (col.CompareTag("Player") || col.GetComponentInParent<PlayerStats>() != null) continue;
+
+            ZombieEnemy zombie = col.GetComponentInParent<ZombieEnemy>();
+            if (zombie == null || zombie.IsDead || !seen.Add(zombie))
+                continue;
+
+            Vector3 toEnemy = (zombie.transform.position + Vector3.up * 0.9f) - origin.position;
+            float dist = toEnemy.magnitude;
+            if (dist > meleeRange)
+                continue;
+
+            float angle = Vector3.Angle(origin.forward, toEnemy.normalized);
+            if (angle <= meleeHitArcAngle * 0.5f || dist <= 1.25f)
+            {
+                candidates.Add(zombie);
+            }
+        }
+
+        // Sortujemy od najbliższego i trafiamy do meleeMaxTargets wrogów naraz (Cleave)
+        candidates.Sort((a, b) =>
+            Vector3.SqrMagnitude(a.transform.position - origin.position)
+                .CompareTo(Vector3.SqrMagnitude(b.transform.position - origin.position)));
+
+        int maxHits = Mathf.Max(1, meleeMaxTargets);
+        int hitCount = Mathf.Min(maxHits, candidates.Count);
+
+        if (hitCount > 0 && meleeHitClip != null && weaponAudioSource != null)
+        {
+            weaponAudioSource.pitch = UnityEngine.Random.Range(0.94f, 1.06f);
+            weaponAudioSource.PlayOneShot(meleeHitClip, 0.85f);
+        }
+
+        for (int i = 0; i < hitCount; i++)
+        {
+            ZombieEnemy zombie = candidates[i];
+            bool killed = zombie.TakeDamage(meleeDamage);
+            DamageNumberPopup.Spawn(zombie.transform.position + Vector3.up * 1.5f, meleeDamage, meleeDamageColor, 1.1f);
+
+            if (!killed)
+            {
+                if (meleeKnockback > 0f)
+                {
+                    Vector3 push = zombie.transform.position - origin.position;
+                    push.y = 0f;
+                    if (push.sqrMagnitude > 0.001f) push.Normalize();
+                    else push = origin.forward;
+
+                    zombie.ApplyTrapImpact(0.7f, 0.22f, push * meleeKnockback);
+                }
+
+                if (meleeStunChance > 0f && UnityEngine.Random.value <= meleeStunChance)
+                {
+                    zombie.ApplyStun(meleeStunDuration);
+                }
+
+                float skillSlow = PlayerProgression.GetSkillSlowPercent();
+                if (skillSlow > 0f)
+                {
+                    zombie.ApplySkillSlow(skillSlow, 2.5f);
+                }
+            }
+
+            if (killed)
+            {
+                ApplyVampirismHeal(zombie.transform.position);
+            }
+        }
+    }
+
+    private void ApplyVampirismHeal(Vector3 enemyWorldPos)
+    {
+        if (lifesteal <= 0f || playerStats == null)
+            return;
+
+        float healed = playerStats.HealAndReturnAmount(lifesteal);
+        if (healed > 0.01f)
+        {
+            DamageNumberPopup.SpawnLabel(
+                enemyWorldPos + Vector3.up * 1.95f,
+                $"+{healed:0.#} HP",
+                new Color(0.25f, 1f, 0.45f, 1f),
+                1.0f
+            );
+        }
+    }
+
+    private IEnumerator AnimateMeleeViewModelRoutine()
+    {
+        Transform vm = hotbarController != null && hotbarController.CurrentViewModel != null
+            ? hotbarController.CurrentViewModel.transform
+            : null;
+
+        if (vm == null)
+            yield break;
+
+        Quaternion startRot = Quaternion.identity;
+        Quaternion swingRot = Quaternion.Euler(52f, -38f, 22f);
+        Vector3 startPos = Vector3.zero;
+        Vector3 swingPos = new Vector3(-0.14f, -0.06f, 0.16f);
+
+        float t = 0f;
+        const float strikeTime = 0.09f;
+        while (t < strikeTime && vm != null)
+        {
+            t += Time.deltaTime;
+            float k = Mathf.Clamp01(t / strikeTime);
+            vm.localRotation = Quaternion.Slerp(startRot, swingRot, k);
+            vm.localPosition = Vector3.Lerp(startPos, swingPos, k);
+            yield return null;
+        }
+
+        t = 0f;
+        const float returnTime = 0.16f;
+        while (t < returnTime && vm != null)
+        {
+            t += Time.deltaTime;
+            float k = Mathf.Clamp01(t / returnTime);
+            vm.localRotation = Quaternion.Slerp(swingRot, startRot, k);
+            vm.localPosition = Vector3.Lerp(swingPos, startPos, k);
+            yield return null;
+        }
+
+        if (vm != null)
+        {
+            vm.localRotation = startRot;
+            vm.localPosition = startPos;
+        }
+        _meleeSwingCoroutine = null;
+    }
+
+    private void HandleReserveAmmoChanged(AmmoType type, int newAmount)
+    {
+        if (type == currentAmmoType)
+        {
+            NotifyAmmoStateChanged();
+        }
+    }
+
+    public void NotifyAmmoStateChanged()
+    {
+        OnAmmoStateChanged?.Invoke(CurrentAmmoInMag, magazineCapacity, ReserveAmmo, IsReloading, ReloadProgress);
+    }
+
+    private void Shoot()
+    {
+        Transform originTransform = _cam != null ? _cam.transform : transform;
+        int shots = Mathf.Max(1, pelletCount);
+
+        Vector3 visualStart = GetMuzzleWorldPosition(originTransform);
+
+        for (int i = 0; i < shots; i++)
+        {
+            Vector3 shootDirection = GetShotDirection(originTransform, shots > 1);
+            FireSingleRay(originTransform.position, shootDirection, visualStart);
+        }
+
+        ApplyRecoilKick();
+        TriggerMuzzleFlash(visualStart, originTransform.rotation);
+
+        AudioClip activeShotClip = (currentAmmoType == AmmoType.Rifle && rifleShootClip != null) ? rifleShootClip : shootClip;
+        if (activeShotClip != null && weaponAudioSource != null)
+        {
+            weaponAudioSource.pitch = UnityEngine.Random.Range(0.96f, 1.04f);
+            weaponAudioSource.PlayOneShot(activeShotClip, shootVolume);
+        }
+    }
+
+    private Vector3 GetShotDirection(Transform origin, bool applySpread)
+    {
+        if (!applySpread || spreadAngle <= 0f)
+            return origin.forward;
+
+        Vector2 randomOffset = UnityEngine.Random.insideUnitCircle * spreadAngle;
+        Quaternion spreadRotation = Quaternion.Euler(randomOffset.y, randomOffset.x, 0f);
+        return (origin.rotation * spreadRotation) * Vector3.forward;
+    }
+
+    private void FireSingleRay(Vector3 rayOrigin, Vector3 direction, Vector3 tracerStart)
+    {
+        Ray ray = new Ray(rayOrigin, direction);
+        Vector3 tracerEnd = rayOrigin + direction * range;
+
+        RaycastHit[] hits = Physics.RaycastAll(ray, range, hitLayers, QueryTriggerInteraction.Ignore);
+
+        if (hits.Length > 0)
+        {
+            Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+
+            HashSet<ZombieEnemy> hitZombiesThisPellet = new HashSet<ZombieEnemy>();
+            int enemiesHit = 0;
+
+            for (int i = 0; i < hits.Length; i++)
+            {
+                RaycastHit hit = hits[i];
+
+                if (hit.collider.CompareTag("Player") || hit.collider.GetComponentInParent<PlayerStats>() != null)
+                    continue;
+
+                ZombieEnemy zombie = hit.collider.GetComponentInParent<ZombieEnemy>();
+
+                if (zombie != null)
+                {
+                    if (zombie.IsDead || !hitZombiesThisPellet.Add(zombie))
+                        continue;
+
+                    Bounds colBounds = hit.collider.bounds;
+                    bool isHeadshot = colBounds.size.y > 0.2f
+                        && hit.point.y >= (colBounds.min.y + colBounds.size.y * headshotHeightRatio);
+
+                    float finalDamage = isHeadshot ? damage * headshotMultiplier : damage;
+                    bool killed = zombie.TakeDamage(finalDamage);
+
+                    if (isHeadshot)
+                    {
+                        DamageNumberPopup.SpawnLabel(
+                            hit.point + Vector3.up * 0.3f,
+                            $"{Mathf.RoundToInt(finalDamage)}!",
+                            headshotDamageColor,
+                            1.35f
+                        );
+                    }
+                    else
+                    {
+                        DamageNumberPopup.Spawn(hit.point + Vector3.up * 0.25f, finalDamage, shotDamageNumberColor);
+                    }
+
+                    // Efekty statusowe pistoletu (Podpalenie / Zamrożenie)
+                    if (!killed)
+                    {
+                        if (burnChance > 0f && UnityEngine.Random.value <= burnChance)
+                        {
+                            zombie.ApplyBurn(burnDamagePerTick, burnDuration);
+                        }
+
+                        if (freezeChance > 0f && UnityEngine.Random.value <= freezeChance)
+                        {
+                            zombie.ApplyFreeze(freezeSlowFactor, freezeDuration);
+                            DamageNumberPopup.SpawnLabel(
+                                hit.point + Vector3.up * 0.55f,
+                                "MRÓZ",
+                                new Color(0.35f, 0.9f, 1f, 1f),
+                                0.95f
+                            );
+                        }
+
+                        float skillSlow = PlayerProgression.GetSkillSlowPercent();
+                        if (skillSlow > 0f)
+                        {
+                            zombie.ApplySkillSlow(skillSlow, 2.5f);
+                        }
+                    }
+
+                    if (killed)
+                    {
+                        ApplyVampirismHeal(hit.point);
+                    }
+
+                    enemiesHit++;
+                    tracerEnd = hit.point;
+
+                    if (enemiesHit > piercingCount)
+                        break;
+                }
+                else
+                {
+                    tracerEnd = hit.point;
+                    SpawnPooledImpact(hit.point, hit.normal);
+                    break;
+                }
+            }
+        }
+
+        StartCoroutine(SpawnTracerRoutine(tracerStart, tracerEnd));
+    }
+
+    private Vector3 GetMuzzleWorldPosition(Transform camTransform)
+    {
+        if (hotbarController != null && hotbarController.CurrentMuzzlePoint != null)
+            return hotbarController.CurrentMuzzlePoint.position;
+
+        if (muzzlePoint != null)
+            return muzzlePoint.position;
+
+        if (weaponModel != null)
+            return weaponModel.position + camTransform.forward * 0.35f;
+
+        return camTransform.position + camTransform.right * 0.2f - camTransform.up * 0.15f + camTransform.forward * 0.4f;
+    }
+
+    private void InitMuzzleFlashAndImpactMaterials()
+    {
+        Shader unlit = Shader.Find("Universal Render Pipeline/Unlit")
+            ?? Shader.Find("Universal Render Pipeline/Particles/Unlit")
+            ?? Shader.Find("Sprites/Default");
+
+        if (unlit != null)
+        {
+            _muzzleFlashMaterial = new Material(unlit);
+            if (_muzzleFlashMaterial.HasProperty("_BaseColor")) _muzzleFlashMaterial.SetColor("_BaseColor", muzzleFlashColor);
+            else _muzzleFlashMaterial.color = muzzleFlashColor;
+
+            _impactMarkMaterial = new Material(unlit);
+            Color markCol = new Color(0.10f, 0.10f, 0.11f, 0.92f);
+            if (_impactMarkMaterial.HasProperty("_BaseColor")) _impactMarkMaterial.SetColor("_BaseColor", markCol);
+            else _impactMarkMaterial.color = markCol;
+        }
+    }
+
+    private void TriggerMuzzleFlash(Vector3 worldPos, Quaternion camRot)
+    {
+        if (_muzzleFlashObj == null)
+        {
+            _muzzleFlashObj = new GameObject("MuzzleFlashVFX");
+
+            // Dwa skrzyżowane spłaszczone diamenty low-poly tworzące czytelny błysk wylotowy
+            for (int i = 0; i < 2; i++)
+            {
+                GameObject star = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                star.transform.SetParent(_muzzleFlashObj.transform, false);
+                star.transform.localScale = i == 0 ? new Vector3(0.14f, 0.035f, 0.18f) : new Vector3(0.035f, 0.14f, 0.18f);
+                star.transform.localPosition = new Vector3(0f, 0f, 0.06f);
+                Destroy(star.GetComponent<Collider>());
+                Renderer r = star.GetComponent<Renderer>();
+                if (r != null)
+                {
+                    if (_muzzleFlashMaterial != null) r.sharedMaterial = _muzzleFlashMaterial;
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    r.receiveShadows = false;
+                }
+            }
+
+            _muzzleFlashLight = _muzzleFlashObj.AddComponent<Light>();
+            _muzzleFlashLight.type = LightType.Point;
+            _muzzleFlashLight.color = muzzleFlashColor;
+            _muzzleFlashLight.range = 4.8f;
+            _muzzleFlashLight.intensity = 3.6f;
+        }
+
+        _muzzleFlashObj.transform.SetPositionAndRotation(worldPos, camRot * Quaternion.Euler(0f, 0f, UnityEngine.Random.Range(0f, 180f)));
+        _muzzleFlashObj.SetActive(true);
+
+        if (_muzzleFlashCoroutine != null)
+            StopCoroutine(_muzzleFlashCoroutine);
+        _muzzleFlashCoroutine = StartCoroutine(HideMuzzleFlashRoutine());
+    }
+
+    private IEnumerator HideMuzzleFlashRoutine()
+    {
+        yield return new WaitForSeconds(Mathf.Max(0.02f, muzzleFlashDuration));
+        if (_muzzleFlashObj != null)
+            _muzzleFlashObj.SetActive(false);
+        _muzzleFlashCoroutine = null;
+    }
+
+    private void EnsureImpactPoolRoot()
+    {
+        if (_impactPoolRoot != null)
+            return;
+
+        GameObject root = new GameObject("ImpactVFXPool");
+        _impactPoolRoot = root.transform;
+    }
+
+    private void UpdateExpiredImpactMarks()
+    {
+        if (_impactMarks.Count == 0)
+            return;
+
+        float now = Time.time;
+        for (int i = 0; i < _impactMarks.Count; i++)
+        {
+            PooledImpactMark entry = _impactMarks[i];
+            if (entry.obj != null && entry.obj.activeSelf && now >= entry.expireAt)
+            {
+                entry.obj.SetActive(false);
+            }
+        }
+    }
+
+    private void SpawnPooledImpact(Vector3 point, Vector3 normal)
+    {
+        EnsureImpactPoolRoot();
+
+        // 1. Rotacyjny pool śladów trafień o ścisłym limicie maxImpactMarksPool i czasie życia impactMarkLifetime
+        int limit = Mathf.Max(4, maxImpactMarksPool);
+        GameObject mark;
+        if (_impactMarks.Count < limit)
+        {
+            mark = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            mark.name = "BulletImpactMark";
+            mark.transform.SetParent(_impactPoolRoot, false);
+            Destroy(mark.GetComponent<Collider>());
+            Renderer r = mark.GetComponent<Renderer>();
+            if (r != null)
+            {
+                if (_impactMarkMaterial != null) r.sharedMaterial = _impactMarkMaterial;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.receiveShadows = false;
+            }
+            mark.transform.localScale = Vector3.one * 0.11f;
+            _impactMarks.Add(new PooledImpactMark { obj = mark, expireAt = Time.time + impactMarkLifetime });
+        }
+        else
+        {
+            _impactMarkWriteIndex = _impactMarkWriteIndex % _impactMarks.Count;
+            PooledImpactMark reused = _impactMarks[_impactMarkWriteIndex];
+            mark = reused.obj;
+            reused.expireAt = Time.time + impactMarkLifetime;
+            _impactMarks[_impactMarkWriteIndex] = reused;
+            _impactMarkWriteIndex = (_impactMarkWriteIndex + 1) % _impactMarks.Count;
+        }
+
+        if (mark != null)
+        {
+            mark.transform.SetPositionAndRotation(point + normal * 0.012f, Quaternion.LookRotation(-normal) * Quaternion.Euler(0f, 0f, UnityEngine.Random.Range(0f, 360f)));
+            mark.SetActive(true);
+        }
+
+        // 2. Krótka iskra trafienia (puling pod ImpactVFXPool)
+        StartCoroutine(SpawnImpactSparkRoutine(point + normal * 0.03f, normal));
+    }
+
+    private IEnumerator SpawnImpactSparkRoutine(Vector3 pos, Vector3 normal)
+    {
+        EnsureImpactPoolRoot();
+
+        GameObject spark = null;
+        while (_impactSparkPool.Count > 0 && spark == null)
+            spark = _impactSparkPool.Dequeue();
+
+        if (spark == null)
+        {
+            spark = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            spark.name = "ImpactSparkVFX";
+            spark.transform.SetParent(_impactPoolRoot, false);
+            Destroy(spark.GetComponent<Collider>());
+            Renderer r = spark.GetComponent<Renderer>();
+            if (r != null)
+            {
+                if (_muzzleFlashMaterial != null) r.sharedMaterial = _muzzleFlashMaterial;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.receiveShadows = false;
+            }
+            spark.transform.localScale = new Vector3(0.06f, 0.06f, 0.12f);
+        }
+
+        spark.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(normal));
+        spark.SetActive(true);
+        yield return new WaitForSeconds(0.07f);
+
+        if (spark != null)
+        {
+            spark.SetActive(false);
+            _impactSparkPool.Enqueue(spark);
+        }
+    }
+
+    private void ApplyRecoilKick()
+    {
+        if (weaponModel == null)
+            return;
+
+        _currentRecoilPosOffset = new Vector3(0f, 0f, -recoilDistance);
+        _currentRecoilPitch = -recoilPitchAngle;
+
+        weaponModel.localPosition = _weaponInitialLocalPos + _currentRecoilPosOffset;
+        weaponModel.localRotation = _weaponInitialLocalRot * Quaternion.Euler(_currentRecoilPitch, 0f, 0f);
+    }
+
+    private void RecoverRecoil()
+    {
+        if (weaponModel == null)
+            return;
+
+        _currentRecoilPosOffset = Vector3.Lerp(_currentRecoilPosOffset, Vector3.zero, Time.deltaTime * recoilRecoverySpeed);
+        _currentRecoilPitch = Mathf.Lerp(_currentRecoilPitch, 0f, Time.deltaTime * recoilRecoverySpeed);
+
+        weaponModel.localPosition = _weaponInitialLocalPos + _currentRecoilPosOffset;
+        weaponModel.localRotation = _weaponInitialLocalRot * Quaternion.Euler(_currentRecoilPitch, 0f, 0f);
+    }
+
+    private IEnumerator SpawnTracerRoutine(Vector3 startPos, Vector3 endPos)
+    {
+        LineRenderer lr = GetPooledTracer();
+        lr.enabled = true;
+        lr.SetPosition(0, startPos);
+        lr.SetPosition(1, endPos);
+
+        yield return new WaitForSeconds(tracerDuration);
+
+        if (lr != null)
+        {
+            lr.enabled = false;
+            _tracerPool.Enqueue(lr);
+        }
+    }
+
+    private LineRenderer GetPooledTracer()
+    {
+        while (_tracerPool.Count > 0)
+        {
+            LineRenderer pooled = _tracerPool.Dequeue();
+            if (pooled != null)
+                return pooled;
+        }
+
+        GameObject tracerObj = new GameObject("BulletTracer");
+        tracerObj.transform.SetParent(transform, false);
+
+        LineRenderer lr = tracerObj.AddComponent<LineRenderer>();
+        lr.positionCount = 2;
+        lr.useWorldSpace = true;
+        lr.startWidth = tracerWidth;
+        lr.endWidth = tracerWidth * 0.4f;
+        lr.startColor = tracerColor;
+        lr.endColor = new Color(tracerColor.r, tracerColor.g, tracerColor.b, 0.15f);
+        lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        lr.receiveShadows = false;
+        lr.sharedMaterial = tracerMaterial != null ? tracerMaterial : _runtimeTracerMaterial;
+
+        return lr;
+    }
+
+    private void EnsureTracerMaterial()
+    {
+        if (tracerMaterial != null)
+            return;
+
+        Shader shader = Shader.Find("Universal Render Pipeline/Unlit")
+            ?? Shader.Find("Universal Render Pipeline/Particles/Unlit")
+            ?? Shader.Find("Sprites/Default");
+
+        if (shader != null)
+        {
+            _runtimeTracerMaterial = new Material(shader);
+            if (_runtimeTracerMaterial.HasProperty("_BaseColor"))
+                _runtimeTracerMaterial.SetColor("_BaseColor", tracerColor);
+            else
+                _runtimeTracerMaterial.color = tracerColor;
+        }
+    }
+}

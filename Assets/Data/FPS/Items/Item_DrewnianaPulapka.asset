@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a4f332bc28af16c43b8d69a882581f2c, type: 3}
+  m_Name: Item_DrewnianaPulapka
+  m_EditorClassIdentifier: Assembly-CSharp::FPS.Systems.ItemData
+  itemId: wooden_floor_trap
+  displayName: "Drewniana Pu\u0142apka"
+  icon: {fileID: 0}
+  maxStack: 5
+  worldPickupPrefab: {fileID: 8550092052998938210, guid: e3f330df6e2ba6947b30661cbab11e48, type: 3}
+  isPlaceableTrap: 1
+  trapPrefab: {fileID: 3826492506194067382, guid: a1fec757ca555d0429d2569c6904fbd2, type: 3}
