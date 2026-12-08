@@ -700,58 +700,64 @@ public class WeaponController : MonoBehaviour
         if (vm == null)
             yield break;
 
-        // 3-fazowy, naturalny zamach pałką po łuku (z prawej lub z lewej strony, zsynchronizowany z Player_FPP_Arm):
-        // 1) Naciągnięcie (wind-up)
-        // 2) Dynamiczne cięcie po przekątnej (strike)
-        // 3) Wyhamowanie i miękki powrót do spoczynku/bobbingu
-        Vector3 startPos = vm.localPosition;
+        // Obrót wokół punktu barku/łokcia (poza kamerą u dołu po prawej stronie) zamiast wokół dłoni:
+        // dzięki temu przedramię pozostaje zakotwiczone przy ciele gracza i nigdy nie "odrywa się" na ekranie.
+        Vector3 shoulderPivot = new Vector3(0.16f, -0.22f, -0.46f);
+        Vector3 initialBobOffset = vm.localPosition;
         Quaternion startRot = Quaternion.identity;
 
-        Vector3 windupPos;
         Quaternion windupRot;
-        Vector3 strikePos;
         Quaternion strikeRot;
-        Vector3 followPos;
         Quaternion followRot;
+        Vector3 windupExtra;
+        Vector3 strikeExtra;
+        Vector3 followExtra;
 
         if (fromLeft)
         {
-            // Zwarty zamach z lewej strony -> trzyma ramię FPP blisko ciała/kamery bez odlatywania na bok
-            windupPos = new Vector3(-0.085f, 0.028f, -0.025f);
-            windupRot = Quaternion.Euler(-14f, -22f, 18f);
+            // Zamach z lewej strony po łuku wokół barku -> cięcie w prawo-przód
+            windupRot = Quaternion.Euler(-12f, -26f, 18f);
+            strikeRot = Quaternion.Euler(26f, 20f, -14f);
+            followRot = Quaternion.Euler(30f, 24f, -16f);
 
-            strikePos = new Vector3(0.055f, -0.048f, 0.088f);
-            strikeRot = Quaternion.Euler(34f, 24f, -18f);
-
-            followPos = new Vector3(0.068f, -0.058f, 0.064f);
-            followRot = Quaternion.Euler(38f, 28f, -20f);
+            windupExtra = new Vector3(-0.02f, 0.015f, 0.01f);
+            strikeExtra = new Vector3(0.015f, -0.015f, 0.055f);
+            followExtra = new Vector3(0.020f, -0.020f, 0.035f);
         }
         else
         {
-            // Zwarty zamach z prawej strony -> płynny łuk bez chaotycznego odlatywania ramienia
-            windupPos = new Vector3(0.042f, 0.032f, -0.030f);
-            windupRot = Quaternion.Euler(-16f, 14f, -14f);
+            // Zamach z prawej strony po łuku wokół barku -> cięcie w lewo-przód
+            windupRot = Quaternion.Euler(-14f, 14f, -12f);
+            strikeRot = Quaternion.Euler(28f, -24f, 16f);
+            followRot = Quaternion.Euler(32f, -28f, 18f);
 
-            strikePos = new Vector3(-0.078f, -0.050f, 0.088f);
-            strikeRot = Quaternion.Euler(36f, -28f, 20f);
-
-            followPos = new Vector3(-0.090f, -0.060f, 0.064f);
-            followRot = Quaternion.Euler(40f, -32f, 22f);
+            windupExtra = new Vector3(0.012f, 0.018f, -0.010f);
+            strikeExtra = new Vector3(-0.020f, -0.018f, 0.055f);
+            followExtra = new Vector3(-0.026f, -0.022f, 0.035f);
         }
 
-        // Faza 1: Wind-up (0.07 s)
+        void ApplyShoulderPivotedPose(Quaternion rot, Vector3 extraOffset, float bobWeight)
+        {
+            vm.localRotation = rot;
+            vm.localPosition = shoulderPivot + (rot * -shoulderPivot) + extraOffset + initialBobOffset * bobWeight;
+        }
+
+        // Faza 1: Wind-up (0.070 s)
         float t = 0f;
         const float windupTime = 0.070f;
         while (t < windupTime && vm != null)
         {
             t += Time.deltaTime;
             float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / windupTime));
-            vm.localPosition = Vector3.Lerp(startPos, windupPos, k);
-            vm.localRotation = Quaternion.Slerp(startRot, windupRot, k);
+            ApplyShoulderPivotedPose(
+                Quaternion.Slerp(startRot, windupRot, k),
+                Vector3.Lerp(Vector3.zero, windupExtra, k),
+                1f - k
+            );
             yield return null;
         }
 
-        // Faza 2: Strike po łuku (0.095 s)
+        // Faza 2: Dynamiczne cięcie po łuku (0.095 s)
         t = 0f;
         const float strikeTime = 0.095f;
         while (t < strikeTime && vm != null)
@@ -759,36 +765,43 @@ public class WeaponController : MonoBehaviour
             t += Time.deltaTime;
             float raw = Mathf.Clamp01(t / strikeTime);
             float k = raw < 0.5f ? 2f * raw * raw : 1f - Mathf.Pow(-2f * raw + 2f, 2f) * 0.5f;
-            float arcForward = Mathf.Sin(raw * Mathf.PI) * 0.038f;
-            float arcUp = Mathf.Sin(raw * Mathf.PI) * 0.014f;
-            vm.localPosition = Vector3.Lerp(windupPos, strikePos, k) + new Vector3(0f, arcUp, arcForward);
-            vm.localRotation = Quaternion.Slerp(windupRot, strikeRot, k);
+            Vector3 arc = new Vector3(0f, Mathf.Sin(raw * Mathf.PI) * 0.012f, Mathf.Sin(raw * Mathf.PI) * 0.032f);
+            ApplyShoulderPivotedPose(
+                Quaternion.Slerp(windupRot, strikeRot, k),
+                Vector3.Lerp(windupExtra, strikeExtra, k) + arc,
+                0f
+            );
             yield return null;
         }
 
-        // Faza 3a: Krótkie wyhamowanie po ciosie (0.055 s)
+        // Faza 3a: Krótkie wyhamowanie po uderzeniu (0.055 s)
         t = 0f;
         const float followTime = 0.055f;
         while (t < followTime && vm != null)
         {
             t += Time.deltaTime;
             float k = 1f - Mathf.Pow(1f - Mathf.Clamp01(t / followTime), 2f);
-            vm.localPosition = Vector3.Lerp(strikePos, followPos, k);
-            vm.localRotation = Quaternion.Slerp(strikeRot, followRot, k);
+            ApplyShoulderPivotedPose(
+                Quaternion.Slerp(strikeRot, followRot, k),
+                Vector3.Lerp(strikeExtra, followExtra, k),
+                0f
+            );
             yield return null;
         }
 
-        // Faza 3b: Miękki powrót do spoczynku i bobbingu (0.18 s)
+        // Faza 3b: Miękki powrót do spoczynku i bobbingu (0.185 s)
         t = 0f;
-        const float returnTime = 0.18f;
+        const float returnTime = 0.185f;
         while (t < returnTime && vm != null)
         {
             t += Time.deltaTime;
             float raw = Mathf.Clamp01(t / returnTime);
             float k = Mathf.SmoothStep(0f, 1f, raw);
-            float returnArcY = -Mathf.Sin(raw * Mathf.PI) * 0.010f;
-            vm.localPosition = Vector3.Lerp(followPos, Vector3.zero, k) + new Vector3(0f, returnArcY, 0f);
-            vm.localRotation = Quaternion.Slerp(followRot, startRot, k);
+            ApplyShoulderPivotedPose(
+                Quaternion.Slerp(followRot, startRot, k),
+                Vector3.Lerp(followExtra, Vector3.zero, k),
+                0f
+            );
             yield return null;
         }
 

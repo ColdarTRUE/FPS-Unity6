@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
 
 namespace FPS.Systems
 {
@@ -230,6 +231,12 @@ namespace FPS.Systems
                         CurrentMuzzlePoint = t;
                         break;
                     }
+                }
+
+                // Wyłączamy rzucanie cieni przez broń i dłoń FPP — jedyny cień na podłodze rzuca model TPP (Player_Survivor)
+                foreach (Renderer r in _currentViewModel.GetComponentsInChildren<Renderer>(true))
+                {
+                    r.shadowCastingMode = ShadowCastingMode.Off;
                 }
             }
         }
