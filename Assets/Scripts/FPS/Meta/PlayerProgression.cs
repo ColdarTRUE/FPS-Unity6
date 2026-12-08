@@ -24,12 +24,21 @@ namespace FPS.Systems
         private const string PlayerMoveSpeedLevelKey = "FPS_Skill_PlayerMoveSpeed";
         private const string PlayerStaminaLevelKey = "FPS_Skill_PlayerStamina";
         private const string TrapDamageLevelKey = "FPS_Skill_TrapDamage";
+        private const string ElectricTrapDurabilityLevelKey = "FPS_Skill_ElectricTrapDurability";
+        private const string ElectricTrapDamageLevelKey = "FPS_Skill_ElectricTrapDamage";
         private const string MeleeDamageSkillLevelKey = "FPS_Skill_MeleeDamage";
         private const string MeleeSpeedSkillLevelKey = "FPS_Skill_MeleeSpeed";
         private const string FirearmDamageSkillLevelKey = "FPS_Skill_FirearmDamage";
         private const string FirearmRecoilSkillLevelKey = "FPS_Skill_FirearmRecoil";
         private const string FirearmReloadSkillLevelKey = "FPS_Skill_FirearmReload";
         private const string FirearmMagSkillLevelKey = "FPS_Skill_FirearmMag";
+        // Rozdzielone węzły dla Pistoletu i Karabinu w zakładce Broń palna
+        private const string PistolDamageSkillLevelKey = "FPS_Skill_PistolDamage";
+        private const string PistolReloadSkillLevelKey = "FPS_Skill_PistolReload";
+        private const string PistolMagRecoilSkillLevelKey = "FPS_Skill_PistolMagRecoil";
+        private const string RifleDamageSkillLevelKey = "FPS_Skill_RifleDamage";
+        private const string RifleRecoilSkillLevelKey = "FPS_Skill_RifleRecoil";
+        private const string RifleMagReloadSkillLevelKey = "FPS_Skill_RifleMagReload";
         private const string InfinityMeleeRangeKey = "FPS_Infinity_MeleeRange";
         private const string InfinityMeleeDamageKey = "FPS_Infinity_MeleeDamage";
         private const string MasterVolumeKey = "FPS_MasterVolume";
@@ -82,12 +91,20 @@ namespace FPS.Systems
         public static int PlayerMoveSpeedLevel => Mathf.Clamp(PlayerPrefs.GetInt(PlayerMoveSpeedLevelKey, 0), 0, MaxSectorTierLevel);
         public static int PlayerStaminaLevel => Mathf.Clamp(PlayerPrefs.GetInt(PlayerStaminaLevelKey, 0), 0, MaxSectorTierLevel);
         public static int TrapDamageLevel => Mathf.Clamp(PlayerPrefs.GetInt(TrapDamageLevelKey, 0), 0, MaxSectorTierLevel);
+        public static int ElectricTrapDurabilityLevel => Mathf.Clamp(PlayerPrefs.GetInt(ElectricTrapDurabilityLevelKey, 0), 0, MaxTrapDurabilityLevel);
+        public static int ElectricTrapDamageLevel => Mathf.Clamp(PlayerPrefs.GetInt(ElectricTrapDamageLevelKey, 0), 0, MaxSectorTierLevel);
         public static int MeleeDamageSkillLevel => Mathf.Clamp(PlayerPrefs.GetInt(MeleeDamageSkillLevelKey, 0), 0, MaxSectorTierLevel);
         public static int MeleeSpeedSkillLevel => Mathf.Clamp(PlayerPrefs.GetInt(MeleeSpeedSkillLevelKey, 0), 0, MaxSectorTierLevel);
         public static int FirearmDamageSkillLevel => Mathf.Clamp(PlayerPrefs.GetInt(FirearmDamageSkillLevelKey, 0), 0, MaxSectorTierLevel);
         public static int FirearmRecoilSkillLevel => Mathf.Clamp(PlayerPrefs.GetInt(FirearmRecoilSkillLevelKey, 0), 0, MaxSectorTierLevel);
         public static int FirearmReloadSkillLevel => Mathf.Clamp(PlayerPrefs.GetInt(FirearmReloadSkillLevelKey, 0), 0, MaxSectorTierLevel);
         public static int FirearmMagSkillLevel => Mathf.Clamp(PlayerPrefs.GetInt(FirearmMagSkillLevelKey, 0), 0, MaxSectorTierLevel);
+        public static int PistolDamageSkillLevel => Mathf.Clamp(PlayerPrefs.GetInt(PistolDamageSkillLevelKey, 0), 0, MaxSectorTierLevel);
+        public static int PistolReloadSkillLevel => Mathf.Clamp(PlayerPrefs.GetInt(PistolReloadSkillLevelKey, 0), 0, MaxSectorTierLevel);
+        public static int PistolMagRecoilSkillLevel => Mathf.Clamp(PlayerPrefs.GetInt(PistolMagRecoilSkillLevelKey, 0), 0, MaxSectorTierLevel);
+        public static int RifleDamageSkillLevel => Mathf.Clamp(PlayerPrefs.GetInt(RifleDamageSkillLevelKey, 0), 0, MaxSectorTierLevel);
+        public static int RifleRecoilSkillLevel => Mathf.Clamp(PlayerPrefs.GetInt(RifleRecoilSkillLevelKey, 0), 0, MaxSectorTierLevel);
+        public static int RifleMagReloadSkillLevel => Mathf.Clamp(PlayerPrefs.GetInt(RifleMagReloadSkillLevelKey, 0), 0, MaxSectorTierLevel);
 
         // Nieskończone ulepszenia w sekcji Infinity (bez limitu stacków)
         public static int InfinityMeleeRangePurchases => Mathf.Max(0, PlayerPrefs.GetInt(InfinityMeleeRangeKey, 0));
@@ -107,13 +124,24 @@ namespace FPS.Systems
         public static float GetBonusMaxHealth() => PlayerMaxHpLevel * 10f;       // 5/5 = +50 HP
         public static float GetMoveSpeedMultiplier() => 1f + PlayerMoveSpeedLevel * 0.04f; // 5/5 = +20%
         public static float GetStaminaCostMultiplier() => Mathf.Max(0.55f, 1f - PlayerStaminaLevel * 0.08f); // 5/5 = -40%
-        public static float GetTrapDamageBonus() => TrapDamageLevel * 3f;        // 5/5 = +15 DMG
+        public static float GetTrapDamageBonus() => TrapDamageLevel * 3f;        // Pułapka podłogowa: 5/5 = +15 DMG
+        public static int GetElectricTrapDurabilityBonus() => ElectricTrapDurabilityLevel * 8; // Pułapka ścienna: 4/4 = +32 użyć
+        public static float GetElectricTrapDamageBonus() => ElectricTrapDamageLevel * 4f;      // Pułapka ścienna: 5/5 = +20 DMG
         public static float GetMeleeDamageSkillBonus() => MeleeDamageSkillLevel * 4f; // 5/5 = +20 DMG
         public static float GetMeleeSpeedSkillMultiplier() => 1f + MeleeSpeedSkillLevel * 0.05f; // 5/5 = +25%
-        public static float GetFirearmDamageSkillMultiplier() => 1f + FirearmDamageSkillLevel * 0.05f; // 5/5 = +25%
-        public static float GetFirearmRecoilSkillMultiplier() => Mathf.Max(0.65f, 1f - FirearmRecoilSkillLevel * 0.06f); // 5/5 = -30%
-        public static float GetFirearmReloadSkillMultiplier() => Mathf.Max(0.65f, 1f - FirearmReloadSkillLevel * 0.06f); // 5/5 = -30%
-        public static int GetFirearmMagSkillBonus() => FirearmMagSkillLevel;     // 5/5 = +5 nab.
+        public static float GetFirearmDamageSkillMultiplier() => 1f + FirearmDamageSkillLevel * 0.05f;
+        public static float GetFirearmRecoilSkillMultiplier() => Mathf.Max(0.65f, 1f - FirearmRecoilSkillLevel * 0.06f);
+        public static float GetFirearmReloadSkillMultiplier() => Mathf.Max(0.65f, 1f - FirearmReloadSkillLevel * 0.06f);
+        public static int GetFirearmMagSkillBonus() => FirearmMagSkillLevel;
+        // Osobne bonusy Pistoletu i Karabinu (łączone z ewentualnym legacy kluczem, żeby nie tracić wcześniejszego progresu)
+        public static float GetPistolDamageSkillMultiplier() => 1f + (PistolDamageSkillLevel * 0.06f) + (FirearmDamageSkillLevel * 0.05f);
+        public static float GetPistolReloadSkillMultiplier() => Mathf.Max(0.55f, 1f - (PistolReloadSkillLevel * 0.07f) - (FirearmReloadSkillLevel * 0.06f));
+        public static float GetPistolRecoilSkillMultiplier() => Mathf.Max(0.60f, 1f - (PistolMagRecoilSkillLevel * 0.06f) - (FirearmRecoilSkillLevel * 0.06f));
+        public static int GetPistolMagSkillBonus() => PistolMagRecoilSkillLevel + FirearmMagSkillLevel;
+        public static float GetRifleDamageSkillMultiplier() => 1f + (RifleDamageSkillLevel * 0.06f) + (FirearmDamageSkillLevel * 0.05f);
+        public static float GetRifleRecoilSkillMultiplier() => Mathf.Max(0.55f, 1f - (RifleRecoilSkillLevel * 0.07f) - (FirearmRecoilSkillLevel * 0.06f));
+        public static float GetRifleReloadSkillMultiplier() => Mathf.Max(0.60f, 1f - (RifleMagReloadSkillLevel * 0.05f) - (FirearmReloadSkillLevel * 0.06f));
+        public static int GetRifleMagSkillBonus() => (RifleMagReloadSkillLevel * 2) + FirearmMagSkillLevel;
 
         public static float MasterVolume
         {
@@ -264,12 +292,20 @@ namespace FPS.Systems
         public static bool TryUpgradePlayerMoveSpeed(int cost = 1) => TryUpgradeTiered(PlayerMoveSpeedLevelKey, PlayerMoveSpeedLevel, MaxSectorTierLevel, cost);
         public static bool TryUpgradePlayerStamina(int cost = 1) => TryUpgradeTiered(PlayerStaminaLevelKey, PlayerStaminaLevel, MaxSectorTierLevel, cost);
         public static bool TryUpgradeTrapDamage(int cost = 1) => TryUpgradeTiered(TrapDamageLevelKey, TrapDamageLevel, MaxSectorTierLevel, cost);
+        public static bool TryUpgradeElectricTrapDurability(int cost = 1) => TryUpgradeTiered(ElectricTrapDurabilityLevelKey, ElectricTrapDurabilityLevel, MaxTrapDurabilityLevel, cost);
+        public static bool TryUpgradeElectricTrapDamage(int cost = 1) => TryUpgradeTiered(ElectricTrapDamageLevelKey, ElectricTrapDamageLevel, MaxSectorTierLevel, cost);
         public static bool TryUpgradeMeleeDamageSkill(int cost = 1) => TryUpgradeTiered(MeleeDamageSkillLevelKey, MeleeDamageSkillLevel, MaxSectorTierLevel, cost);
         public static bool TryUpgradeMeleeSpeedSkill(int cost = 1) => TryUpgradeTiered(MeleeSpeedSkillLevelKey, MeleeSpeedSkillLevel, MaxSectorTierLevel, cost);
         public static bool TryUpgradeFirearmDamageSkill(int cost = 1) => TryUpgradeTiered(FirearmDamageSkillLevelKey, FirearmDamageSkillLevel, MaxSectorTierLevel, cost);
         public static bool TryUpgradeFirearmRecoilSkill(int cost = 1) => TryUpgradeTiered(FirearmRecoilSkillLevelKey, FirearmRecoilSkillLevel, MaxSectorTierLevel, cost);
         public static bool TryUpgradeFirearmReloadSkill(int cost = 1) => TryUpgradeTiered(FirearmReloadSkillLevelKey, FirearmReloadSkillLevel, MaxSectorTierLevel, cost);
         public static bool TryUpgradeFirearmMagSkill(int cost = 1) => TryUpgradeTiered(FirearmMagSkillLevelKey, FirearmMagSkillLevel, MaxSectorTierLevel, cost);
+        public static bool TryUpgradePistolDamageSkill(int cost = 1) => TryUpgradeTiered(PistolDamageSkillLevelKey, PistolDamageSkillLevel, MaxSectorTierLevel, cost);
+        public static bool TryUpgradePistolReloadSkill(int cost = 1) => TryUpgradeTiered(PistolReloadSkillLevelKey, PistolReloadSkillLevel, MaxSectorTierLevel, cost);
+        public static bool TryUpgradePistolMagRecoilSkill(int cost = 1) => TryUpgradeTiered(PistolMagRecoilSkillLevelKey, PistolMagRecoilSkillLevel, MaxSectorTierLevel, cost);
+        public static bool TryUpgradeRifleDamageSkill(int cost = 1) => TryUpgradeTiered(RifleDamageSkillLevelKey, RifleDamageSkillLevel, MaxSectorTierLevel, cost);
+        public static bool TryUpgradeRifleRecoilSkill(int cost = 1) => TryUpgradeTiered(RifleRecoilSkillLevelKey, RifleRecoilSkillLevel, MaxSectorTierLevel, cost);
+        public static bool TryUpgradeRifleMagReloadSkill(int cost = 1) => TryUpgradeTiered(RifleMagReloadSkillLevelKey, RifleMagReloadSkillLevel, MaxSectorTierLevel, cost);
 
         private static bool TryUpgradeTiered(string key, int current, int max, int cost)
         {

@@ -22,7 +22,7 @@ namespace FPS.Systems
         public float electricBonusDamagePerTick = 0f;
 
         public int EffectiveNewFloorTrapDurability => BaseTrapDurability + PlayerProgression.GetTrapDurabilityBonus() + bonusMaxHits;
-        public int EffectiveNewElectricTrapDurability => BaseTrapDurability + PlayerProgression.GetTrapDurabilityBonus() + electricBonusMaxHits;
+        public int EffectiveNewElectricTrapDurability => BaseTrapDurability + PlayerProgression.GetElectricTrapDurabilityBonus() + electricBonusMaxHits;
         public float EffectiveFloorTrapScale => PlayerProgression.GetFloorTrapScaleMultiplier();
 
         public void AddBonusDurability(int extraHits)
@@ -70,8 +70,8 @@ namespace FPS.Systems
             if (trap == null)
                 return;
 
-            int totalBonusHits = PlayerProgression.GetTrapDurabilityBonus() + electricBonusMaxHits;
-            float totalBonusDamage = PlayerProgression.GetTrapDamageBonus() + electricBonusDamagePerTick;
+            int totalBonusHits = PlayerProgression.GetElectricTrapDurabilityBonus() + electricBonusMaxHits;
+            float totalBonusDamage = PlayerProgression.GetElectricTrapDamageBonus() + electricBonusDamagePerTick;
             if (totalBonusHits > 0 || totalBonusDamage > 0f)
                 trap.ApplyUpgrades(totalBonusHits, totalBonusDamage);
         }

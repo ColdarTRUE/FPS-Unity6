@@ -592,9 +592,15 @@ public class WeaponController : MonoBehaviour
         int baseWeaponMag = gId == GunsmithWeaponId.Rifle ? 24 : 7;
         float baseWeaponReload = gId == GunsmithWeaponId.Rifle ? 2.0f : 1.5f;
 
-        _gunsmithDamageDelta = (gStats.damage * PlayerProgression.GetFirearmDamageSkillMultiplier()) - baseWeaponDmg;
+        bool isRifleWeapon = weaponData.ammoType == AmmoType.Rifle;
+        float skillDmgMult = isRifleWeapon ? PlayerProgression.GetRifleDamageSkillMultiplier() : PlayerProgression.GetPistolDamageSkillMultiplier();
+        float skillRecoilMult = isRifleWeapon ? PlayerProgression.GetRifleRecoilSkillMultiplier() : PlayerProgression.GetPistolRecoilSkillMultiplier();
+        float skillReloadMult = isRifleWeapon ? PlayerProgression.GetRifleReloadSkillMultiplier() : PlayerProgression.GetPistolReloadSkillMultiplier();
+        int skillMagBonus = isRifleWeapon ? PlayerProgression.GetRifleMagSkillBonus() : PlayerProgression.GetPistolMagSkillBonus();
+
+        _gunsmithDamageDelta = (gStats.damage * skillDmgMult) - baseWeaponDmg;
         _gunsmithFireRateMult = Mathf.Max(0.5f, gStats.attackSpeedOrFireRate / baseWeaponRoF);
-        _gunsmithRecoilMult = gStats.recoilMultiplier * PlayerProgression.GetFirearmRecoilSkillMultiplier();
+        _gunsmithRecoilMult = gStats.recoilMultiplier * skillRecoilMult;
         _gunsmithSpreadMult = gStats.spreadMultiplier;
         _gunsmithIsSuppressed = gStats.isSuppressed;
 
@@ -604,8 +610,8 @@ public class WeaponController : MonoBehaviour
         recoilPitchAngle = _baseRecoilPitchAngle * _gunsmithRecoilMult;
         spreadAngle = _baseSpreadAngle * _gunsmithSpreadMult;
 
-        int gunsmithMagBonus = (gStats.magazineCapacity - baseWeaponMag) + PlayerProgression.GetFirearmMagSkillBonus();
-        float gunsmithReloadScale = (gStats.reloadTime / baseWeaponReload) * PlayerProgression.GetFirearmReloadSkillMultiplier();
+        int gunsmithMagBonus = (gStats.magazineCapacity - baseWeaponMag) + skillMagBonus;
+        float gunsmithReloadScale = (gStats.reloadTime / baseWeaponReload) * skillReloadMult;
 
         currentAmmoType = weaponData.ammoType;
         magazineCapacity = Mathf.Max(1, weaponData.magazineCapacity + _bonusMagazineCapacity + gunsmithMagBonus);

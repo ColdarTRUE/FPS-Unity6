@@ -167,47 +167,63 @@ namespace FPS.Systems.UI
                 }
             };
 
-            // ==================== SEKTOR 2: PUŁAPKI ====================
+            // ==================== SEKTOR 2: PUŁAPKI (Osobno: Podłogowa i Ścienna prądowa) ====================
             _sectors[SkillSectorId.Traps] = new List<SkillBranchDef>
             {
                 new SkillBranchDef
                 {
-                    branchName = "GAŁĄŹ KONSTRUKCJI PUŁAPEK",
+                    branchName = "PUŁAPKA PODŁOGOWA (DREWNIANA)",
                     nodes =
                     {
                         new SkillNodeDef
                         {
-                            id = "trap_dur", title = "Wytrzymałość pułapek", description = "+10 użyć dla nowo stawianych pułapek.",
+                            id = "floor_trap_dur", title = "Wytrzymałość podłogowej", description = "+10 użyć dla nowo stawianych pułapek podłogowych.",
                             getLevel = () => PlayerProgression.TrapDurabilityLevel, maxLevel = PlayerProgression.MaxTrapDurabilityLevel,
                             getBonusText = () => $"+{PlayerProgression.GetTrapDurabilityBonus()} użyć",
                             tryUpgrade = () => PlayerProgression.TryUpgradeTrapDurability(1)
                         },
                         new SkillNodeDef
                         {
-                            id = "trap_size", title = "Rozmiar pułapki podłogowej", description = "+20% rozmiaru i zasięgu pułapki podłogowej.",
-                            requiredPrevId = "trap_dur", requiredPrevTitle = "Wytrzymałość pułapek",
+                            id = "floor_trap_size", title = "Rozmiar podłogowej", description = "+20% rozmiaru i strefy rażenia pułapki podłogowej.",
+                            requiredPrevId = "floor_trap_dur", requiredPrevTitle = "Wytrzymałość podłogowej",
                             getLevel = () => PlayerProgression.FloorTrapSizeLevel, maxLevel = PlayerProgression.MaxFloorTrapSizeLevel,
                             getBonusText = () => $"+{PlayerProgression.FloorTrapSizeLevel * 20}% rozmiaru",
                             tryUpgrade = () => PlayerProgression.TryUpgradeFloorTrapSize(1)
+                        },
+                        new SkillNodeDef
+                        {
+                            id = "floor_trap_dmg", title = "Obrażenia podłogowej", description = "+3 DMG na każdy tick pułapki podłogowej.",
+                            requiredPrevId = "floor_trap_size", requiredPrevTitle = "Rozmiar podłogowej",
+                            getLevel = () => PlayerProgression.TrapDamageLevel, maxLevel = PlayerProgression.MaxSectorTierLevel,
+                            getBonusText = () => $"+{PlayerProgression.GetTrapDamageBonus():0} DMG",
+                            tryUpgrade = () => PlayerProgression.TryUpgradeTrapDamage(1)
                         }
                     }
                 },
                 new SkillBranchDef
                 {
-                    branchName = "GAŁĄŹ SKUTECZNOŚCI I KONTROLI",
+                    branchName = "PUŁAPKA ŚCIENNA (PRĄDOWA)",
                     nodes =
                     {
                         new SkillNodeDef
                         {
-                            id = "trap_dmg", title = "Obrażenia pułapek", description = "+3 DMG na tick dla pułapek podłogowych i ściennych.",
-                            getLevel = () => PlayerProgression.TrapDamageLevel, maxLevel = PlayerProgression.MaxSectorTierLevel,
-                            getBonusText = () => $"+{PlayerProgression.GetTrapDamageBonus():0} DMG",
-                            tryUpgrade = () => PlayerProgression.TryUpgradeTrapDamage(1)
+                            id = "wall_trap_dur", title = "Wytrzymałość ściennej", description = "+8 użyć dla nowo stawianych pułapek prądowych.",
+                            getLevel = () => PlayerProgression.ElectricTrapDurabilityLevel, maxLevel = PlayerProgression.MaxTrapDurabilityLevel,
+                            getBonusText = () => $"+{PlayerProgression.GetElectricTrapDurabilityBonus()} użyć",
+                            tryUpgrade = () => PlayerProgression.TryUpgradeElectricTrapDurability(1)
+                        },
+                        new SkillNodeDef
+                        {
+                            id = "wall_trap_dmg", title = "Obrażenia ściennej", description = "+4 DMG na każdy impuls pułapki prądowej.",
+                            requiredPrevId = "wall_trap_dur", requiredPrevTitle = "Wytrzymałość ściennej",
+                            getLevel = () => PlayerProgression.ElectricTrapDamageLevel, maxLevel = PlayerProgression.MaxSectorTierLevel,
+                            getBonusText = () => $"+{PlayerProgression.GetElectricTrapDamageBonus():0} DMG",
+                            tryUpgrade = () => PlayerProgression.TryUpgradeElectricTrapDamage(1)
                         },
                         new SkillNodeDef
                         {
                             id = "skill_slow", title = "Spowolnienie wrogów", description = "Spowalnia trafionych wrogów do 25% (5/5).",
-                            requiredPrevId = "trap_dmg", requiredPrevTitle = "Obrażenia pułapek",
+                            requiredPrevId = "wall_trap_dmg", requiredPrevTitle = "Obrażenia ściennej",
                             getLevel = () => PlayerProgression.SkillSlowLevel, maxLevel = PlayerProgression.MaxSkillSlowLevel,
                             getBonusText = () => $"-{Mathf.RoundToInt(PlayerProgression.GetSkillSlowPercent() * 100f)}% prędkości",
                             tryUpgrade = () => PlayerProgression.TryUpgradeSkillSlow(1)
@@ -265,50 +281,66 @@ namespace FPS.Systems.UI
                 }
             };
 
-            // ==================== SEKTOR 4: BROŃ PALNA ====================
+            // ==================== SEKTOR 4: BROŃ PALNA (Osobno: Pistolet i Karabin) ====================
             _sectors[SkillSectorId.Firearms] = new List<SkillBranchDef>
             {
                 new SkillBranchDef
                 {
-                    branchName = "GAŁĄŹ SIŁY OGNIA",
+                    branchName = "PISTOLET",
                     nodes =
                     {
                         new SkillNodeDef
                         {
-                            id = "gun_dmg", title = "Obrażenia broni palnej", description = "+5% obrażeń pistoletu i karabinu na poziom.",
-                            getLevel = () => PlayerProgression.FirearmDamageSkillLevel, maxLevel = PlayerProgression.MaxSectorTierLevel,
-                            getBonusText = () => $"+{PlayerProgression.FirearmDamageSkillLevel * 5}% DMG",
-                            tryUpgrade = () => PlayerProgression.TryUpgradeFirearmDamageSkill(1)
+                            id = "pistol_dmg", title = "Obrażenia pistoletu", description = "+6% obrażeń każdego strzału z pistoletu.",
+                            getLevel = () => PlayerProgression.PistolDamageSkillLevel, maxLevel = PlayerProgression.MaxSectorTierLevel,
+                            getBonusText = () => $"+{PlayerProgression.PistolDamageSkillLevel * 6}% DMG pistoletu",
+                            tryUpgrade = () => PlayerProgression.TryUpgradePistolDamageSkill(1)
                         },
                         new SkillNodeDef
                         {
-                            id = "gun_recoil", title = "Kontrola odrzutu", description = "-6% odrzutu przy strzelaniu na poziom.",
-                            requiredPrevId = "gun_dmg", requiredPrevTitle = "Obrażenia broni palnej",
-                            getLevel = () => PlayerProgression.FirearmRecoilSkillLevel, maxLevel = PlayerProgression.MaxSectorTierLevel,
-                            getBonusText = () => $"-{PlayerProgression.FirearmRecoilSkillLevel * 6}% odrzutu",
-                            tryUpgrade = () => PlayerProgression.TryUpgradeFirearmRecoilSkill(1)
+                            id = "pistol_reload", title = "Przeładowanie pistoletu", description = "-7% czasu przeładowania pistoletu na poziom.",
+                            requiredPrevId = "pistol_dmg", requiredPrevTitle = "Obrażenia pistoletu",
+                            getLevel = () => PlayerProgression.PistolReloadSkillLevel, maxLevel = PlayerProgression.MaxSectorTierLevel,
+                            getBonusText = () => $"-{PlayerProgression.PistolReloadSkillLevel * 7}% czasu",
+                            tryUpgrade = () => PlayerProgression.TryUpgradePistolReloadSkill(1)
+                        },
+                        new SkillNodeDef
+                        {
+                            id = "pistol_mag_recoil", title = "Magazynek i odrzut pistoletu", description = "+1 nabój w magazynku oraz -6% odrzutu pistoletu.",
+                            requiredPrevId = "pistol_reload", requiredPrevTitle = "Przeładowanie pistoletu",
+                            getLevel = () => PlayerProgression.PistolMagRecoilSkillLevel, maxLevel = PlayerProgression.MaxSectorTierLevel,
+                            getBonusText = () => $"+{PlayerProgression.PistolMagRecoilSkillLevel} nab. | -{PlayerProgression.PistolMagRecoilSkillLevel * 6}% odrz.",
+                            tryUpgrade = () => PlayerProgression.TryUpgradePistolMagRecoilSkill(1)
                         }
                     }
                 },
                 new SkillBranchDef
                 {
-                    branchName = "GAŁĄŹ OBSŁUGI I MAGAZYNKA",
+                    branchName = "KARABIN",
                     nodes =
                     {
                         new SkillNodeDef
                         {
-                            id = "gun_reload", title = "Szybkość przeładowania", description = "-6% czasu przeładowania pistoletu i karabinu.",
-                            getLevel = () => PlayerProgression.FirearmReloadSkillLevel, maxLevel = PlayerProgression.MaxSectorTierLevel,
-                            getBonusText = () => $"-{PlayerProgression.FirearmReloadSkillLevel * 6}% czasu",
-                            tryUpgrade = () => PlayerProgression.TryUpgradeFirearmReloadSkill(1)
+                            id = "rifle_dmg", title = "Obrażenia karabinu", description = "+6% obrażeń każdego strzału z karabinu.",
+                            getLevel = () => PlayerProgression.RifleDamageSkillLevel, maxLevel = PlayerProgression.MaxSectorTierLevel,
+                            getBonusText = () => $"+{PlayerProgression.RifleDamageSkillLevel * 6}% DMG karabinu",
+                            tryUpgrade = () => PlayerProgression.TryUpgradeRifleDamageSkill(1)
                         },
                         new SkillNodeDef
                         {
-                            id = "gun_mag", title = "Pojemność magazynka", description = "+1 dodatkowy nabój w magazynku na poziom.",
-                            requiredPrevId = "gun_reload", requiredPrevTitle = "Szybkość przeładowania",
-                            getLevel = () => PlayerProgression.FirearmMagSkillLevel, maxLevel = PlayerProgression.MaxSectorTierLevel,
-                            getBonusText = () => $"+{PlayerProgression.GetFirearmMagSkillBonus()} nabojów",
-                            tryUpgrade = () => PlayerProgression.TryUpgradeFirearmMagSkill(1)
+                            id = "rifle_recoil", title = "Kontrola odrzutu karabinu", description = "-7% odrzutu karabinu przy ogniu ciągłym.",
+                            requiredPrevId = "rifle_dmg", requiredPrevTitle = "Obrażenia karabinu",
+                            getLevel = () => PlayerProgression.RifleRecoilSkillLevel, maxLevel = PlayerProgression.MaxSectorTierLevel,
+                            getBonusText = () => $"-{PlayerProgression.RifleRecoilSkillLevel * 7}% odrzutu",
+                            tryUpgrade = () => PlayerProgression.TryUpgradeRifleRecoilSkill(1)
+                        },
+                        new SkillNodeDef
+                        {
+                            id = "rifle_mag_reload", title = "Magazynek i przeładowanie karabinu", description = "+2 naboje w magazynku oraz -5% czasu przeładowania.",
+                            requiredPrevId = "rifle_recoil", requiredPrevTitle = "Kontrola odrzutu karabinu",
+                            getLevel = () => PlayerProgression.RifleMagReloadSkillLevel, maxLevel = PlayerProgression.MaxSectorTierLevel,
+                            getBonusText = () => $"+{PlayerProgression.RifleMagReloadSkillLevel * 2} nab. | -{PlayerProgression.RifleMagReloadSkillLevel * 5}% czasu",
+                            tryUpgrade = () => PlayerProgression.TryUpgradeRifleMagReloadSkill(1)
                         }
                     }
                 }

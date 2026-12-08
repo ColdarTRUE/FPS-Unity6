@@ -58,10 +58,13 @@ namespace FPS.Systems
         private float _gaitPhase;
         private float _idlePhase;
         private float _smoothedSpeed;
+        private Vector3 _smoothedLocalVel;
         private float _sprintBlend;
         private float _airBlend;
         private bool _wasGrounded = true;
+        private float _takeoffTimer;
         private float _landSquashTimer;
+        private float _smoothedVerticalVel;
 
         private float _meleeSwingTimer;
         private const float MeleeSwingDuration = 0.36f;
@@ -261,65 +264,101 @@ namespace FPS.Systems
             if (dt <= 0f)
                 return;
 
-            // 1. Odczyt stanu ruchu (Idle / Walk / Sprint / Jump / Fall / Land)
+            // 1. Odczyt stanu ruchu (Idle / Walk / Sprint / Strafe / Jump Takeoff / Apex / Fall / Soft Landing)
             Vector3 vel = characterController != null ? characterController.velocity : Vector3.zero;
+            Vector3 localVel = transform.InverseTransformDirection(vel);
+            _smoothedLocalVel = Vector3.Lerp(_smoothedLocalVel, localVel, dt * 11f);
+            _smoothedVerticalVel = Mathf.Lerp(_smoothedVerticalVel, vel.y, dt * 14f);
+
             float horizSpeed = new Vector3(vel.x, 0f, vel.z).magnitude;
             bool isGrounded = characterController == null || characterController.isGrounded;
-            bool isSprinting = starterInputs != null && starterInputs.sprint && horizSpeed > 3.8f && isGrounded;
+            bool isSprinting = starterInputs != null && starterInputs.sprint && horizSpeed > 3.6f && isGrounded;
 
+            // Wykrycie wybicia (takeoff) oraz lądowania (soft landing)
+            if (_wasGrounded && !isGrounded && vel.y > 0.8f)
+                _takeoffTimer = 0.22f;
             if (!_wasGrounded && isGrounded)
-                _landSquashTimer = 0.18f;
+                _landSquashTimer = 0.24f;
             _wasGrounded = isGrounded;
 
+            if (_takeoffTimer > 0f) _takeoffTimer = Mathf.Max(0f, _takeoffTimer - dt);
             if (_landSquashTimer > 0f) _landSquashTimer = Mathf.Max(0f, _landSquashTimer - dt);
             if (_meleeSwingTimer > 0f) _meleeSwingTimer = Mathf.Max(0f, _meleeSwingTimer - dt);
             if (_fireRecoilTimer > 0f) _fireRecoilTimer = Mathf.Max(0f, _fireRecoilTimer - dt);
 
             _smoothedSpeed = Mathf.Lerp(_smoothedSpeed, horizSpeed, dt * blendSpeed);
-            _sprintBlend = Mathf.Lerp(_sprintBlend, isSprinting ? 1f : 0f, dt * 8f);
+            _sprintBlend = Mathf.Lerp(_sprintBlend, isSprinting ? 1f : 0f, dt * 7.5f);
             _airBlend = Mathf.Lerp(_airBlend, isGrounded ? 0f : 1f, dt * 10f);
 
-            float moveFactor = Mathf.Clamp01(_smoothedSpeed / 4.2f);
-            float gaitFreq = Mathf.Lerp(6.2f, 11.5f, _sprintBlend);
-            _gaitPhase += dt * gaitFreq * Mathf.Max(0.15f, moveFactor);
-            _idlePhase += dt * 2.1f;
+            float moveFactor = Mathf.Clamp01(_smoothedSpeed / 4.4f);
+            float strafeRatio = Mathf.Clamp(_smoothedLocalVel.x / 4.5f, -1f, 1f);
+            float backRatio = _smoothedLocalVel.z < -0.35f ? -1f : 1f;
 
-            // 2. Animacja dolnej części ciała (Pelvis + LeftLeg + RightLeg)
+            float gaitFreq = Mathf.Lerp(6.8f, 11.2f, _sprintBlend);
+            _gaitPhase += dt * gaitFreq * Mathf.Max(0.12f, moveFactor) * backRatio;
+            _idlePhase += dt * 2.0f;
+
+            // 2. Animacja dolnej części ciała (Pelvis + LeftLeg + RightLeg) z płynnym chodem, sprintem i 3-fazowym skokiem
             float stride = Mathf.Sin(_gaitPhase);
-            float legAngleAmp = Mathf.Lerp(26f, 46f, _sprintBlend) * moveFactor * (1f - _airBlend);
-            float bobY = Mathf.Abs(Mathf.Cos(_gaitPhase)) * Mathf.Lerp(0.035f, 0.075f, _sprintBlend) * moveFactor * (1f - _airBlend);
-            float idleBreath = Mathf.Sin(_idlePhase) * 0.012f * (1f - moveFactor);
-            float landDip = _landSquashTimer > 0f ? -Mathf.Sin((_landSquashTimer / 0.18f) * Mathf.PI) * 0.11f : 0f;
+            float strideCos = Mathf.Cos(_gaitPhase);
+            float groundWeight = 1f - _airBlend;
 
-            Vector3 targetPelvisPos = _pelvisBasePos + new Vector3(0f, bobY + idleBreath + landDip, 0f);
-            _pelvis.localPosition = Vector3.Lerp(_pelvis.localPosition, targetPelvisPos, dt * 16f);
+            float legAngleAmp = Mathf.Lerp(24f, 44f, _sprintBlend) * moveFactor * groundWeight;
+            float bobY = Mathf.Abs(strideCos) * Mathf.Lerp(0.032f, 0.068f, _sprintBlend) * moveFactor * groundWeight;
+            float pelvisSideSway = stride * Mathf.Lerp(0.014f, 0.026f, _sprintBlend) * moveFactor * groundWeight;
+            float idleBreath = Mathf.Sin(_idlePhase) * 0.011f * (1f - moveFactor) * groundWeight;
+
+            // Miękka amortyzacja lądowania (ugięcie bioder i lekki przysiad po kontakcie z ziemią)
+            float landNorm = _landSquashTimer > 0f ? Mathf.Sin((_landSquashTimer / 0.24f) * Mathf.PI) : 0f;
+            float landDip = -landNorm * 0.135f;
+            float takeoffLift = _takeoffTimer > 0f ? Mathf.Sin((_takeoffTimer / 0.22f) * Mathf.PI) * 0.045f : 0f;
+
+            Vector3 targetPelvisPos = _pelvisBasePos + new Vector3(pelvisSideSway, bobY + idleBreath + landDip + takeoffLift, 0f);
+            _pelvis.localPosition = Vector3.Lerp(_pelvis.localPosition, targetPelvisPos, dt * 15f);
+
+            // Lekkie kołysanie bioder przy chodzie/sprincie + pochylenie przy strafe
+            float pelvisYaw = -stride * Mathf.Lerp(3.5f, 7.5f, _sprintBlend) * moveFactor * groundWeight;
+            float pelvisRoll = -strafeRatio * 6.5f * groundWeight;
+            _pelvis.localRotation = Quaternion.Slerp(_pelvis.localRotation, _pelvisBaseRot * Quaternion.Euler(landNorm * 8f, pelvisYaw, pelvisRoll), dt * 14f);
 
             float leftLegX = stride * legAngleAmp;
             float rightLegX = -stride * legAngleAmp;
+            float leftLegZ = -strafeRatio * 8f * groundWeight - landNorm * 6f;
+            float rightLegZ = -strafeRatio * 8f * groundWeight + landNorm * 6f;
 
-            // Jump / Fall: charakterystyczne podkulenie jednej nogi i wyprostowanie drugiej w powietrzu
-            if (_airBlend > 0.02f)
+            // Wyraźne fazy skoku w locie:
+            // - Wybicie / wznoszenie (vel.y > 1.0): wykroczna noga uniesiona w przód, zakroczna odepchnięta w tył
+            // - Szczyt / opadanie (vel.y <= 1.0): obie nogi naturalnie przygotowane do amortyzacji lądowania
+            if (_airBlend > 0.01f)
             {
-                float jumpBias = vel.y > 0.5f ? -26f : 14f;
-                leftLegX = Mathf.Lerp(leftLegX, jumpBias - 14f, _airBlend);
-                rightLegX = Mathf.Lerp(rightLegX, jumpBias + 18f, _airBlend);
+                float riseFactor = Mathf.Clamp01((_smoothedVerticalVel + 1.5f) / 6.0f); // 1 = wznoszenie, 0 = opadanie
+                float airLeftX = Mathf.Lerp(-12f, -34f, riseFactor);
+                float airRightX = Mathf.Lerp(10f, 26f, riseFactor);
+                leftLegX = Mathf.Lerp(leftLegX, airLeftX, _airBlend);
+                rightLegX = Mathf.Lerp(rightLegX, airRightX, _airBlend);
+                leftLegZ = Mathf.Lerp(leftLegZ, -6f, _airBlend);
+                rightLegZ = Mathf.Lerp(rightLegZ, 6f, _airBlend);
             }
 
             if (_leftLeg != null)
-                _leftLeg.localRotation = Quaternion.Slerp(_leftLeg.localRotation, _leftLegBaseRot * Quaternion.Euler(leftLegX, 0f, 0f), dt * 16f);
+                _leftLeg.localRotation = Quaternion.Slerp(_leftLeg.localRotation, _leftLegBaseRot * Quaternion.Euler(leftLegX, 0f, leftLegZ), dt * 15f);
             if (_rightLeg != null)
-                _rightLeg.localRotation = Quaternion.Slerp(_rightLeg.localRotation, _rightLegBaseRot * Quaternion.Euler(rightLegX, 0f, 0f), dt * 16f);
+                _rightLeg.localRotation = Quaternion.Slerp(_rightLeg.localRotation, _rightLegBaseRot * Quaternion.Euler(rightLegX, 0f, rightLegZ), dt * 15f);
 
             // 3. Animacja górnej części ciała (Torso, Head, LeftArm, RightArm)
             //    Wyrównanie kierunku patrzenia i celowania w TPS z celownikiem kamery
             ComputeCrosshairAimAngles(dt);
 
-            float torsoPitch = Mathf.Lerp(2f, 14f, _sprintBlend) * moveFactor + (_airBlend * 6f) + (_smoothedAimPitch * 0.45f);
-            float torsoYaw = -stride * Mathf.Lerp(4f, 9f, _sprintBlend) * moveFactor * (1f - _airBlend) + _smoothedAimYaw;
-            float torsoRoll = 0f;
+            float sprintLean = Mathf.Lerp(2.5f, 15.5f, _sprintBlend) * moveFactor * groundWeight;
+            float airLean = Mathf.Lerp(10f, -5f, Mathf.Clamp01((_smoothedVerticalVel + 2f) / 7f)) * _airBlend;
+            float landLean = landNorm * 12f;
 
-            Vector3 leftArmEuler = new Vector3(-stride * Mathf.Lerp(18f, 38f, _sprintBlend) * moveFactor, 0f, 4f);
-            Vector3 rightArmEuler = new Vector3(stride * Mathf.Lerp(18f, 38f, _sprintBlend) * moveFactor, 0f, -4f);
+            float torsoPitch = sprintLean + airLean + landLean + (_smoothedAimPitch * 0.45f);
+            float torsoYaw = -stride * Mathf.Lerp(4.5f, 10.5f, _sprintBlend) * moveFactor * groundWeight + _smoothedAimYaw;
+            float torsoRoll = -strafeRatio * 5.5f * groundWeight;
+
+            Vector3 leftArmEuler = new Vector3(-stride * Mathf.Lerp(20f, 42f, _sprintBlend) * moveFactor * groundWeight, 0f, 5f);
+            Vector3 rightArmEuler = new Vector3(stride * Mathf.Lerp(20f, 42f, _sprintBlend) * moveFactor * groundWeight, 0f, -5f);
 
             bool isReloading = weaponController != null && weaponController.IsReloading;
             bool isFirearm = _currentSlotType == HotbarSlotType.PrimaryWeapon || _currentSlotType == HotbarSlotType.SecondaryWeapon;
@@ -386,11 +425,19 @@ namespace FPS.Systems
                 leftArmEuler = new Vector3(-12f - stride * 18f * moveFactor, 6f, 8f);
             }
 
-            // Lekkie uniesienie rąk w skoku (jeśli nie celujemy ani nie przeładowujemy)
-            if (_airBlend > 0.05f && !isReloading && !isFirearm && _meleeSwingTimer <= 0f)
+            // Naturalny balans rąk w skoku / opadaniu oraz przy amortyzacji lądowania (jeśli nie celujemy ani nie przeładowujemy)
+            if (_airBlend > 0.04f && !isReloading && !isFirearm && _meleeSwingTimer <= 0f)
             {
-                leftArmEuler.x = Mathf.Lerp(leftArmEuler.x, -48f, _airBlend);
-                rightArmEuler.x = Mathf.Lerp(rightArmEuler.x, -42f, _airBlend);
+                float fallOpen = Mathf.Clamp01((-vel.y + 1f) / 6f);
+                leftArmEuler.x = Mathf.Lerp(leftArmEuler.x, -36f - 18f * fallOpen, _airBlend);
+                leftArmEuler.z = Mathf.Lerp(leftArmEuler.z, 18f + 12f * fallOpen, _airBlend);
+                rightArmEuler.x = Mathf.Lerp(rightArmEuler.x, -32f - 14f * fallOpen, _airBlend);
+                rightArmEuler.z = Mathf.Lerp(rightArmEuler.z, -16f - 10f * fallOpen, _airBlend);
+            }
+            else if (landNorm > 0.02f && !isReloading && !isFirearm && _meleeSwingTimer <= 0f)
+            {
+                leftArmEuler.z += landNorm * 14f;
+                rightArmEuler.z -= landNorm * 14f;
             }
 
             if (_torso != null)
