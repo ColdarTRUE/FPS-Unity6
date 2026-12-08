@@ -1144,7 +1144,7 @@ public class WeaponController : MonoBehaviour
 
         currentAmmoType = weaponData.ammoType;
         magazineCapacity = Mathf.Max(1, weaponData.magazineCapacity + _bonusMagazineCapacity + gunsmithMagBonus);
-        reloadDuration = Mathf.Max(0.25f, weaponData.reloadTime * _reloadTimeMultiplier * gunsmithReloadScale);
+        reloadDuration = Mathf.Max(0.25f, weaponData.reloadTime * _reloadTimeMultiplier * gunsmithReloadScale * customBonuses.reloadTimeMultiplier);
 
         if (refillMag)
             CurrentAmmoInMag = magazineCapacity;
@@ -1175,9 +1175,10 @@ public class WeaponController : MonoBehaviour
         _gunsmithMeleeApplied = true;
         GunsmithWeaponId meleeId = IsUsingKatana ? GunsmithWeaponId.Katana : GunsmithWeaponId.Bat;
         GunsmithWeaponComputedStats meleeStats = GunsmithProgression.ComputeWeaponStats(meleeId);
+        CustomizationComputedBonuses customMelee = CharacterCustomizationProgression.ComputeActiveBonuses();
         float baseDmgRef = 32f;
-        float dmgBonus = (meleeStats.damage - baseDmgRef) + PlayerProgression.GetMeleeDamageSkillBonus();
-        float speedMult = Mathf.Max(0.5f, (meleeStats.attackSpeedOrFireRate / 1.82f) * PlayerProgression.GetMeleeSpeedSkillMultiplier());
+        float dmgBonus = (meleeStats.damage - baseDmgRef) + PlayerProgression.GetMeleeDamageSkillBonus() + customMelee.meleeDamageBonus;
+        float speedMult = Mathf.Max(0.5f, (meleeStats.attackSpeedOrFireRate / 1.82f) * PlayerProgression.GetMeleeSpeedSkillMultiplier() * customMelee.meleeSpeedMultiplier);
 
         meleeDamage += dmgBonus;
         if (IsUsingKatana)

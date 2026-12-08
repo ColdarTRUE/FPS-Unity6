@@ -17,6 +17,8 @@ namespace FPS.Systems
         private Transform _pelvis;
         private Transform _leftLeg;
         private Transform _rightLeg;
+        private Transform _leftArm;
+        private Transform _rightArm;
         private readonly List<GameObject> _spawnedParts = new List<GameObject>();
 
         private void Awake()
@@ -45,6 +47,8 @@ namespace FPS.Systems
                     case "Pelvis":   _pelvis = t; break;
                     case "LeftLeg":  _leftLeg = t; break;
                     case "RightLeg": _rightLeg = t; break;
+                    case "LeftArm":  _leftArm = t; break;
+                    case "RightArm": _rightArm = t; break;
                 }
             }
         }
@@ -60,11 +64,13 @@ namespace FPS.Systems
             string torsoId = CharacterCustomizationProgression.GetEquippedId(CustomizationSlot.Torso);
             string pantsId = CharacterCustomizationProgression.GetEquippedId(CustomizationSlot.Pants);
             string bootsId = CharacterCustomizationProgression.GetEquippedId(CustomizationSlot.Boots);
+            string glovesId = CharacterCustomizationProgression.GetEquippedId(CustomizationSlot.Gloves);
 
             BuildHat(hatId);
             BuildTorso(torsoId);
             BuildPants(pantsId);
             BuildBoots(bootsId);
+            BuildGloves(glovesId);
 
             // Synchronizujemy tryb cieni FPP/TPS po przebudowie dodatków
             PlayerThirdPersonAnimator tpp = GetComponent<PlayerThirdPersonAnimator>();
@@ -217,6 +223,92 @@ namespace FPS.Systems
                     AddPart(leg, "SpringSole", new Vector3(0f, -0.872f, 0.055f), new Vector3(0.186f, 0.032f, 0.296f), Vector3.zero, springAccent);
                 }
             }
+        }
+
+        private void BuildGloves(string glovesId)
+        {
+            if (glovesId == "gloves_default")
+                return;
+
+            if (glovesId == "gloves_tactical")
+            {
+                Material kevlar = MakeUrpMat(new Color(0.18f, 0.22f, 0.16f, 1f), 0.65f, 0.15f);
+                Material strap = MakeUrpMat(new Color(0.11f, 0.12f, 0.13f, 1f), 0.50f, 0.45f);
+                foreach (Transform arm in new[] { _leftArm, _rightArm })
+                {
+                    if (arm == null) continue;
+                    // Rękawica taktyczna ściśle obejmująca dłoń i nadgarstek (koniec ramienia y ~ -0.52..-0.68)
+                    AddPart(arm, "TacGloveHand", new Vector3(0f, -0.58f, 0.01f), new Vector3(0.132f, 0.17f, 0.132f), Vector3.zero, kevlar);
+                    AddPart(arm, "TacGloveCuff", new Vector3(0f, -0.47f, 0.01f), new Vector3(0.138f, 0.055f, 0.138f), Vector3.zero, strap);
+                }
+            }
+            else if (glovesId == "gloves_reinforced")
+            {
+                Material steelGlove = MakeUrpMat(new Color(0.16f, 0.18f, 0.23f, 1f), 0.34f, 0.80f);
+                Material knuckleGold = MakeUrpMat(new Color(0.92f, 0.66f, 0.18f, 1f), 0.26f, 0.88f);
+                foreach (Transform arm in new[] { _leftArm, _rightArm })
+                {
+                    if (arm == null) continue;
+                    AddPart(arm, "CombatGloveHand", new Vector3(0f, -0.58f, 0.01f), new Vector3(0.136f, 0.18f, 0.136f), Vector3.zero, steelGlove);
+                    AddPart(arm, "CombatKnuckles", new Vector3(0f, -0.60f, 0.072f), new Vector3(0.126f, 0.055f, 0.025f), Vector3.zero, knuckleGold);
+                    AddPart(arm, "CombatWristGuard", new Vector3(0f, -0.46f, 0.01f), new Vector3(0.142f, 0.068f, 0.142f), Vector3.zero, steelGlove);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Nakłada wybrane rękawiczki bezpośrednio na dłoń/przedramię FPP (broń, pałka, katana) — zero lewitacji i zero podwójnych cieni.
+        /// </summary>
+        public static void ApplyGlovesToFppArm(GameObject fppArmRoot)
+        {
+            if (fppArmRoot == null)
+                return;
+
+            string glovesId = CharacterCustomizationProgression.GetEquippedId(CustomizationSlot.Gloves);
+            if (glovesId == "gloves_default")
+                return;
+
+            bool isReinforced = glovesId == "gloves_reinforced";
+            Color gloveMainCol = isReinforced ? new Color(0.16f, 0.18f, 0.23f, 1f) : new Color(0.20f, 0.25f, 0.18f, 1f);
+            Color gloveTrimCol = isReinforced ? new Color(0.92f, 0.66f, 0.18f, 1f) : new Color(0.11f, 0.12f, 0.13f, 1f);
+
+            Material mainMat = MakeUrpMat(gloveMainCol, isReinforced ? 0.34f : 0.65f, isReinforced ? 0.78f : 0.15f);
+            Material trimMat = MakeUrpMat(gloveTrimCol, isReinforced ? 0.26f : 0.50f, isReinforced ? 0.85f : 0.45f);
+
+            foreach (Renderer r in fppArmRoot.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r == null || r.sharedMaterials == null) continue;
+                Material[] mats = r.sharedMaterials;
+                bool changed = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    if (mats[i] == null) continue;
+                    string n = mats[i].name;
+                    if (n.Contains("PlayerSkin"))
+                    {
+                        mats[i] = mainMat;
+                        changed = true;
+                    }
+                    else if (n.Contains("PlayerGear"))
+                    {
+                        mats[i] = trimMat;
+                        changed = true;
+                    }
+                }
+                if (changed)
+                    r.materials = mats;
+            }
+        }
+
+        /// <summary>
+        /// Zwraca kolor dłoni FPP dla proceduralnej ręki podczas bandażowania (apteczka).
+        /// </summary>
+        public static Color GetFppHandGloveColor()
+        {
+            string glovesId = CharacterCustomizationProgression.GetEquippedId(CustomizationSlot.Gloves);
+            if (glovesId == "gloves_tactical") return new Color(0.20f, 0.25f, 0.18f, 1f);
+            if (glovesId == "gloves_reinforced") return new Color(0.16f, 0.18f, 0.23f, 1f);
+            return new Color(0.84f, 0.68f, 0.56f, 1f);
         }
 
         private void AddPart(Transform parent, string partName, Vector3 localPos, Vector3 localScale, Vector3 localEuler, Material mat)

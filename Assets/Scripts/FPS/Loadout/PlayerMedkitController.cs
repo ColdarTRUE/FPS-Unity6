@@ -333,6 +333,7 @@ namespace FPS.Systems
             Shader urpLit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Universal Render Pipeline/Simple Lit");
             Material sleeveMat = new Material(urpLit) { color = new Color(0.16f, 0.20f, 0.24f, 1f) };
             Material skinMat = new Material(urpLit) { color = new Color(0.84f, 0.68f, 0.56f, 1f) };
+            Material handGloveMat = new Material(urpLit) { color = PlayerCustomizationVisuals.GetFppHandGloveColor() };
             Material wrapMat = new Material(urpLit) { color = new Color(0.96f, 0.95f, 0.90f, 1f) };
 
             GameObject forearmObj = new GameObject("FPP_LeftForearm_BandageTarget");
@@ -343,7 +344,7 @@ namespace FPS.Systems
 
             CreateNoShadowBox(_fppLeftForearm, "Sleeve", new Vector3(-0.14f, 0f, 0f), new Vector3(0.24f, 0.068f, 0.068f), sleeveMat);
             CreateNoShadowBox(_fppLeftForearm, "WristSkin", new Vector3(0.05f, 0f, 0f), new Vector3(0.14f, 0.056f, 0.056f), skinMat);
-            CreateNoShadowBox(_fppLeftForearm, "Hand", new Vector3(0.145f, 0f, 0f), new Vector3(0.075f, 0.052f, 0.064f), skinMat);
+            CreateNoShadowBox(_fppLeftForearm, "Hand", new Vector3(0.145f, 0f, 0f), new Vector3(0.075f, 0.052f, 0.064f), handGloveMat);
 
             // 4 pierścienie opatrunku pojawiające się progresywnie podczas owijania bandażem
             _fppWrapRings = new Transform[4];

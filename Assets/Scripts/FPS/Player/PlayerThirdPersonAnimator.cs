@@ -553,7 +553,7 @@ namespace FPS.Systems
                     float rawX = _mainCam.transform.eulerAngles.x;
                     downLookPitch = rawX > 180f ? rawX - 360f : rawX;
                 }
-                bool shouldHideTorso = downLookPitch > 36f;
+                bool shouldHideTorso = downLookPitch > 22f;
                 if (shouldHideTorso != _fppTorsoHiddenByDownLook)
                 {
                     _fppTorsoHiddenByDownLook = shouldHideTorso;
@@ -566,8 +566,8 @@ namespace FPS.Systems
                 ApplyShadowMode(gameObject);
             }
 
-            float downFactor = isLocalFirstPersonShadowOnly ? Mathf.Clamp01((downLookPitch - 15f) / 45f) : 0f;
-            float fppBackOffset = isLocalFirstPersonShadowOnly ? Mathf.Lerp(-0.18f, -0.34f, downFactor) : 0f;
+            float downFactor = isLocalFirstPersonShadowOnly ? Mathf.Clamp01((downLookPitch - 10f) / 40f) : 0f;
+            float fppBackOffset = isLocalFirstPersonShadowOnly ? Mathf.Lerp(-0.20f, -0.38f, downFactor) : 0f;
             Vector3 targetPelvisPos = _pelvisBasePos + new Vector3(
                 pelvisSideSway,
                 stepBounceY + idleBreath + pelvisSpringY,

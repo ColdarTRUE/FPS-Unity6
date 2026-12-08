@@ -275,6 +275,9 @@ namespace FPS.Systems
                     foreach (Collider col in arm.GetComponentsInChildren<Collider>(true))
                         Destroy(col);
 
+                    // Nakładamy wybrane rękawiczki z Customizacji na prawą dłoń FPP
+                    PlayerCustomizationVisuals.ApplyGlovesToFppArm(arm);
+
                     // Dla Karabinu podpinamy drugą (lewą) dłoń i przedramię na chwycie przednim / łożu (chwyt dwuręczny FPP)
                     if (data.slotType == HotbarSlotType.PrimaryWeapon)
                     {
@@ -286,6 +289,8 @@ namespace FPS.Systems
 
                         foreach (Collider col in leftArm.GetComponentsInChildren<Collider>(true))
                             Destroy(col);
+
+                        PlayerCustomizationVisuals.ApplyGlovesToFppArm(leftArm);
                     }
                 }
 

@@ -26,11 +26,23 @@ namespace FPS.Systems.UI
         private PlayerCustomizationVisuals _previewVisuals;
 
         private bool _isDragging;
-        private float _previewYaw = 155f;
+        private float _previewYaw = 160f;
+        private float _idleTime;
+        private Transform _prevPelvis;
+        private Vector3 _prevPelvisBasePos;
+        private Transform _prevTorso;
+        private Quaternion _prevTorsoBaseRot;
+        private Transform _prevHead;
+        private Quaternion _prevHeadBaseRot;
+        private Transform _prevLeftArm;
+        private Quaternion _prevLeftArmBaseRot;
+        private Transform _prevRightArm;
+        private Quaternion _prevRightArmBaseRot;
 
         private readonly Dictionary<CustomizationSlot, Button> _slotButtons = new Dictionary<CustomizationSlot, Button>();
         private readonly List<GameObject> _itemCards = new List<GameObject>();
         private Transform _cardsContainer;
+        private TMP_Text _skillPointsLabel;
         private TMP_Text _activeBonusesText;
         private TMP_Text _categoryHeaderText;
 
@@ -39,12 +51,14 @@ namespace FPS.Systems.UI
             EnsureBuilt();
             if (_previewStageRoot != null) _previewStageRoot.SetActive(true);
             CharacterCustomizationProgression.OnCustomizationChanged += RefreshAll;
+            PlayerProgression.OnProgressionChanged += RefreshAll;
             RefreshAll();
         }
 
         private void OnDisable()
         {
             CharacterCustomizationProgression.OnCustomizationChanged -= RefreshAll;
+            PlayerProgression.OnProgressionChanged -= RefreshAll;
             if (_previewStageRoot != null) _previewStageRoot.SetActive(false);
         }
 
@@ -61,9 +75,40 @@ namespace FPS.Systems.UI
         private void Update()
         {
             if (_previewPivot == null) return;
+            float dt = Time.unscaledDeltaTime;
             if (!_isDragging)
-                _previewYaw += Time.unscaledDeltaTime * 18f;
+                _previewYaw += dt * 14f;
             _previewPivot.localRotation = Quaternion.Euler(0f, _previewYaw, 0f);
+
+            UpdatePreviewIdleAnimation(dt);
+        }
+
+        private void UpdatePreviewIdleAnimation(float dt)
+        {
+            _idleTime += dt;
+            float breath = Mathf.Sin(_idleTime * 2.1f);
+            float sway = Mathf.Sin(_idleTime * 1.05f);
+
+            if (_prevPelvis != null)
+                _prevPelvis.localPosition = _prevPelvisBasePos + new Vector3(sway * 0.008f, breath * 0.012f, 0f);
+
+            if (_prevTorso != null)
+                _prevTorso.localRotation = _prevTorsoBaseRot * Quaternion.Euler(breath * 1.4f, sway * 2.2f, sway * 1.4f);
+
+            // Spokojne, naturalne rozglądanie się postaci na boki w podglądzie
+            if (_prevHead != null)
+            {
+                float lookYaw = Mathf.Sin(_idleTime * 0.65f) * 18f + Mathf.Sin(_idleTime * 1.35f) * 5f;
+                float lookPitch = Mathf.Sin(_idleTime * 0.90f) * 4.0f - 1.0f;
+                float lookRoll = Mathf.Sin(_idleTime * 0.50f) * 2.5f;
+                _prevHead.localRotation = _prevHeadBaseRot * Quaternion.Euler(lookPitch, lookYaw, lookRoll);
+            }
+
+            if (_prevLeftArm != null)
+                _prevLeftArm.localRotation = _prevLeftArmBaseRot * Quaternion.Euler(breath * 2.2f, 0f, 3.5f + breath * 1.2f);
+
+            if (_prevRightArm != null)
+                _prevRightArm.localRotation = _prevRightArmBaseRot * Quaternion.Euler(-breath * 2.0f, 0f, -3.5f - breath * 1.2f);
         }
 
         public void OnPreviewDrag(Vector2 delta)
@@ -98,20 +143,21 @@ namespace FPS.Systems.UI
 
             GameObject camGo = new GameObject("CustomizationPreviewCam");
             camGo.transform.SetParent(_previewStageRoot.transform, false);
-            camGo.transform.localPosition = new Vector3(0f, 1.05f, -2.55f);
-            camGo.transform.LookAt(_previewPivot.position + new Vector3(0f, 0.92f, 0f));
+            // Oddalona kamera obejmująca całą sylwetkę od czapki po buty z zapasem marginesu
+            camGo.transform.localPosition = new Vector3(0f, 1.00f, -3.65f);
+            camGo.transform.LookAt(_previewPivot.position + new Vector3(0f, 0.94f, 0f));
 
             Camera cam = camGo.AddComponent<Camera>();
             cam.targetTexture = _previewRT;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.06f, 0.08f, 0.12f, 1f);
-            cam.fieldOfView = 36f;
+            cam.fieldOfView = 34f;
             cam.nearClipPlane = 0.1f;
             cam.farClipPlane = 20f;
 
-            CreateLight("Key", new Vector3(1.6f, 2.5f, -2.0f), new Color(1f, 0.94f, 0.84f), 5.0f);
-            CreateLight("Rim", new Vector3(-1.8f, 1.6f, 1.8f), new Color(0.42f, 0.74f, 1f), 3.6f);
-            CreateLight("Fill", new Vector3(0f, 0.5f, -1.6f), new Color(0.75f, 0.82f, 0.92f), 2.0f);
+            CreateLight("Key", new Vector3(1.8f, 2.6f, -2.4f), new Color(1f, 0.94f, 0.84f), 5.4f);
+            CreateLight("Rim", new Vector3(-2.0f, 1.8f, 2.0f), new Color(0.42f, 0.74f, 1f), 3.8f);
+            CreateLight("Fill", new Vector3(0f, 0.4f, -2.0f), new Color(0.75f, 0.82f, 0.92f), 2.2f);
 
             if (playerPreviewPrefab != null)
             {
@@ -123,6 +169,18 @@ namespace FPS.Systems.UI
 
                 foreach (Collider c in _previewCharacterObj.GetComponentsInChildren<Collider>(true))
                     Destroy(c);
+
+                foreach (Transform t in _previewCharacterObj.GetComponentsInChildren<Transform>(true))
+                {
+                    switch (t.name)
+                    {
+                        case "Pelvis":   _prevPelvis = t; _prevPelvisBasePos = t.localPosition; break;
+                        case "Torso":    _prevTorso = t; _prevTorsoBaseRot = t.localRotation; break;
+                        case "Head":     _prevHead = t; _prevHeadBaseRot = t.localRotation; break;
+                        case "LeftArm":  _prevLeftArm = t; _prevLeftArmBaseRot = t.localRotation; break;
+                        case "RightArm": _prevRightArm = t; _prevRightArmBaseRot = t.localRotation; break;
+                    }
+                }
 
                 _previewVisuals = _previewCharacterObj.GetComponent<PlayerCustomizationVisuals>();
                 if (_previewVisuals == null)
@@ -159,6 +217,10 @@ namespace FPS.Systems.UI
 
             CreateText("Title", topBar.transform, "<b>CUSTOMIZACJA POSTACI</b>  <size=66%><color=#94A3B8>WYGLĄD I BONUSY</color></size>", 28, TextAlignmentOptions.Left,
                 new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(28f, 0f), new Vector2(640f, 56f));
+
+            _skillPointsLabel = CreateText("SkillPointsLabel", topBar.transform, "PKT UMIEJĘTNOŚCI: 0", 20, TextAlignmentOptions.Right,
+                new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-210f, 0f), new Vector2(320f, 50f));
+            _skillPointsLabel.color = new Color(1f, 0.85f, 0.30f);
 
             Button backBtn = CreateButton("BackButton", topBar.transform, "POWRÓT", new Color(0.34f, 0.16f, 0.16f, 1f),
                 new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-24f, 0f), new Vector2(160f, 48f));
@@ -217,11 +279,13 @@ namespace FPS.Systems.UI
             hlg.childForceExpandWidth = true;
             hlg.childForceExpandHeight = true;
 
-            foreach (CustomizationSlot slot in new[] { CustomizationSlot.Hat, CustomizationSlot.Torso, CustomizationSlot.Pants, CustomizationSlot.Boots })
+            foreach (CustomizationSlot slot in new[] { CustomizationSlot.Hat, CustomizationSlot.Torso, CustomizationSlot.Pants, CustomizationSlot.Boots, CustomizationSlot.Gloves })
             {
                 CustomizationSlot captured = slot;
                 Button btn = CreateButton("Cat_" + slot, tabsBar.transform, CharacterCustomizationProgression.GetSlotDisplayName(slot),
                     new Color(0.14f, 0.18f, 0.25f, 1f), Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+                TMP_Text btnTxt = btn.GetComponentInChildren<TMP_Text>(true);
+                if (btnTxt != null) btnTxt.fontSize = 14f;
                 btn.onClick.AddListener(() => SelectSlot(captured));
                 _slotButtons[slot] = btn;
             }
@@ -253,6 +317,9 @@ namespace FPS.Systems.UI
         {
             if (!_uiBuilt) return;
 
+            if (_skillPointsLabel != null)
+                _skillPointsLabel.text = $"PKT UMIEJĘTNOŚCI: <b>{PlayerProgression.SkillPoints}</b>";
+
             if (_previewVisuals != null)
                 _previewVisuals.ApplyFromProgression();
 
@@ -279,10 +346,13 @@ namespace FPS.Systems.UI
             string equippedId = CharacterCustomizationProgression.GetEquippedId(_selectedSlot);
             List<CustomizationItemDef> items = CharacterCustomizationProgression.GetItemsForSlot(_selectedSlot);
 
+            int points = PlayerProgression.SkillPoints;
             for (int i = 0; i < items.Count; i++)
             {
                 CustomizationItemDef item = items[i];
-                bool isEquipped = item.id == equippedId;
+                bool isUnlocked = CharacterCustomizationProgression.IsUnlocked(item.id);
+                bool isEquipped = isUnlocked && item.id == equippedId;
+                bool canAfford = points >= item.skillPointCost;
 
                 GameObject card = new GameObject("Card_" + item.id, typeof(RectTransform));
                 card.transform.SetParent(_cardsContainer, false);
@@ -290,27 +360,36 @@ namespace FPS.Systems.UI
                 le.preferredHeight = 122f;
                 StylePanel(card,
                     isEquipped ? new Color(0.11f, 0.24f, 0.18f, 0.98f) : new Color(0.11f, 0.13f, 0.18f, 0.96f),
-                    isEquipped ? new Color(0.28f, 0.86f, 0.48f, 0.85f) : new Color(0.30f, 0.45f, 0.65f, 0.35f));
+                    isEquipped ? new Color(0.28f, 0.86f, 0.48f, 0.85f) : (isUnlocked ? new Color(0.30f, 0.45f, 0.65f, 0.42f) : new Color(0.85f, 0.60f, 0.18f, 0.35f)));
 
                 TMP_Text nameTxt = CreateText("Name", card.transform, $"<b>{item.displayName}</b>", 21, TextAlignmentOptions.Left,
-                    new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -14f), new Vector2(-210f, 34f));
+                    new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -14f), new Vector2(-230f, 34f));
                 nameTxt.color = isEquipped ? new Color(0.55f, 1f, 0.68f) : Color.white;
-                nameTxt.rectTransform.anchoredPosition = new Vector2(-88f, -14f);
+                nameTxt.rectTransform.anchoredPosition = new Vector2(-98f, -14f);
 
                 TMP_Text descTxt = CreateText("Desc", card.transform, item.bonusDescription, 16, TextAlignmentOptions.TopLeft,
                     new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
                 descTxt.color = new Color(0.84f, 0.90f, 0.96f);
-                descTxt.margin = new Vector4(18f, 52f, 200f, 12f);
+                descTxt.margin = new Vector4(18f, 52f, 220f, 12f);
                 descTxt.textWrappingMode = TextWrappingModes.Normal;
 
                 string itemId = item.id;
-                Button equipBtn = CreateButton("EquipBtn", card.transform, isEquipped ? "✓ ZAŁOŻONO" : "ZAŁÓŻ",
-                    isEquipped ? new Color(0.16f, 0.56f, 0.30f, 1f) : new Color(0.18f, 0.44f, 0.72f, 1f),
-                    new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-18f, 0f), new Vector2(158f, 48f));
-                equipBtn.interactable = !isEquipped;
-                equipBtn.onClick.AddListener(() =>
+                string btnLabel = isEquipped ? "✓ ZAŁOŻONO" : (isUnlocked ? "ZAŁÓŻ" : $"ODBLOKUJ ({item.skillPointCost} PKT)");
+                Color btnCol = isEquipped
+                    ? new Color(0.16f, 0.56f, 0.30f, 1f)
+                    : (isUnlocked
+                        ? new Color(0.18f, 0.44f, 0.72f, 1f)
+                        : (canAfford ? new Color(0.82f, 0.52f, 0.12f, 1f) : new Color(0.24f, 0.26f, 0.32f, 0.85f)));
+
+                Button actionBtn = CreateButton("ActionBtn", card.transform, btnLabel, btnCol,
+                    new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-18f, 0f), new Vector2(182f, 48f));
+                actionBtn.interactable = !isEquipped && (isUnlocked || canAfford);
+                actionBtn.onClick.AddListener(() =>
                 {
-                    CharacterCustomizationProgression.EquipItem(itemId);
+                    if (isUnlocked)
+                        CharacterCustomizationProgression.EquipItem(itemId);
+                    else
+                        CharacterCustomizationProgression.TryUnlockItem(itemId);
                     RefreshAll();
                 });
 
@@ -334,6 +413,9 @@ namespace FPS.Systems.UI
             if (b.xpMultiplier > 1.001f) { sb.Append($"• <color=#FDE047>+{Mathf.RoundToInt((b.xpMultiplier - 1f) * 100f)}% XP</color>   "); any = true; }
             if (b.recoilMultiplier < 0.999f) { sb.Append($"• <color=#C084FC>-{Mathf.RoundToInt((1f - b.recoilMultiplier) * 100f)}% odrzutu</color>   "); any = true; }
             if (b.spreadMultiplier < 0.999f) { sb.Append($"• <color=#C084FC>-{Mathf.RoundToInt((1f - b.spreadMultiplier) * 100f)}% rozrzutu</color>   "); any = true; }
+            if (b.reloadTimeMultiplier < 0.999f) { sb.Append($"• <color=#C084FC>-{Mathf.RoundToInt((1f - b.reloadTimeMultiplier) * 100f)}% przeładowania</color>   "); any = true; }
+            if (b.meleeDamageBonus > 0f) { sb.Append($"• <color=#FB923C>+{b.meleeDamageBonus:0} DMG wręcz</color>   "); any = true; }
+            if (b.meleeSpeedMultiplier > 1.001f) { sb.Append($"• <color=#FB923C>+{Mathf.RoundToInt((b.meleeSpeedMultiplier - 1f) * 100f)}% szybkości wręcz</color>   "); any = true; }
             if (b.ammoFindMultiplier > 1.001f) { sb.Append($"• <color=#FBBF24>+{Mathf.RoundToInt((b.ammoFindMultiplier - 1f) * 100f)}% amunicji</color>   "); any = true; }
             if (b.bonusMedkitCapacity > 0) { sb.Append($"• <color=#4ADE80>+{b.bonusMedkitCapacity} maks. apteczka</color>"); any = true; }
 
