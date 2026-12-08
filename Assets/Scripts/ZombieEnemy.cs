@@ -1,4 +1,5 @@
 using System.Collections;
+using FPS.Systems;
 using FPS.Systems.UI;
 using UnityEngine;
 using UnityEngine.AI;
@@ -40,6 +41,7 @@ public class ZombieEnemy : MonoBehaviour
 
     private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
     private static readonly int LegacyColorId = Shader.PropertyToID("_Color");
+    private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
 
     public bool IsDead { get; private set; }
     public bool IsBurning => Time.time < _burnUntilTime;
@@ -81,32 +83,57 @@ public class ZombieEnemy : MonoBehaviour
     private WaveManager _waveManager;
 
     private Renderer[] _renderers;
-    private Color[] _originalColors;
+    private Color[][] _originalSubmeshColors;
+    private bool[][] _submeshHasEmission;
+    private Color[][] _originalSubmeshEmissions;
     private MaterialPropertyBlock _propBlock;
     private Coroutine _hitFlashCoroutine;
+    private ZombieImpactAndGore _impactAndGore;
 
     private void Awake()
     {
         _agent = GetComponent<NavMeshAgent>();
         _renderers = GetComponentsInChildren<Renderer>();
         _propBlock = new MaterialPropertyBlock();
+        _impactAndGore = GetComponent<ZombieImpactAndGore>();
+        if (_impactAndGore == null)
+            _impactAndGore = gameObject.AddComponent<ZombieImpactAndGore>();
 
-        _originalColors = new Color[_renderers.Length];
+        // Zapamiętujemy oryginalne kolory i emisję OSOBNO dla każdego submesha (np. ręce + koszula, głowa + świecące oczy)
+        _originalSubmeshColors = new Color[_renderers.Length][];
+        _submeshHasEmission = new bool[_renderers.Length][];
+        _originalSubmeshEmissions = new Color[_renderers.Length][];
+
         for (int i = 0; i < _renderers.Length; i++)
         {
-            Material mat = _renderers[i].sharedMaterial;
-            if (mat != null)
+            Material[] mats = _renderers[i].sharedMaterials;
+            int count = mats != null ? mats.Length : 0;
+            _originalSubmeshColors[i] = new Color[count];
+            _submeshHasEmission[i] = new bool[count];
+            _originalSubmeshEmissions[i] = new Color[count];
+
+            for (int m = 0; m < count; m++)
             {
-                if (mat.HasProperty(BaseColorId))
-                    _originalColors[i] = mat.GetColor(BaseColorId);
-                else if (mat.HasProperty(LegacyColorId))
-                    _originalColors[i] = mat.GetColor(LegacyColorId);
+                Material mat = mats[m];
+                if (mat != null)
+                {
+                    if (mat.HasProperty(BaseColorId))
+                        _originalSubmeshColors[i][m] = mat.GetColor(BaseColorId);
+                    else if (mat.HasProperty(LegacyColorId))
+                        _originalSubmeshColors[i][m] = mat.GetColor(LegacyColorId);
+                    else
+                        _originalSubmeshColors[i][m] = Color.white;
+
+                    if (mat.HasProperty(EmissionColorId) && mat.IsKeywordEnabled("_EMISSION"))
+                    {
+                        _submeshHasEmission[i][m] = true;
+                        _originalSubmeshEmissions[i][m] = mat.GetColor(EmissionColorId);
+                    }
+                }
                 else
-                    _originalColors[i] = Color.white;
-            }
-            else
-            {
-                _originalColors[i] = Color.white;
+                {
+                    _originalSubmeshColors[i][m] = Color.white;
+                }
             }
         }
 
@@ -233,6 +260,24 @@ public class ZombieEnemy : MonoBehaviour
                     _playerStats.TakeDamage(damage);
             }
         }
+    }
+
+    /// <summary>
+    /// Zadaje obrażenia zombie (wersja z kierunkiem i punktem trafienia dla wgnieceń, krwi i odrywania kończyn).
+    /// </summary>
+    public bool TakeDamage(float amount, Vector3 hitPoint, Vector3 hitDirection, bool isHeadshot, bool isMelee)
+    {
+        if (IsDead || amount <= 0f)
+            return false;
+
+        bool willKill = (_currentHealth - amount) <= 0f;
+
+        if (_impactAndGore != null)
+        {
+            _impactAndGore.OnZombieHit(hitPoint, hitDirection, isHeadshot, isMelee, willKill);
+        }
+
+        return TakeDamage(amount);
     }
 
     /// <summary>
@@ -597,14 +642,26 @@ public class ZombieEnemy : MonoBehaviour
 
         for (int i = 0; i < _renderers.Length; i++)
         {
-            if (_renderers[i] == null)
+            Renderer r = _renderers[i];
+            if (r == null || !r.transform.IsChildOf(transform))
                 continue;
 
-            Color blended = Color.Lerp(_originalColors[i], statusTint, 0.55f);
-            _renderers[i].GetPropertyBlock(_propBlock);
-            _propBlock.SetColor(BaseColorId, blended);
-            _propBlock.SetColor(LegacyColorId, blended);
-            _renderers[i].SetPropertyBlock(_propBlock);
+            int subCount = _originalSubmeshColors[i].Length;
+            for (int m = 0; m < subCount; m++)
+            {
+                // Zachowujemy pełną czytelność świecących oczu (nie przyciemniamy ich kolorem skóry ani statusu)
+                if (_submeshHasEmission[i][m])
+                {
+                    r.SetPropertyBlock(null, m);
+                    continue;
+                }
+
+                Color blended = Color.Lerp(_originalSubmeshColors[i][m], statusTint, 0.55f);
+                _propBlock.Clear();
+                _propBlock.SetColor(BaseColorId, blended);
+                _propBlock.SetColor(LegacyColorId, blended);
+                r.SetPropertyBlock(_propBlock, m);
+            }
         }
     }
 
@@ -612,13 +669,20 @@ public class ZombieEnemy : MonoBehaviour
     {
         for (int i = 0; i < _renderers.Length; i++)
         {
-            if (_renderers[i] == null)
+            Renderer r = _renderers[i];
+            if (r == null || !r.transform.IsChildOf(transform))
                 continue;
 
-            _renderers[i].GetPropertyBlock(_propBlock);
-            _propBlock.SetColor(BaseColorId, flashColor);
-            _propBlock.SetColor(LegacyColorId, flashColor);
-            _renderers[i].SetPropertyBlock(_propBlock);
+            int subCount = _originalSubmeshColors[i].Length;
+            for (int m = 0; m < subCount; m++)
+            {
+                _propBlock.Clear();
+                _propBlock.SetColor(BaseColorId, flashColor);
+                _propBlock.SetColor(LegacyColorId, flashColor);
+                if (_submeshHasEmission[i][m])
+                    _propBlock.SetColor(EmissionColorId, _originalSubmeshEmissions[i][m]);
+                r.SetPropertyBlock(_propBlock, m);
+            }
         }
     }
 
@@ -626,13 +690,15 @@ public class ZombieEnemy : MonoBehaviour
     {
         for (int i = 0; i < _renderers.Length; i++)
         {
-            if (_renderers[i] == null)
+            Renderer r = _renderers[i];
+            if (r == null || !r.transform.IsChildOf(transform))
                 continue;
 
-            _renderers[i].GetPropertyBlock(_propBlock);
-            _propBlock.SetColor(BaseColorId, _originalColors[i]);
-            _propBlock.SetColor(LegacyColorId, _originalColors[i]);
-            _renderers[i].SetPropertyBlock(_propBlock);
+            // Czyszczenie PropertyBlock na każdym submeshu bezbłędnie przywraca oryginalny kolor rąk, koszuli i świecących oczu
+            int subCount = _originalSubmeshColors[i].Length;
+            for (int m = 0; m < subCount; m++)
+                r.SetPropertyBlock(null, m);
+            r.SetPropertyBlock(null);
         }
     }
 

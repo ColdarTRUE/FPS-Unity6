@@ -482,7 +482,9 @@ public class WeaponController : MonoBehaviour
         for (int i = 0; i < hitCount; i++)
         {
             ZombieEnemy zombie = candidates[i];
-            bool killed = zombie.TakeDamage(meleeDamage);
+            Vector3 meleeHitPos = zombie.transform.position + Vector3.up * 1.15f;
+            Vector3 meleeDir = (meleeHitPos - origin.position).normalized;
+            bool killed = zombie.TakeDamage(meleeDamage, meleeHitPos, meleeDir, isHeadshot: false, isMelee: true);
             DamageNumberPopup.Spawn(zombie.transform.position + Vector3.up * 1.5f, meleeDamage, meleeDamageColor, 1.1f);
             HitmarkerUI.ShowHit(isHeadshot: false, isKill: killed);
 
@@ -658,7 +660,7 @@ public class WeaponController : MonoBehaviour
                         && hit.point.y >= (colBounds.min.y + colBounds.size.y * headshotHeightRatio);
 
                     float finalDamage = isHeadshot ? damage * headshotMultiplier : damage;
-                    bool killed = zombie.TakeDamage(finalDamage);
+                    bool killed = zombie.TakeDamage(finalDamage, hit.point, direction, isHeadshot, isMelee: false);
                     HitmarkerUI.ShowHit(isHeadshot, killed);
 
                     if (isHeadshot)
