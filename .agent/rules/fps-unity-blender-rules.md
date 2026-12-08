@@ -18,3 +18,9 @@ description: Stałe zasady projektu Low-Poly FPS w Unity 6 (URP) + Blender MCP.
 ## 3. Weryfikacja i czystość sceny
 - Każde zadanie w Unity zakończ sprawdzeniem `Console` (`read_console`) pod kątem błędów i ostrzeżeń, krótkim testem w trybie Play (jeśli zmiana dotyczy rozgrywki) oraz zapisaniem sceny `SampleScene` i zmodyfikowanych prefabów.
 - Obiekty tymczasowe (np. ślady trafień, cząsteczki, efekty) muszą mieć limit liczby lub krótki czas życia, aby nie zaśmiecać hierarchii i nie obniżać wydajności.
+
+## 4. Token & Context Efficiency
+- Zawsze czytaj i edytuj wyłącznie wskazane pliki `.cs` oraz konkretne obiekty przez `unityMCP` zamiast przeszukiwać cały projekt (`grep`/`find` ograniczaj wyłącznie do `Assets/Scripts/`; pliki `*.prefab` czytaj tylko na wyraźne żądanie, a sceny `*.unity` modyfikuj przez `unityMCP` bez czytania surowego YAML-a).
+- Nie wypisuj długich podsumowań ani pełnych zawartości plików po wykonaniu zadania — podaj zwięzłą listę zmienionych plików (max 4–6 linijek), status `Console` (0 błędów) i hashe commitów Git.
+- Nie uruchamiaj subagentów, jeśli zadanie dotyczy prostego skryptu lub poprawki UI — deleguj tylko wtedy, gdy zadanie wymaga wielu wyspecjalizowanych kroków naraz.
+- Gdy zadanie nie dotyczy modeli 3D, nie wywołuj narzędzi `blender` MCP.

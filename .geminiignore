@@ -1,0 +1,21 @@
+# Unity heavy / generated folders
+Library/
+Temp/
+Obj/
+Build/
+Builds/
+Logs/
+.vs/
+.git/
+UserSettings/
+
+# Unity metadata & binary assets
+*.meta
+*.fbx
+*.wav
+*.png
+*.jpg
+
+# Unity YAML assets (read *.prefab only on explicit request; modify *.unity via unityMCP)
+*.prefab
+*.unity
