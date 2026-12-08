@@ -92,9 +92,9 @@ namespace FPS.Systems
             {
                 s_limbPhysMat = new PhysicsMaterial("DetachedLimbPhysMat")
                 {
-                    dynamicFriction = 0.78f,
-                    staticFriction = 0.85f,
-                    bounciness = 0.12f,
+                    dynamicFriction = 0.95f,
+                    staticFriction = 0.98f,
+                    bounciness = 0.0f,
                     frictionCombine = PhysicsMaterialCombine.Maximum,
                     bounceCombine = PhysicsMaterialCombine.Minimum
                 };
@@ -341,16 +341,26 @@ namespace FPS.Systems
             }
             bc.sharedMaterial = s_limbPhysMat;
 
-            // Gracz nigdy nie koliduje ani nie blokuje się o oderwane kończyny (nadal odbijają się od podłoża i ścian areny)
+            // Gracz ani sam zombie nie kolidują z oderwaną kończyną (zapobiega wystrzeliwaniu ramienia przez depenetrację)
+            Collider[] parentZombieCols = GetComponentsInChildren<Collider>(true);
             foreach (Collider limbCol in limb.GetComponentsInChildren<Collider>(true))
+            {
                 IgnorePlayerCollisions(limbCol);
+                for (int i = 0; i < parentZombieCols.Length; i++)
+                {
+                    Collider zc = parentZombieCols[i];
+                    if (zc != null && zc != limbCol)
+                        Physics.IgnoreCollision(limbCol, zc, true);
+                }
+            }
 
-            // Ciągła detekcja kolizji + tłumienie: kończyna nie przenika przez podłogę ani ściany areny
+            // Stabilna, ciężka fizyka: kończyna spada naturalnie na ziemię i osiada bez latania czy wirowania
             Rigidbody rb = limb.GetComponent<Rigidbody>();
             if (rb == null) rb = limb.gameObject.AddComponent<Rigidbody>();
-            rb.mass = 1.6f;
-            rb.linearDamping = 0.65f;
-            rb.angularDamping = 1.25f;
+            rb.mass = 3.2f;
+            rb.linearDamping = 2.4f;
+            rb.angularDamping = 4.5f;
+            rb.maxAngularVelocity = 5.0f;
             rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
             rb.interpolation = RigidbodyInterpolation.Interpolate;
 
@@ -358,9 +368,10 @@ namespace FPS.Systems
             if (flatDir.sqrMagnitude < 0.001f) flatDir = transform.forward;
             else flatDir.Normalize();
 
-            Vector3 launch = flatDir * Mathf.Clamp(impulse, 2.5f, 5.2f) + Vector3.up * Random.Range(1.2f, 2.2f);
-            rb.AddForce(launch, ForceMode.Impulse);
-            rb.AddTorque(Random.insideUnitSphere * 4.5f, ForceMode.Impulse);
+            float clampedSpeed = Mathf.Clamp(impulse * 0.42f, 1.0f, 2.1f);
+            Vector3 launchVel = flatDir * clampedSpeed + Vector3.up * Random.Range(0.45f, 0.95f);
+            rb.linearVelocity = launchVel;
+            rb.angularVelocity = Random.insideUnitSphere * 2.2f;
 
             SpawnBloodSpray(limb.position, Vector3.up, 12);
             Destroy(limb.gameObject, detachedLimbLifetime);

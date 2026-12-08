@@ -123,6 +123,8 @@ public class WeaponController : MonoBehaviour
     private Camera _cam;
     private float _nextFireTime;
     private float _nextMeleeTime;
+    private float _lastMeleeSwingTime;
+    private bool _nextMeleeFromLeft;
     private float _resumeInputGuardUntil;
     private Coroutine _reloadCoroutine;
     private Coroutine _meleeSwingCoroutine;
@@ -569,9 +571,17 @@ public class WeaponController : MonoBehaviour
     {
         Transform origin = _cam != null ? _cam.transform : transform;
 
+        // Naprzemienne zamachy pałką (prawa -> lewa -> prawa); po dłuższej przerwie (>1.5s) zaczynamy od prawej
+        if (Time.time - _lastMeleeSwingTime > 1.5f)
+            _nextMeleeFromLeft = false;
+
+        bool swingFromLeft = _nextMeleeFromLeft;
+        _nextMeleeFromLeft = !_nextMeleeFromLeft;
+        _lastMeleeSwingTime = Time.time;
+
         if (_meleeSwingCoroutine != null)
             StopCoroutine(_meleeSwingCoroutine);
-        _meleeSwingCoroutine = StartCoroutine(AnimateMeleeViewModelRoutine());
+        _meleeSwingCoroutine = StartCoroutine(AnimateMeleeViewModelRoutine(swingFromLeft));
 
         AudioClip swingClip = PickRandomClip(meleeSwingClipVariants, meleeSwingClip);
         if (swingClip != null && weaponAudioSource != null)
@@ -678,7 +688,7 @@ public class WeaponController : MonoBehaviour
         }
     }
 
-    private IEnumerator AnimateMeleeViewModelRoutine()
+    private IEnumerator AnimateMeleeViewModelRoutine(bool fromLeft)
     {
         Transform vm = hotbarController != null && hotbarController.CurrentViewModel != null
             ? hotbarController.CurrentViewModel.transform
@@ -687,21 +697,44 @@ public class WeaponController : MonoBehaviour
         if (vm == null)
             yield break;
 
-        // 3-fazowy, naturalny zamach pałką po łuku:
-        // 1) Naciągnięcie (wind-up): odchylenie w prawo-górę i cofnięcie
-        // 2) Dynamiczne cięcie po przekątnej (strike): szybki łuk w lewo-dół-przód
-        // 3) Wyhamowanie i miękki powrót (follow-through & recovery)
+        // 3-fazowy, naturalny zamach pałką po łuku (z prawej lub z lewej strony, zsynchronizowany z Player_FPP_Arm):
+        // 1) Naciągnięcie (wind-up)
+        // 2) Dynamiczne cięcie po przekątnej (strike)
+        // 3) Wyhamowanie i miękki powrót do spoczynku/bobbingu
         Vector3 startPos = vm.localPosition;
         Quaternion startRot = Quaternion.identity;
 
-        Vector3 windupPos = new Vector3(0.095f, 0.065f, -0.065f);
-        Quaternion windupRot = Quaternion.Euler(-28f, 24f, -26f);
+        Vector3 windupPos;
+        Quaternion windupRot;
+        Vector3 strikePos;
+        Quaternion strikeRot;
+        Vector3 followPos;
+        Quaternion followRot;
 
-        Vector3 strikePos = new Vector3(-0.185f, -0.095f, 0.165f);
-        Quaternion strikeRot = Quaternion.Euler(58f, -54f, 38f);
+        if (fromLeft)
+        {
+            // Zamach z lewej strony -> cięcie w prawo-dół-przód
+            windupPos = new Vector3(-0.175f, 0.055f, -0.045f);
+            windupRot = Quaternion.Euler(-22f, -44f, 34f);
 
-        Vector3 followPos = new Vector3(-0.215f, -0.125f, 0.120f);
-        Quaternion followRot = Quaternion.Euler(66f, -62f, 44f);
+            strikePos = new Vector3(0.145f, -0.090f, 0.165f);
+            strikeRot = Quaternion.Euler(54f, 48f, -34f);
+
+            followPos = new Vector3(0.175f, -0.115f, 0.120f);
+            followRot = Quaternion.Euler(62f, 56f, -40f);
+        }
+        else
+        {
+            // Zamach z prawej strony -> cięcie w lewo-dół-przód
+            windupPos = new Vector3(0.095f, 0.065f, -0.065f);
+            windupRot = Quaternion.Euler(-28f, 24f, -26f);
+
+            strikePos = new Vector3(-0.185f, -0.095f, 0.165f);
+            strikeRot = Quaternion.Euler(58f, -54f, 38f);
+
+            followPos = new Vector3(-0.215f, -0.125f, 0.120f);
+            followRot = Quaternion.Euler(66f, -62f, 44f);
+        }
 
         // Faza 1: Wind-up (0.075 s)
         float t = 0f;

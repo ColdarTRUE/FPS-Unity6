@@ -19,7 +19,7 @@ namespace FPS.EditorTools
     [InitializeOnLoad]
     public static class PlayerModelHandAndPolishAutoSetup
     {
-        private const string DonePrefKey = "FPS_PlayerModelHandAndPolishAutoSetup_v1_Done";
+        private const string DonePrefKey = "FPS_PlayerModelHandAndPolishAutoSetup_v2_Done";
 
         static PlayerModelHandAndPolishAutoSetup()
         {
@@ -106,20 +106,27 @@ namespace FPS.EditorTools
                     EditorUtility.SetDirty(camRoot);
                 }
 
-                // Wyłączamy starą bryłę kapsuły na graczu
+                // Wyłączamy starą bryłę kapsuły na graczu (w tym dziecko "Capsule" i "Geometry"), aby NIE rzucała cienia kapsuły
                 MeshRenderer capsuleMr = playerRoot.GetComponent<MeshRenderer>();
                 if (capsuleMr != null)
                 {
+                    capsuleMr.shadowCastingMode = ShadowCastingMode.Off;
                     capsuleMr.enabled = false;
                     EditorUtility.SetDirty(capsuleMr);
                 }
-                Transform geometryChild = playerRoot.Find("Geometry");
-                if (geometryChild != null)
+
+                string[] legacyVisualNames = { "Capsule", "Geometry" };
+                for (int n = 0; n < legacyVisualNames.Length; n++)
                 {
-                    foreach (MeshRenderer mr in geometryChild.GetComponentsInChildren<MeshRenderer>(true))
+                    Transform legacyChild = playerRoot.Find(legacyVisualNames[n]);
+                    if (legacyChild != null)
                     {
-                        mr.enabled = false;
-                        EditorUtility.SetDirty(mr);
+                        foreach (MeshRenderer mr in legacyChild.GetComponentsInChildren<MeshRenderer>(true))
+                        {
+                            mr.shadowCastingMode = ShadowCastingMode.Off;
+                            mr.enabled = false;
+                            EditorUtility.SetDirty(mr);
+                        }
                     }
                 }
 
