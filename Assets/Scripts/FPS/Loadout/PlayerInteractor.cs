@@ -28,6 +28,8 @@ namespace FPS.Systems
         [SerializeField] private float trapPlaceDistance = 5.0f;
         [SerializeField] private LayerMask groundLayers = ~0;
         [SerializeField] private float trapSurfaceOffset = 0.02f;
+        [SerializeField] private float trapGridSize = 0.5f;
+        [SerializeField] private float floorYawSnapDegrees = 90f;
         [SerializeField] private Vector3 floorClearanceHalfExtents = new Vector3(0.58f, 0.22f, 0.58f);
         [SerializeField] private Vector3 wallClearanceHalfExtents = new Vector3(0.45f, 0.45f, 0.16f);
         [SerializeField] private Color validPreviewColor = new Color(0.15f, 0.95f, 0.25f, 0.48f);
@@ -385,26 +387,80 @@ namespace FPS.Systems
             Ray ray = new Ray(playerCamera.transform.position, playerCamera.transform.forward);
             bool hitSurface = Physics.Raycast(ray, out RaycastHit hit, trapPlaceDistance, groundLayers, QueryTriggerInteraction.Ignore);
 
-            Quaternion yawOnly = Quaternion.Euler(0f, playerCamera.transform.eulerAngles.y, 0f);
+            float snappedYaw = floorYawSnapDegrees > 0.1f
+                ? Mathf.Round(playerCamera.transform.eulerAngles.y / floorYawSnapDegrees) * floorYawSnapDegrees
+                : playerCamera.transform.eulerAngles.y;
+            Quaternion yawOnly = Quaternion.Euler(0f, snappedYaw, 0f);
             _canPlaceAtPreview = false;
 
             if (hitSurface)
             {
-                _previewTargetPos = hit.point + hit.normal * trapSurfaceOffset;
                 float upDot = Vector3.Dot(hit.normal, Vector3.up);
 
                 if (isWallTrap)
                 {
-                    _previewTargetRot = Quaternion.LookRotation(hit.normal, Vector3.up);
-                    bool verticalWall = Mathf.Abs(upDot) <= 0.3f;
-                    bool clear = !HasPlacementObstruction(_previewTargetPos, _previewTargetRot, hit.collider, true, hit.normal);
+                    Vector3 wallNormal = hit.normal.normalized;
+                    Vector3 snappedPoint = hit.point;
+                    Vector3 wallRight = Vector3.Cross(Vector3.up, wallNormal);
+                    if (trapGridSize > 0.01f && wallRight.sqrMagnitude > 0.001f)
+                    {
+                        wallRight.Normalize();
+                        Vector3 wallUp = Vector3.Cross(wallNormal, wallRight).normalized;
+                        float planeDist = Vector3.Dot(hit.point, wallNormal);
+                        float u = Mathf.Round(Vector3.Dot(hit.point, wallRight) / trapGridSize) * trapGridSize;
+                        float v = Mathf.Round(Vector3.Dot(hit.point, wallUp) / trapGridSize) * trapGridSize;
+                        snappedPoint = wallNormal * planeDist + wallRight * u + wallUp * v;
+                    }
+
+                    // Weryfikacja, czy przyciągnięty punkt siatki nadal przylega do ściany
+                    bool snappedOnWall = Physics.Raycast(
+                        snappedPoint + wallNormal * 0.18f,
+                        -wallNormal,
+                        out RaycastHit wallCheckHit,
+                        0.42f,
+                        groundLayers,
+                        QueryTriggerInteraction.Ignore
+                    );
+
+                    Collider surfaceCol = snappedOnWall ? wallCheckHit.collider : hit.collider;
+                    Vector3 finalNormal = snappedOnWall ? wallCheckHit.normal : wallNormal;
+                    if (snappedOnWall)
+                        snappedPoint = wallCheckHit.point;
+
+                    _previewTargetPos = snappedPoint + finalNormal * trapSurfaceOffset;
+                    _previewTargetRot = Quaternion.LookRotation(finalNormal, Vector3.up);
+                    bool verticalWall = snappedOnWall && Mathf.Abs(Vector3.Dot(finalNormal, Vector3.up)) <= 0.3f;
+                    bool clear = !HasPlacementObstruction(_previewTargetPos, _previewTargetRot, surfaceCol, true, finalNormal);
                     _canPlaceAtPreview = verticalWall && clear;
                 }
                 else
                 {
-                    _previewTargetRot = Quaternion.FromToRotation(Vector3.up, hit.normal) * yawOnly;
-                    bool flatFloor = upDot >= 0.75f;
-                    bool clear = !HasPlacementObstruction(_previewTargetPos, _previewTargetRot, hit.collider, false, hit.normal);
+                    Vector3 snappedPoint = hit.point;
+                    if (trapGridSize > 0.01f)
+                    {
+                        snappedPoint.x = Mathf.Round(hit.point.x / trapGridSize) * trapGridSize;
+                        snappedPoint.z = Mathf.Round(hit.point.z / trapGridSize) * trapGridSize;
+                    }
+
+                    // Weryfikacja, czy przyciągnięty punkt siatki leży na podłodze
+                    bool snappedOnFloor = Physics.Raycast(
+                        snappedPoint + Vector3.up * 0.35f,
+                        Vector3.down,
+                        out RaycastHit floorCheckHit,
+                        0.75f,
+                        groundLayers,
+                        QueryTriggerInteraction.Ignore
+                    );
+
+                    Collider surfaceCol = snappedOnFloor ? floorCheckHit.collider : hit.collider;
+                    Vector3 finalNormal = snappedOnFloor ? floorCheckHit.normal : hit.normal;
+                    if (snappedOnFloor)
+                        snappedPoint = floorCheckHit.point;
+
+                    _previewTargetPos = snappedPoint + finalNormal * trapSurfaceOffset;
+                    _previewTargetRot = Quaternion.FromToRotation(Vector3.up, finalNormal) * yawOnly;
+                    bool flatFloor = snappedOnFloor && Vector3.Dot(finalNormal, Vector3.up) >= 0.75f;
+                    bool clear = !HasPlacementObstruction(_previewTargetPos, _previewTargetRot, surfaceCol, false, finalNormal);
                     _canPlaceAtPreview = flatFloor && clear;
                 }
             }

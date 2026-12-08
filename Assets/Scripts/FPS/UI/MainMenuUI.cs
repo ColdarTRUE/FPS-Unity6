@@ -114,6 +114,10 @@ namespace FPS.Systems.UI
         public AudioClip skillUpgradeClip;
         [SerializeField] private AudioSource menuAudioSource;
 
+        private Button _resetProgressButton;
+        private TMP_Text _resetStatusText;
+        private GameObject _resetConfirmModal;
+
         private void Awake()
         {
             if (playButton != null) playButton.onClick.AddListener(ShowPlayModePanel);
@@ -182,6 +186,8 @@ namespace FPS.Systems.UI
             if (authorText != null)
                 authorText.text = "Autor: Coldar";
 
+            EnsureResetProgressUI();
+
             RefreshSkillTreeUI();
             ShowSkillsSubTab();
             ShowMainPanel();
@@ -246,6 +252,9 @@ namespace FPS.Systems.UI
 
         public void ShowOptionsPanel()
         {
+            EnsureResetProgressUI();
+            if (_resetConfirmModal != null) _resetConfirmModal.SetActive(false);
+            if (_resetStatusText != null) _resetStatusText.text = string.Empty;
             if (volumeSlider != null)
                 volumeSlider.SetValueWithoutNotify(PlayerProgression.MasterVolume);
             UpdateVolumeLabel(PlayerProgression.MasterVolume);
@@ -414,6 +423,263 @@ namespace FPS.Systems.UI
             if (skillTreePanel != null) skillTreePanel.SetActive(skillTree);
             if (gunsmithPanel != null) gunsmithPanel.SetActive(gunsmith);
             if (optionsPanel != null) optionsPanel.SetActive(options);
+            if (!options && _resetConfirmModal != null) _resetConfirmModal.SetActive(false);
+        }
+
+        private void EnsureResetProgressUI()
+        {
+            if (optionsPanel == null || _resetProgressButton != null)
+                return;
+
+            TMP_FontAsset sharedFont = authorText != null ? authorText.font
+                : (volumeValueText != null ? volumeValueText.font : TMP_Settings.defaultFontAsset);
+
+            // Przycisk ostrzegawczy "RESETUJ CAŁKOWITY POSTĘP" w panelu Opcji
+            Transform existingBtn = optionsPanel.transform.Find("ResetProgressButton");
+            if (existingBtn != null)
+            {
+                _resetProgressButton = existingBtn.GetComponent<Button>();
+            }
+            else
+            {
+                GameObject btnObj = new GameObject("ResetProgressButton", typeof(RectTransform), typeof(Image), typeof(Button));
+                btnObj.transform.SetParent(optionsPanel.transform, false);
+                RectTransform rt = btnObj.GetComponent<RectTransform>();
+                rt.anchorMin = new Vector2(0.5f, 0.5f);
+                rt.anchorMax = new Vector2(0.5f, 0.5f);
+                rt.pivot = new Vector2(0.5f, 0.5f);
+                rt.sizeDelta = new Vector2(360f, 50f);
+
+                // Ustawienie nad przyciskiem Powrót lub w dolnej części panelu Opcji
+                float btnY = -105f;
+                if (optionsBackButton != null)
+                {
+                    RectTransform backRt = optionsBackButton.GetComponent<RectTransform>();
+                    if (backRt != null)
+                        btnY = backRt.anchoredPosition.y + 68f;
+                }
+                rt.anchoredPosition = new Vector2(0f, btnY);
+
+                Image img = btnObj.GetComponent<Image>();
+                img.color = new Color(0.68f, 0.14f, 0.14f, 0.96f);
+
+                _resetProgressButton = btnObj.GetComponent<Button>();
+                ColorBlock cb = _resetProgressButton.colors;
+                cb.normalColor = Color.white;
+                cb.highlightedColor = new Color(1.18f, 0.92f, 0.92f, 1f);
+                cb.pressedColor = new Color(0.75f, 0.75f, 0.75f, 1f);
+                cb.selectedColor = Color.white;
+                _resetProgressButton.colors = cb;
+
+                GameObject txtObj = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+                txtObj.transform.SetParent(btnObj.transform, false);
+                RectTransform trt = txtObj.GetComponent<RectTransform>();
+                trt.anchorMin = Vector2.zero;
+                trt.anchorMax = Vector2.one;
+                trt.offsetMin = new Vector2(12f, 4f);
+                trt.offsetMax = new Vector2(-12f, -4f);
+
+                TMP_Text label = txtObj.GetComponent<TextMeshProUGUI>();
+                label.font = sharedFont;
+                label.text = "RESETUJ CAŁKOWITY POSTĘP";
+                label.fontSize = 20f;
+                label.fontStyle = FontStyles.Bold;
+                label.color = Color.white;
+                label.alignment = TextAlignmentOptions.Center;
+                label.raycastTarget = false;
+
+                // Krótki komunikat potwierdzający po zresetowaniu
+                GameObject statusObj = new GameObject("ResetStatusText", typeof(RectTransform), typeof(TextMeshProUGUI));
+                statusObj.transform.SetParent(optionsPanel.transform, false);
+                RectTransform srt = statusObj.GetComponent<RectTransform>();
+                srt.anchorMin = new Vector2(0.5f, 0.5f);
+                srt.anchorMax = new Vector2(0.5f, 0.5f);
+                srt.pivot = new Vector2(0.5f, 0.5f);
+                srt.sizeDelta = new Vector2(460f, 30f);
+                srt.anchoredPosition = new Vector2(0f, btnY + 42f);
+
+                _resetStatusText = statusObj.GetComponent<TextMeshProUGUI>();
+                _resetStatusText.font = sharedFont;
+                _resetStatusText.text = string.Empty;
+                _resetStatusText.fontSize = 18f;
+                _resetStatusText.color = new Color(0.45f, 0.95f, 0.55f, 1f);
+                _resetStatusText.alignment = TextAlignmentOptions.Center;
+                _resetStatusText.raycastTarget = false;
+            }
+
+            if (_resetProgressButton != null)
+            {
+                _resetProgressButton.onClick.RemoveAllListeners();
+                _resetProgressButton.onClick.AddListener(OpenResetConfirmModal);
+            }
+
+            // Okno potwierdzenia (modal) na cały ekran w obrębie Canvas
+            Transform modalParent = optionsPanel.transform.parent != null ? optionsPanel.transform.parent : optionsPanel.transform;
+            Transform existingModal = modalParent.Find("ResetProgressConfirmModal");
+            if (existingModal != null)
+            {
+                _resetConfirmModal = existingModal.gameObject;
+                _resetConfirmModal.SetActive(false);
+                return;
+            }
+
+            _resetConfirmModal = new GameObject("ResetProgressConfirmModal", typeof(RectTransform), typeof(Image));
+            _resetConfirmModal.transform.SetParent(modalParent, false);
+            RectTransform modalRt = _resetConfirmModal.GetComponent<RectTransform>();
+            modalRt.anchorMin = Vector2.zero;
+            modalRt.anchorMax = Vector2.one;
+            modalRt.offsetMin = Vector2.zero;
+            modalRt.offsetMax = Vector2.zero;
+            Image backdrop = _resetConfirmModal.GetComponent<Image>();
+            backdrop.color = new Color(0.03f, 0.04f, 0.07f, 0.84f);
+            backdrop.raycastTarget = true;
+
+            // Karta dialogowa
+            GameObject card = new GameObject("DialogCard", typeof(RectTransform), typeof(Image));
+            card.transform.SetParent(_resetConfirmModal.transform, false);
+            RectTransform cardRt = card.GetComponent<RectTransform>();
+            cardRt.anchorMin = new Vector2(0.5f, 0.5f);
+            cardRt.anchorMax = new Vector2(0.5f, 0.5f);
+            cardRt.pivot = new Vector2(0.5f, 0.5f);
+            cardRt.sizeDelta = new Vector2(680f, 320f);
+            Image cardImg = card.GetComponent<Image>();
+            cardImg.color = new Color(0.11f, 0.13f, 0.18f, 0.98f);
+
+            // Czerwony pasek nagłówka
+            GameObject topBar = new GameObject("AccentBar", typeof(RectTransform), typeof(Image));
+            topBar.transform.SetParent(card.transform, false);
+            RectTransform barRt = topBar.GetComponent<RectTransform>();
+            barRt.anchorMin = new Vector2(0f, 1f);
+            barRt.anchorMax = new Vector2(1f, 1f);
+            barRt.pivot = new Vector2(0.5f, 1f);
+            barRt.sizeDelta = new Vector2(0f, 8f);
+            barRt.anchoredPosition = Vector2.zero;
+            Image barImg = topBar.GetComponent<Image>();
+            barImg.color = new Color(0.85f, 0.22f, 0.22f, 1f);
+            barImg.raycastTarget = false;
+
+            // Tytuł
+            GameObject titleObj = new GameObject("Title", typeof(RectTransform), typeof(TextMeshProUGUI));
+            titleObj.transform.SetParent(card.transform, false);
+            RectTransform titleRt = titleObj.GetComponent<RectTransform>();
+            titleRt.anchorMin = new Vector2(0f, 1f);
+            titleRt.anchorMax = new Vector2(1f, 1f);
+            titleRt.pivot = new Vector2(0.5f, 1f);
+            titleRt.sizeDelta = new Vector2(-48f, 48f);
+            titleRt.anchoredPosition = new Vector2(0f, -24f);
+            TMP_Text titleTxt = titleObj.GetComponent<TextMeshProUGUI>();
+            titleTxt.font = sharedFont;
+            titleTxt.text = "RESET CAŁKOWITEGO POSTĘPU";
+            titleTxt.fontSize = 26f;
+            titleTxt.fontStyle = FontStyles.Bold;
+            titleTxt.color = new Color(1f, 0.42f, 0.38f, 1f);
+            titleTxt.alignment = TextAlignmentOptions.Center;
+            titleTxt.raycastTarget = false;
+
+            // Treść ostrzeżenia
+            GameObject bodyObj = new GameObject("Message", typeof(RectTransform), typeof(TextMeshProUGUI));
+            bodyObj.transform.SetParent(card.transform, false);
+            RectTransform bodyRt = bodyObj.GetComponent<RectTransform>();
+            bodyRt.anchorMin = new Vector2(0f, 0.5f);
+            bodyRt.anchorMax = new Vector2(1f, 0.5f);
+            bodyRt.pivot = new Vector2(0.5f, 0.5f);
+            bodyRt.sizeDelta = new Vector2(-64f, 120f);
+            bodyRt.anchoredPosition = new Vector2(0f, 10f);
+            TMP_Text bodyTxt = bodyObj.GetComponent<TextMeshProUGUI>();
+            bodyTxt.font = sharedFont;
+            bodyTxt.text = "Czy na pewno chcesz zresetować cały postęp?\nWszystkie punkty umiejętności, ulepszenia drzewka, odblokowane dodatki u Rusznikarza oraz rekordy zostaną wyzerowane.";
+            bodyTxt.fontSize = 20f;
+            bodyTxt.color = new Color(0.92f, 0.94f, 0.97f, 1f);
+            bodyTxt.alignment = TextAlignmentOptions.Center;
+            bodyTxt.textWrappingMode = TextWrappingModes.Normal;
+            bodyTxt.raycastTarget = false;
+
+            // Przycisk TAK, RESETUJ
+            Button confirmBtn = CreateModalButton(
+                card.transform, "ConfirmResetButton", "TAK, RESETUJ",
+                new Vector2(-140f, -108f), new Vector2(240f, 52f),
+                new Color(0.76f, 0.16f, 0.16f, 1f), sharedFont);
+            confirmBtn.onClick.AddListener(ConfirmFullProgressReset);
+
+            // Przycisk ANULUJ
+            Button cancelBtn = CreateModalButton(
+                card.transform, "CancelResetButton", "ANULUJ",
+                new Vector2(140f, -108f), new Vector2(240f, 52f),
+                new Color(0.24f, 0.28f, 0.36f, 1f), sharedFont);
+            cancelBtn.onClick.AddListener(CloseResetConfirmModal);
+
+            _resetConfirmModal.SetActive(false);
+        }
+
+        private static Button CreateModalButton(Transform parent, string name, string labelText, Vector2 pos, Vector2 size, Color bgColor, TMP_FontAsset font)
+        {
+            GameObject obj = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
+            obj.transform.SetParent(parent, false);
+            RectTransform rt = obj.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = size;
+            rt.anchoredPosition = pos;
+
+            Image img = obj.GetComponent<Image>();
+            img.color = bgColor;
+
+            Button btn = obj.GetComponent<Button>();
+            ColorBlock cb = btn.colors;
+            cb.normalColor = Color.white;
+            cb.highlightedColor = new Color(1.18f, 1.18f, 1.18f, 1f);
+            cb.pressedColor = new Color(0.75f, 0.75f, 0.75f, 1f);
+            cb.selectedColor = Color.white;
+            btn.colors = cb;
+
+            GameObject txtObj = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+            txtObj.transform.SetParent(obj.transform, false);
+            RectTransform trt = txtObj.GetComponent<RectTransform>();
+            trt.anchorMin = Vector2.zero;
+            trt.anchorMax = Vector2.one;
+            trt.offsetMin = new Vector2(8f, 4f);
+            trt.offsetMax = new Vector2(-8f, -4f);
+
+            TMP_Text txt = txtObj.GetComponent<TextMeshProUGUI>();
+            txt.font = font;
+            txt.text = labelText;
+            txt.fontSize = 20f;
+            txt.fontStyle = FontStyles.Bold;
+            txt.color = Color.white;
+            txt.alignment = TextAlignmentOptions.Center;
+            txt.raycastTarget = false;
+
+            return btn;
+        }
+
+        private void OpenResetConfirmModal()
+        {
+            EnsureResetProgressUI();
+            if (_resetConfirmModal != null)
+            {
+                _resetConfirmModal.transform.SetAsLastSibling();
+                _resetConfirmModal.SetActive(true);
+            }
+            ClearUiSelection();
+        }
+
+        private void CloseResetConfirmModal()
+        {
+            if (_resetConfirmModal != null)
+                _resetConfirmModal.SetActive(false);
+            ClearUiSelection();
+        }
+
+        private void ConfirmFullProgressReset()
+        {
+            PlayerProgression.ResetAllProgress();
+            GunsmithProgression.ResetAllProgress();
+            RefreshSkillTreeUI();
+            CloseResetConfirmModal();
+
+            if (_resetStatusText != null)
+                _resetStatusText.text = "Całkowity postęp został zresetowany.";
         }
     }
 }

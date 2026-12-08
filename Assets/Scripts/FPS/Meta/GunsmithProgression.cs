@@ -593,5 +593,40 @@ namespace FPS.Systems
                 Debug.LogWarning($"[GunsmithProgression] Błąd zapisu pliku JSON: {ex.Message}");
             }
         }
+
+        /// <summary>
+        /// Zeruje wszystkie odblokowane i zamontowane dodatki Rusznikarza do konfiguracji bazowej
+        /// oraz usuwa zapisany plik JSON i wpis w PlayerPrefs.
+        /// </summary>
+        public static void ResetAllProgress()
+        {
+            EnsureInitialized();
+            s_unlocked.Clear();
+            s_equipped.Clear();
+
+            for (int i = 0; i < s_catalog.Count; i++)
+            {
+                if (s_catalog[i].isDefaultBase)
+                {
+                    s_unlocked.Add(s_catalog[i].id);
+                    s_equipped[(s_catalog[i].weapon, s_catalog[i].slot)] = s_catalog[i].id;
+                }
+            }
+
+            PlayerPrefs.DeleteKey(FallbackPrefsKey);
+            PlayerPrefs.Save();
+
+            try
+            {
+                if (File.Exists(SaveFilePath))
+                    File.Delete(SaveFilePath);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[GunsmithProgression] Nie udało się usunąć pliku zapisu Rusznikarza: {ex.Message}");
+            }
+
+            OnGunsmithChanged?.Invoke();
+        }
     }
 }

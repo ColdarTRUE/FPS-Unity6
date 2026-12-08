@@ -700,25 +700,25 @@ public class UpgradeManager : MonoBehaviour
             case UpgradeType.TrapDurability:
                 scaled = Mathf.Round(scaled / 5f) * 5f;
                 title = $"Wytrzymałość pułapki (+{scaled:0})";
-                desc = $"Nowo stawiane pułapki podłogowe zyskują +{scaled:0} użyć.";
+                desc = $"Wszystkie pułapki podłogowe (istniejące i nowe) zyskują +{scaled:0} użyć.";
                 break;
 
             case UpgradeType.TrapDamage:
                 scaled = Mathf.Round(scaled);
                 title = $"Obrażenia pułapki (+{scaled:0} DMG)";
-                desc = $"Nowo stawiane pułapki podłogowe zadają +{scaled:0} DMG na tick.";
+                desc = $"Wszystkie pułapki podłogowe (istniejące i nowe) zadają +{scaled:0} DMG na tick.";
                 break;
 
             case UpgradeType.ElectricTrapDurability:
                 scaled = Mathf.Round(scaled / 5f) * 5f;
                 title = $"Wytrzymałość prądowej (+{scaled:0})";
-                desc = $"Nowo stawiane pułapki prądowe zyskują +{scaled:0} użyć.";
+                desc = $"Wszystkie pułapki prądowe (istniejące i nowe) zyskują +{scaled:0} użyć.";
                 break;
 
             case UpgradeType.ElectricTrapDamage:
                 scaled = Mathf.Round(scaled);
                 title = $"Obrażenia prądowej (+{scaled:0} DMG)";
-                desc = $"Nowo stawiane pułapki prądowe zadają +{scaled:0} DMG na impuls.";
+                desc = $"Wszystkie pułapki prądowe (istniejące i nowe) zadają +{scaled:0} DMG na impuls.";
                 break;
 
             case UpgradeType.StaminaEfficiency:
@@ -742,7 +742,7 @@ public class UpgradeManager : MonoBehaviour
             case UpgradeType.PoisonFloorTrap:
                 scaled = Mathf.Round(scaled);
                 title = $"Zatruta pułapka (+{scaled:0} Trucizny)";
-                desc = $"Nowe pułapki podłogowe nakładają Zatrucie (+{scaled:0} DMG/tick).";
+                desc = $"Wszystkie pułapki podłogowe (istniejące i nowe) nakładają Zatrucie (+{scaled:0} DMG/tick).";
                 break;
 
             case UpgradeType.MeleeDamage:
@@ -942,28 +942,28 @@ public class UpgradeManager : MonoBehaviour
             new UpgradeCardData
             {
                 title = "Wytrzymałość pułapki (+20 użyć)",
-                description = "Kolejne stawiane pułapki zyskują +20 maksymalnych użyć (nie zmienia już stojących na arenie).",
+                description = "Wszystkie pułapki podłogowe (już stojące i nowo stawiane) zyskują +20 maksymalnych użyć.",
                 type = UpgradeType.TrapDurability,
                 value = 20f
             },
             new UpgradeCardData
             {
                 title = "Obrażenia pułapki (+5 DMG)",
-                description = "Kolejne stawiane pułapki zadają +5 DMG na każdy tick (nie zmienia już stojących na arenie).",
+                description = "Wszystkie pułapki podłogowe (już stojące i nowo stawiane) zadają +5 DMG na każdy tick.",
                 type = UpgradeType.TrapDamage,
                 value = 5f
             },
             new UpgradeCardData
             {
                 title = "Wytrzymałość pułapki prądowej (+15 użyć)",
-                description = "Kolejne stawiane pułapki ścienne prądowe zyskują +15 użyć (nie zmienia już stojących).",
+                description = "Wszystkie pułapki ścienne prądowe (już stojące i nowo stawiane) zyskują +15 użyć.",
                 type = UpgradeType.ElectricTrapDurability,
                 value = 15f
             },
             new UpgradeCardData
             {
                 title = "Obrażenia pułapki prądowej (+6 DMG)",
-                description = "Kolejne stawiane pułapki ścienne prądowe zadają +6 DMG na każdy impuls (nie zmienia już stojących).",
+                description = "Wszystkie pułapki ścienne prądowe (już stojące i nowo stawiane) zadają +6 DMG na każdy impuls.",
                 type = UpgradeType.ElectricTrapDamage,
                 value = 6f
             },
@@ -991,7 +991,7 @@ public class UpgradeManager : MonoBehaviour
             new UpgradeCardData
             {
                 title = "Zatruta pułapka podłogowa (+5 Trucizny)",
-                description = "Kolejne stawiane pułapki podłogowe nakładają Zatrucie (+5 DMG co 0.5s przez 4s; nie zmienia już stojących).",
+                description = "Wszystkie pułapki podłogowe (już stojące i nowo stawiane) nakładają Zatrucie (+5 DMG co 0.5s przez 4s).",
                 type = UpgradeType.PoisonFloorTrap,
                 value = 5f
             },

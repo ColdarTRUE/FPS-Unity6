@@ -119,6 +119,35 @@ namespace FPS.Systems
         }
 
         /// <summary>
+        /// Aplikuje natychmiastowo przyrost ulepszeń do już postawionej na arenie pułapki podłogowej
+        /// (proporcjonalnie zwiększając pozostałą wytrzymałość).
+        /// </summary>
+        public void ApplyLiveUpgradeDelta(int extraHits, float extraDamage, float extraPoisonDamage, float newPoisonDuration, float targetScaleMultiplier = -1f)
+        {
+            if (extraHits > 0)
+            {
+                float prevRatio = maxDamageHits > 0 ? Mathf.Clamp01((float)_remainingHits / maxDamageHits) : 1f;
+                maxDamageHits += extraHits;
+                int scaledRemaining = Mathf.RoundToInt(maxDamageHits * prevRatio);
+                _remainingHits = Mathf.Clamp(Mathf.Max(_remainingHits, scaledRemaining), 1, maxDamageHits);
+            }
+
+            if (extraDamage > 0f)
+                damagePerTick += extraDamage;
+
+            if (extraPoisonDamage > 0f)
+            {
+                poisonDamagePerTick += extraPoisonDamage;
+                poisonDuration = Mathf.Max(1f, newPoisonDuration);
+            }
+
+            if (targetScaleMultiplier > 0.99f)
+                ApplyScaleMultiplier(targetScaleMultiplier);
+
+            OnDurabilityChanged?.Invoke(_remainingHits, maxDamageHits);
+        }
+
+        /// <summary>
         /// Skaluje fizyczny rozmiar oraz strefę rażenia pułapki podłogowej (X/Z) zgodnie z drzewkiem umiejętności.
         /// </summary>
         public void ApplyScaleMultiplier(float scaleMultiplier)

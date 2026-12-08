@@ -447,10 +447,12 @@ namespace FPS.Systems
             );
             _pelvis.localPosition = Vector3.Lerp(_pelvis.localPosition, targetPelvisPos, ExpSmooth(18f, dt));
 
-            // Skręt i kołysanie bioder (z uwzględnieniem kierunków skośnych W+A / W+D / S+A / S+D i lądowania)
-            float diagHipTurn = forwardRatio * strafeRatio * 14f;
-            float pelvisYaw = (-stride * Mathf.Lerp(4.8f, 9.2f, _sprintBlend) + diagHipTurn) * moveFactor * groundWeight;
-            float pelvisRoll = (strideCos * Mathf.Lerp(1.8f, 3.6f, _sprintBlend) * moveFactor - strafeRatio * 6.8f) * groundWeight;
+            // Skręt i kołysanie bioder (subtelny, naturalny balans bez przesadnego wyginania przy strafe A/D)
+            float diagHipTurn = forwardRatio * strafeRatio * 5.5f;
+            float pelvisYaw = (-stride * Mathf.Lerp(4.2f, 7.8f, _sprintBlend) + diagHipTurn) * moveFactor * groundWeight;
+            float pelvisRoll = Mathf.Clamp(
+                (strideCos * Mathf.Lerp(0.8f, 1.5f, _sprintBlend) * moveFactor - strafeRatio * 1.35f) * groundWeight,
+                -2.2f, 2.2f);
             float pelvisPitch = Mathf.Max(0f, landKneeVal) * 9.5f;
             _pelvis.localRotation = Quaternion.Slerp(
                 _pelvis.localRotation,
@@ -465,8 +467,8 @@ namespace FPS.Systems
 
             float leftLegX = stride * legPitchAmp - landFlex * 13f;
             float rightLegX = -stride * legPitchAmp + landFlex * 7f;
-            float leftLegZ = (-strafeRatio * 8.5f + legStrafeStep) * groundWeight - landFlex * 7.5f;
-            float rightLegZ = (-strafeRatio * 8.5f - legStrafeStep) * groundWeight + landFlex * 7.5f;
+            float leftLegZ = (-strafeRatio * 2.8f + legStrafeStep) * groundWeight - landFlex * 7.5f;
+            float rightLegZ = (-strafeRatio * 2.8f - legStrafeStep) * groundWeight + landFlex * 7.5f;
 
             // Wielofazowy skok w locie:
             // - Wybicie (takeoff): dynamiczne odepchnięcie zakrocznej w tył i uniesienie wykrocznej w przód
@@ -515,8 +517,10 @@ namespace FPS.Systems
             float aimYawWeight = Mathf.Lerp(1f, 0.35f, sprintPoseT);
             float torsoPitch = moveLean + airLean + torsoSpringPitch + (_smoothedAimPitch * 0.45f * aimYawWeight);
             float torsoYaw = stride * Mathf.Lerp(5.0f, 11.2f, _sprintBlend) * moveFactor * groundWeight + (_smoothedAimYaw * aimYawWeight);
-            float torsoRoll = (-strafeRatio * Mathf.Lerp(6.2f, 9.2f, _sprintBlend)
-                             - strideCos * Mathf.Lerp(1.2f, 2.5f, _sprintBlend) * moveFactor) * groundWeight;
+            float torsoRoll = Mathf.Clamp(
+                (-strafeRatio * Mathf.Lerp(1.2f, 2.1f, _sprintBlend)
+                 - strideCos * Mathf.Lerp(0.5f, 1.1f, _sprintBlend) * moveFactor) * groundWeight,
+                -2.5f, 2.5f);
 
             // Przeciwbieżny balans ramion w chodzie i sprincie
             float armSwingAmp = Mathf.Lerp(22f, 46f, _sprintBlend) * moveFactor * groundWeight;

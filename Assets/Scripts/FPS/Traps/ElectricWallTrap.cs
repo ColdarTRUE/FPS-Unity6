@@ -115,7 +115,7 @@ namespace FPS.Systems
         }
 
         /// <summary>
-        /// Aplikuje bonusy z Level Up wyłącznie do tej nowo postawionej pułapki prądowej.
+        /// Aplikuje bonusy z Level Up i drzewka do nowo postawionej pułapki prądowej.
         /// </summary>
         public void ApplyUpgrades(int bonusHits, float bonusDamage)
         {
@@ -129,6 +129,26 @@ namespace FPS.Systems
             {
                 damagePerTick += bonusDamage;
             }
+
+            OnDurabilityChanged?.Invoke(_remainingHits, maxDamageHits);
+        }
+
+        /// <summary>
+        /// Aplikuje natychmiastowo przyrost ulepszeń do już postawionej na arenie pułapki prądowej
+        /// (proporcjonalnie zwiększając pozostałą wytrzymałość).
+        /// </summary>
+        public void ApplyLiveUpgradeDelta(int extraHits, float extraDamage)
+        {
+            if (extraHits > 0)
+            {
+                float prevRatio = maxDamageHits > 0 ? Mathf.Clamp01((float)_remainingHits / maxDamageHits) : 1f;
+                maxDamageHits += extraHits;
+                int scaledRemaining = Mathf.RoundToInt(maxDamageHits * prevRatio);
+                _remainingHits = Mathf.Clamp(Mathf.Max(_remainingHits, scaledRemaining), 1, maxDamageHits);
+            }
+
+            if (extraDamage > 0f)
+                damagePerTick += extraDamage;
 
             OnDurabilityChanged?.Invoke(_remainingHits, maxDamageHits);
         }

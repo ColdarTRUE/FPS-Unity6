@@ -344,5 +344,52 @@ namespace FPS.Systems
             OnProgressionChanged?.Invoke();
             return true;
         }
+
+        /// <summary>
+        /// Zeruje cały zapisany postęp gracza (punkty umiejętności, rekord poziomu, drzewko umiejętności i Infinity),
+        /// zachowując ustawienie głośności (MasterVolume).
+        /// </summary>
+        public static void ResetAllProgress()
+        {
+            string[] keysToDelete =
+            {
+                SkillPointsKey,
+                HighestLevelKey,
+                DodgeUnlockedKey,
+                MeleeRangeLevelKey,
+                TrapDurabilityLevelKey,
+                FloorTrapSizeLevelKey,
+                RerollLevelKey,
+                MeleeStunLevelKey,
+                VampirismLevelKey,
+                SkillSlowLevelKey,
+                PlayerMaxHpLevelKey,
+                PlayerMoveSpeedLevelKey,
+                PlayerStaminaLevelKey,
+                TrapDamageLevelKey,
+                ElectricTrapDurabilityLevelKey,
+                ElectricTrapDamageLevelKey,
+                MeleeDamageSkillLevelKey,
+                MeleeSpeedSkillLevelKey,
+                FirearmDamageSkillLevelKey,
+                FirearmRecoilSkillLevelKey,
+                FirearmReloadSkillLevelKey,
+                FirearmMagSkillLevelKey,
+                PistolDamageSkillLevelKey,
+                PistolReloadSkillLevelKey,
+                PistolMagRecoilSkillLevelKey,
+                RifleDamageSkillLevelKey,
+                RifleRecoilSkillLevelKey,
+                RifleMagReloadSkillLevelKey,
+                InfinityMeleeRangeKey,
+                InfinityMeleeDamageKey
+            };
+
+            for (int i = 0; i < keysToDelete.Length; i++)
+                PlayerPrefs.DeleteKey(keysToDelete[i]);
+
+            PlayerPrefs.Save();
+            OnProgressionChanged?.Invoke();
+        }
     }
 }

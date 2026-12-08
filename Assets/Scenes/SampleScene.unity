@@ -14429,6 +14429,8 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 4294967295
   trapSurfaceOffset: 0.02
+  trapGridSize: 0.5
+  floorYawSnapDegrees: 90
   floorClearanceHalfExtents: {x: 0.58, y: 0.22, z: 0.58}
   wallClearanceHalfExtents: {x: 0.45, y: 0.45, z: 0.16}
   validPreviewColor: {r: 0.15, g: 0.95, b: 0.25, a: 0.48}

@@ -177,7 +177,7 @@ namespace FPS.Systems.UI
                     {
                         new SkillNodeDef
                         {
-                            id = "floor_trap_dur", title = "Wytrzymałość podłogowej", description = "+10 użyć dla nowo stawianych pułapek podłogowych.",
+                            id = "floor_trap_dur", title = "Wytrzymałość podłogowej", description = "+10 użyć dla wszystkich pułapek podłogowych (istniejących i nowych).",
                             getLevel = () => PlayerProgression.TrapDurabilityLevel, maxLevel = PlayerProgression.MaxTrapDurabilityLevel,
                             getBonusText = () => $"+{PlayerProgression.GetTrapDurabilityBonus()} użyć",
                             tryUpgrade = () => PlayerProgression.TryUpgradeTrapDurability(1)
@@ -207,7 +207,7 @@ namespace FPS.Systems.UI
                     {
                         new SkillNodeDef
                         {
-                            id = "wall_trap_dur", title = "Wytrzymałość ściennej", description = "+8 użyć dla nowo stawianych pułapek prądowych.",
+                            id = "wall_trap_dur", title = "Wytrzymałość ściennej", description = "+8 użyć dla wszystkich pułapek prądowych (istniejących i nowych).",
                             getLevel = () => PlayerProgression.ElectricTrapDurabilityLevel, maxLevel = PlayerProgression.MaxTrapDurabilityLevel,
                             getBonusText = () => $"+{PlayerProgression.GetElectricTrapDurabilityBonus()} użyć",
                             tryUpgrade = () => PlayerProgression.TryUpgradeElectricTrapDurability(1)
