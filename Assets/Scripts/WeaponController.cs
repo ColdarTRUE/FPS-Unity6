@@ -592,9 +592,9 @@ public class WeaponController : MonoBehaviour
         int baseWeaponMag = gId == GunsmithWeaponId.Rifle ? 24 : 7;
         float baseWeaponReload = gId == GunsmithWeaponId.Rifle ? 2.0f : 1.5f;
 
-        _gunsmithDamageDelta = gStats.damage - baseWeaponDmg;
+        _gunsmithDamageDelta = (gStats.damage * PlayerProgression.GetFirearmDamageSkillMultiplier()) - baseWeaponDmg;
         _gunsmithFireRateMult = Mathf.Max(0.5f, gStats.attackSpeedOrFireRate / baseWeaponRoF);
-        _gunsmithRecoilMult = gStats.recoilMultiplier;
+        _gunsmithRecoilMult = gStats.recoilMultiplier * PlayerProgression.GetFirearmRecoilSkillMultiplier();
         _gunsmithSpreadMult = gStats.spreadMultiplier;
         _gunsmithIsSuppressed = gStats.isSuppressed;
 
@@ -604,8 +604,8 @@ public class WeaponController : MonoBehaviour
         recoilPitchAngle = _baseRecoilPitchAngle * _gunsmithRecoilMult;
         spreadAngle = _baseSpreadAngle * _gunsmithSpreadMult;
 
-        int gunsmithMagBonus = gStats.magazineCapacity - baseWeaponMag;
-        float gunsmithReloadScale = gStats.reloadTime / baseWeaponReload;
+        int gunsmithMagBonus = (gStats.magazineCapacity - baseWeaponMag) + PlayerProgression.GetFirearmMagSkillBonus();
+        float gunsmithReloadScale = (gStats.reloadTime / baseWeaponReload) * PlayerProgression.GetFirearmReloadSkillMultiplier();
 
         currentAmmoType = weaponData.ammoType;
         magazineCapacity = Mathf.Max(1, weaponData.magazineCapacity + _bonusMagazineCapacity + gunsmithMagBonus);
@@ -637,8 +637,8 @@ public class WeaponController : MonoBehaviour
 
         _gunsmithMeleeApplied = true;
         GunsmithWeaponComputedStats batStats = GunsmithProgression.ComputeWeaponStats(GunsmithWeaponId.Bat);
-        float dmgBonus = batStats.damage - 32f;
-        float speedMult = Mathf.Max(0.5f, batStats.attackSpeedOrFireRate / 1.82f);
+        float dmgBonus = (batStats.damage - 32f) + PlayerProgression.GetMeleeDamageSkillBonus();
+        float speedMult = Mathf.Max(0.5f, (batStats.attackSpeedOrFireRate / 1.82f) * PlayerProgression.GetMeleeSpeedSkillMultiplier());
 
         meleeDamage += dmgBonus;
         meleeSwingCooldown = Mathf.Max(0.22f, meleeSwingCooldown / speedMult);

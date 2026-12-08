@@ -19,6 +19,17 @@ namespace FPS.Systems
         private const string MeleeStunLevelKey = "FPS_Skill_MeleeStunLevel";
         private const string VampirismLevelKey = "FPS_Skill_VampirismLevel";
         private const string SkillSlowLevelKey = "FPS_Skill_SlowLevel";
+        // Nowe węzły dla 4-sektorowego drzewka umiejętności (Gracz / Pułapki / Pałka / Broń palna)
+        private const string PlayerMaxHpLevelKey = "FPS_Skill_PlayerMaxHp";
+        private const string PlayerMoveSpeedLevelKey = "FPS_Skill_PlayerMoveSpeed";
+        private const string PlayerStaminaLevelKey = "FPS_Skill_PlayerStamina";
+        private const string TrapDamageLevelKey = "FPS_Skill_TrapDamage";
+        private const string MeleeDamageSkillLevelKey = "FPS_Skill_MeleeDamage";
+        private const string MeleeSpeedSkillLevelKey = "FPS_Skill_MeleeSpeed";
+        private const string FirearmDamageSkillLevelKey = "FPS_Skill_FirearmDamage";
+        private const string FirearmRecoilSkillLevelKey = "FPS_Skill_FirearmRecoil";
+        private const string FirearmReloadSkillLevelKey = "FPS_Skill_FirearmReload";
+        private const string FirearmMagSkillLevelKey = "FPS_Skill_FirearmMag";
         private const string InfinityMeleeRangeKey = "FPS_Infinity_MeleeRange";
         private const string InfinityMeleeDamageKey = "FPS_Infinity_MeleeDamage";
         private const string MasterVolumeKey = "FPS_MasterVolume";
@@ -30,6 +41,7 @@ namespace FPS.Systems
         public const int MaxMeleeStunLevel = 5;        // +4% szansy na ogłuszenie 1s na poziom (maks. 20% z drzewka)
         public const int MaxVampirismLevel = 5;        // +0.6 HP na poziom (maks. 3.0 HP przy 5/5)
         public const int MaxSkillSlowLevel = 5;        // +5% spowolnienia na poziom (maks. 25% przy 5/5)
+        public const int MaxSectorTierLevel = 5;       // Standardowy limit 5 poziomów dla nowych węzłów w 4 sektorach
         public const int InfinityUnlockLevel = 20;     // Odblokowanie zakładki Infinity po 20. poziomie
 
         public static event Action OnProgressionChanged;
@@ -66,6 +78,16 @@ namespace FPS.Systems
         public static int MeleeStunLevel => Mathf.Clamp(PlayerPrefs.GetInt(MeleeStunLevelKey, 0), 0, MaxMeleeStunLevel);
         public static int VampirismLevel => Mathf.Clamp(PlayerPrefs.GetInt(VampirismLevelKey, 0), 0, MaxVampirismLevel);
         public static int SkillSlowLevel => Mathf.Clamp(PlayerPrefs.GetInt(SkillSlowLevelKey, 0), 0, MaxSkillSlowLevel);
+        public static int PlayerMaxHpLevel => Mathf.Clamp(PlayerPrefs.GetInt(PlayerMaxHpLevelKey, 0), 0, MaxSectorTierLevel);
+        public static int PlayerMoveSpeedLevel => Mathf.Clamp(PlayerPrefs.GetInt(PlayerMoveSpeedLevelKey, 0), 0, MaxSectorTierLevel);
+        public static int PlayerStaminaLevel => Mathf.Clamp(PlayerPrefs.GetInt(PlayerStaminaLevelKey, 0), 0, MaxSectorTierLevel);
+        public static int TrapDamageLevel => Mathf.Clamp(PlayerPrefs.GetInt(TrapDamageLevelKey, 0), 0, MaxSectorTierLevel);
+        public static int MeleeDamageSkillLevel => Mathf.Clamp(PlayerPrefs.GetInt(MeleeDamageSkillLevelKey, 0), 0, MaxSectorTierLevel);
+        public static int MeleeSpeedSkillLevel => Mathf.Clamp(PlayerPrefs.GetInt(MeleeSpeedSkillLevelKey, 0), 0, MaxSectorTierLevel);
+        public static int FirearmDamageSkillLevel => Mathf.Clamp(PlayerPrefs.GetInt(FirearmDamageSkillLevelKey, 0), 0, MaxSectorTierLevel);
+        public static int FirearmRecoilSkillLevel => Mathf.Clamp(PlayerPrefs.GetInt(FirearmRecoilSkillLevelKey, 0), 0, MaxSectorTierLevel);
+        public static int FirearmReloadSkillLevel => Mathf.Clamp(PlayerPrefs.GetInt(FirearmReloadSkillLevelKey, 0), 0, MaxSectorTierLevel);
+        public static int FirearmMagSkillLevel => Mathf.Clamp(PlayerPrefs.GetInt(FirearmMagSkillLevelKey, 0), 0, MaxSectorTierLevel);
 
         // Nieskończone ulepszenia w sekcji Infinity (bez limitu stacków)
         public static int InfinityMeleeRangePurchases => Mathf.Max(0, PlayerPrefs.GetInt(InfinityMeleeRangeKey, 0));
@@ -82,6 +104,16 @@ namespace FPS.Systems
         public static float GetMeleeStunChanceBonus() => MeleeStunLevel * 0.04f; // 5/5 = 20% (0.20f)
         public static float GetVampirismHealBonus() => VampirismLevel * 0.6f;    // 5/5 = 3.0 HP
         public static float GetSkillSlowPercent() => SkillSlowLevel * 0.05f;     // 5/5 = 25% (0.25f)
+        public static float GetBonusMaxHealth() => PlayerMaxHpLevel * 10f;       // 5/5 = +50 HP
+        public static float GetMoveSpeedMultiplier() => 1f + PlayerMoveSpeedLevel * 0.04f; // 5/5 = +20%
+        public static float GetStaminaCostMultiplier() => Mathf.Max(0.55f, 1f - PlayerStaminaLevel * 0.08f); // 5/5 = -40%
+        public static float GetTrapDamageBonus() => TrapDamageLevel * 3f;        // 5/5 = +15 DMG
+        public static float GetMeleeDamageSkillBonus() => MeleeDamageSkillLevel * 4f; // 5/5 = +20 DMG
+        public static float GetMeleeSpeedSkillMultiplier() => 1f + MeleeSpeedSkillLevel * 0.05f; // 5/5 = +25%
+        public static float GetFirearmDamageSkillMultiplier() => 1f + FirearmDamageSkillLevel * 0.05f; // 5/5 = +25%
+        public static float GetFirearmRecoilSkillMultiplier() => Mathf.Max(0.65f, 1f - FirearmRecoilSkillLevel * 0.06f); // 5/5 = -30%
+        public static float GetFirearmReloadSkillMultiplier() => Mathf.Max(0.65f, 1f - FirearmReloadSkillLevel * 0.06f); // 5/5 = -30%
+        public static int GetFirearmMagSkillBonus() => FirearmMagSkillLevel;     // 5/5 = +5 nab.
 
         public static float MasterVolume
         {
@@ -227,14 +259,25 @@ namespace FPS.Systems
             return true;
         }
 
-        public static bool TryUpgradeSkillSlow(int cost = 1)
+        public static bool TryUpgradeSkillSlow(int cost = 1) => TryUpgradeTiered(SkillSlowLevelKey, SkillSlowLevel, MaxSkillSlowLevel, cost);
+        public static bool TryUpgradePlayerMaxHp(int cost = 1) => TryUpgradeTiered(PlayerMaxHpLevelKey, PlayerMaxHpLevel, MaxSectorTierLevel, cost);
+        public static bool TryUpgradePlayerMoveSpeed(int cost = 1) => TryUpgradeTiered(PlayerMoveSpeedLevelKey, PlayerMoveSpeedLevel, MaxSectorTierLevel, cost);
+        public static bool TryUpgradePlayerStamina(int cost = 1) => TryUpgradeTiered(PlayerStaminaLevelKey, PlayerStaminaLevel, MaxSectorTierLevel, cost);
+        public static bool TryUpgradeTrapDamage(int cost = 1) => TryUpgradeTiered(TrapDamageLevelKey, TrapDamageLevel, MaxSectorTierLevel, cost);
+        public static bool TryUpgradeMeleeDamageSkill(int cost = 1) => TryUpgradeTiered(MeleeDamageSkillLevelKey, MeleeDamageSkillLevel, MaxSectorTierLevel, cost);
+        public static bool TryUpgradeMeleeSpeedSkill(int cost = 1) => TryUpgradeTiered(MeleeSpeedSkillLevelKey, MeleeSpeedSkillLevel, MaxSectorTierLevel, cost);
+        public static bool TryUpgradeFirearmDamageSkill(int cost = 1) => TryUpgradeTiered(FirearmDamageSkillLevelKey, FirearmDamageSkillLevel, MaxSectorTierLevel, cost);
+        public static bool TryUpgradeFirearmRecoilSkill(int cost = 1) => TryUpgradeTiered(FirearmRecoilSkillLevelKey, FirearmRecoilSkillLevel, MaxSectorTierLevel, cost);
+        public static bool TryUpgradeFirearmReloadSkill(int cost = 1) => TryUpgradeTiered(FirearmReloadSkillLevelKey, FirearmReloadSkillLevel, MaxSectorTierLevel, cost);
+        public static bool TryUpgradeFirearmMagSkill(int cost = 1) => TryUpgradeTiered(FirearmMagSkillLevelKey, FirearmMagSkillLevel, MaxSectorTierLevel, cost);
+
+        private static bool TryUpgradeTiered(string key, int current, int max, int cost)
         {
-            int current = SkillSlowLevel;
-            if (current >= MaxSkillSlowLevel || cost < 0 || SkillPoints < cost)
+            if (current >= max || cost < 0 || SkillPoints < cost)
                 return false;
 
             PlayerPrefs.SetInt(SkillPointsKey, Mathf.Max(0, SkillPoints - cost));
-            PlayerPrefs.SetInt(SkillSlowLevelKey, current + 1);
+            PlayerPrefs.SetInt(key, current + 1);
             PlayerPrefs.Save();
             OnProgressionChanged?.Invoke();
             return true;

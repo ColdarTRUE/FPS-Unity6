@@ -71,7 +71,20 @@ public class PlayerStats : MonoBehaviour
     private void Start()
     {
         IsDead = false;
+        maxHealth += PlayerProgression.GetBonusMaxHealth();
         currentHealth = maxHealth;
+
+        if (firstPersonController != null)
+        {
+            float spdMult = PlayerProgression.GetMoveSpeedMultiplier();
+            firstPersonController.MoveSpeed *= spdMult;
+            firstPersonController.SprintSpeed *= spdMult;
+        }
+
+        PlayerStaminaAndDodge staminaComp = GetComponent<PlayerStaminaAndDodge>();
+        if (staminaComp != null)
+            staminaComp.MultiplyStaminaDrain(PlayerProgression.GetStaminaCostMultiplier());
+
         xpToNextLevel = PlayerProgression.CalculateXpForLevel(level, baseXpToNextLevel, xpGrowthMultiplier);
         PlayerProgression.RecordLevelReached(level);
         PlayerProgression.ApplySavedSettings();

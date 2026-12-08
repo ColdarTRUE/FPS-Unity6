@@ -152,6 +152,16 @@ namespace FPS.Systems.UI
             }
         }
 
+        private void OnEnable()
+        {
+            PlayerProgression.OnProgressionChanged += RefreshSkillTreeUI;
+        }
+
+        private void OnDisable()
+        {
+            PlayerProgression.OnProgressionChanged -= RefreshSkillTreeUI;
+        }
+
         private void Start()
         {
             Time.timeScale = 1f;

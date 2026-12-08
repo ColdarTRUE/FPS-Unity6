@@ -68,6 +68,9 @@ namespace FPS.Systems
         private bool _meleeSwingFromLeft;
         private float _fireRecoilTimer;
         private const float FireRecoilDuration = 0.14f;
+        private float _smoothedAimPitch;
+        private float _smoothedAimYaw;
+        private Camera _mainCam;
 
         private void Awake()
         {
@@ -308,9 +311,11 @@ namespace FPS.Systems
                 _rightLeg.localRotation = Quaternion.Slerp(_rightLeg.localRotation, _rightLegBaseRot * Quaternion.Euler(rightLegX, 0f, 0f), dt * 16f);
 
             // 3. Animacja górnej części ciała (Torso, Head, LeftArm, RightArm)
-            //    Priorytety: Reload > Melee Attack > Firearm Aim/Recoil > Sprint/Walk/Idle
-            float torsoPitch = Mathf.Lerp(2f, 14f, _sprintBlend) * moveFactor + (_airBlend * 6f);
-            float torsoYaw = -stride * Mathf.Lerp(4f, 9f, _sprintBlend) * moveFactor * (1f - _airBlend);
+            //    Wyrównanie kierunku patrzenia i celowania w TPS z celownikiem kamery
+            ComputeCrosshairAimAngles(dt);
+
+            float torsoPitch = Mathf.Lerp(2f, 14f, _sprintBlend) * moveFactor + (_airBlend * 6f) + (_smoothedAimPitch * 0.45f);
+            float torsoYaw = -stride * Mathf.Lerp(4f, 9f, _sprintBlend) * moveFactor * (1f - _airBlend) + _smoothedAimYaw;
             float torsoRoll = 0f;
 
             Vector3 leftArmEuler = new Vector3(-stride * Mathf.Lerp(18f, 38f, _sprintBlend) * moveFactor, 0f, 4f);
@@ -356,21 +361,22 @@ namespace FPS.Systems
             }
             else if (isFirearm)
             {
-                // Postawa celowania bronią palną + odrzut przy strzale
+                // Postawa celowania bronią palną dokładnie w punkt celownika + odrzut przy strzale
                 float recoil = _fireRecoilTimer > 0f ? Mathf.Sin((_fireRecoilTimer / FireRecoilDuration) * Mathf.PI) : 0f;
+                float armAimPitch = _smoothedAimPitch * 0.55f;
                 torsoPitch -= 5f * recoil;
                 if (_currentSlotType == HotbarSlotType.PrimaryWeapon)
                 {
-                    // Karabin (dwuręczne trzymanie)
-                    torsoYaw += 8f;
-                    rightArmEuler = new Vector3(-78f - 10f * recoil, -10f, -6f);
-                    leftArmEuler = new Vector3(-74f - 8f * recoil, 26f, 10f);
+                    // Karabin (dwuręczne trzymanie zgodne z kierunkiem celownika)
+                    torsoYaw += 4f;
+                    rightArmEuler = new Vector3(-78f + armAimPitch - 10f * recoil, -6f, -4f);
+                    leftArmEuler = new Vector3(-74f + armAimPitch - 8f * recoil, 22f, 8f);
                 }
                 else
                 {
                     // Pistolet
-                    rightArmEuler = new Vector3(-82f - 12f * recoil, -4f, -4f);
-                    leftArmEuler = new Vector3(-68f - 8f * recoil, 22f, 8f);
+                    rightArmEuler = new Vector3(-82f + armAimPitch - 12f * recoil, -2f, -2f);
+                    leftArmEuler = new Vector3(-68f + armAimPitch - 8f * recoil, 18f, 6f);
                 }
             }
             else if (_currentSlotType == HotbarSlotType.MeleeWeapon)
@@ -392,8 +398,8 @@ namespace FPS.Systems
 
             if (_head != null)
             {
-                float headPitch = -torsoPitch * 0.45f + Mathf.Sin(_idlePhase * 0.8f) * 1.5f;
-                _head.localRotation = Quaternion.Slerp(_head.localRotation, _headBaseRot * Quaternion.Euler(headPitch, -torsoYaw * 0.4f, 0f), dt * 14f);
+                float headPitch = (_smoothedAimPitch * 0.50f) - (Mathf.Lerp(2f, 12f, _sprintBlend) * moveFactor * 0.35f) + Mathf.Sin(_idlePhase * 0.8f) * 1.2f;
+                _head.localRotation = Quaternion.Slerp(_head.localRotation, _headBaseRot * Quaternion.Euler(headPitch, 0f, 0f), dt * 16f);
             }
 
             if (_leftArm != null)
@@ -401,6 +407,52 @@ namespace FPS.Systems
 
             if (_rightArm != null)
                 _rightArm.localRotation = Quaternion.Slerp(_rightArm.localRotation, _rightArmBaseRot * Quaternion.Euler(rightArmEuler), dt * 18f);
+        }
+
+        private void ComputeCrosshairAimAngles(float dt)
+        {
+            if (_mainCam == null)
+                _mainCam = Camera.main;
+
+            if (_mainCam == null || _torso == null)
+            {
+                _smoothedAimPitch = Mathf.Lerp(_smoothedAimPitch, 0f, dt * 10f);
+                _smoothedAimYaw = Mathf.Lerp(_smoothedAimYaw, 0f, dt * 10f);
+                return;
+            }
+
+            Vector3 camPos = _mainCam.transform.position;
+            Vector3 camFwd = _mainCam.transform.forward;
+            Vector3 aimWorldPoint = camPos + camFwd * 35f;
+
+            RaycastHit[] hits = Physics.RaycastAll(camPos, camFwd, 55f, ~0, QueryTriggerInteraction.Ignore);
+            float bestDist = 55f;
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Collider col = hits[i].collider;
+                if (col == null) continue;
+                if (col.CompareTag("Player") || col.GetComponentInParent<PlayerStats>() != null) continue;
+                if (hits[i].distance < 1.5f) continue;
+
+                if (hits[i].distance < bestDist)
+                {
+                    bestDist = hits[i].distance;
+                    aimWorldPoint = hits[i].point;
+                }
+            }
+
+            Vector3 chestWorld = _torso.position + Vector3.up * 0.28f;
+            Vector3 dirWorld = (aimWorldPoint - chestWorld);
+            if (dirWorld.sqrMagnitude < 0.01f)
+                return;
+
+            Vector3 dirLocal = transform.InverseTransformDirection(dirWorld.normalized);
+            float forwardZ = Mathf.Max(0.25f, dirLocal.z);
+            float targetPitch = Mathf.Clamp(-Mathf.Atan2(dirLocal.y, forwardZ) * Mathf.Rad2Deg, -42f, 42f);
+            float targetYaw = Mathf.Clamp(Mathf.Atan2(dirLocal.x, forwardZ) * Mathf.Rad2Deg, -26f, 26f);
+
+            _smoothedAimPitch = Mathf.Lerp(_smoothedAimPitch, targetPitch, dt * 14f);
+            _smoothedAimYaw = Mathf.Lerp(_smoothedAimYaw, targetYaw, dt * 14f);
         }
     }
 }

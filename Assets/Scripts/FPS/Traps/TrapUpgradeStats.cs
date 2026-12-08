@@ -56,8 +56,9 @@ namespace FPS.Systems
                 return;
 
             int totalBonusHits = PlayerProgression.GetTrapDurabilityBonus() + bonusMaxHits;
-            if (totalBonusHits > 0 || bonusDamagePerTick > 0f || floorTrapPoisonDamage > 0f)
-                trap.ApplyUpgrades(totalBonusHits, bonusDamagePerTick, floorTrapPoisonDamage, floorTrapPoisonDuration);
+            float totalBonusDamage = PlayerProgression.GetTrapDamageBonus() + bonusDamagePerTick;
+            if (totalBonusHits > 0 || totalBonusDamage > 0f || floorTrapPoisonDamage > 0f)
+                trap.ApplyUpgrades(totalBonusHits, totalBonusDamage, floorTrapPoisonDamage, floorTrapPoisonDuration);
 
             float scaleMult = PlayerProgression.GetFloorTrapScaleMultiplier();
             if (scaleMult > 1.001f)
@@ -70,8 +71,9 @@ namespace FPS.Systems
                 return;
 
             int totalBonusHits = PlayerProgression.GetTrapDurabilityBonus() + electricBonusMaxHits;
-            if (totalBonusHits > 0 || electricBonusDamagePerTick > 0f)
-                trap.ApplyUpgrades(totalBonusHits, electricBonusDamagePerTick);
+            float totalBonusDamage = PlayerProgression.GetTrapDamageBonus() + electricBonusDamagePerTick;
+            if (totalBonusHits > 0 || totalBonusDamage > 0f)
+                trap.ApplyUpgrades(totalBonusHits, totalBonusDamage);
         }
     }
 }
