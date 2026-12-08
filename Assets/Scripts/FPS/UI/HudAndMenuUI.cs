@@ -552,6 +552,11 @@ namespace FPS.Systems.UI
                 parentCanvas.gameObject.AddComponent<EnemyRadarHUD>();
             }
 
+            if (parentCanvas.GetComponent<PauseOptionsOverlayUI>() == null)
+            {
+                parentCanvas.gameObject.AddComponent<PauseOptionsOverlayUI>();
+            }
+
             Transform crosshair = parentCanvas.transform.Find("Crosshair");
             if (crosshair != null && crosshair.GetComponent<DynamicCrosshairUI>() == null)
             {

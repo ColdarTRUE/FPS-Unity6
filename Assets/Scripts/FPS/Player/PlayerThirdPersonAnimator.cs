@@ -256,11 +256,20 @@ namespace FPS.Systems
         private void ApplyShadowMode(GameObject target)
         {
             if (target == null) return;
-            ShadowCastingMode mode = isLocalFirstPersonShadowOnly ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
             foreach (Renderer r in target.GetComponentsInChildren<Renderer>(true))
             {
                 r.enabled = true;
-                r.shadowCastingMode = mode;
+                if (!isLocalFirstPersonShadowOnly)
+                {
+                    r.shadowCastingMode = ShadowCastingMode.On;
+                }
+                else
+                {
+                    // W trybie FPP widoczne są nogi gracza (LeftLeg / RightLeg), a góra ciała i broń TPP pozostają ShadowsOnly (zero podwójnych cieni)
+                    bool isLegRenderer = (_leftLeg != null && (r.transform == _leftLeg || r.transform.IsChildOf(_leftLeg)))
+                        || (_rightLeg != null && (r.transform == _rightLeg || r.transform.IsChildOf(_rightLeg)));
+                    r.shadowCastingMode = isLegRenderer ? ShadowCastingMode.On : ShadowCastingMode.ShadowsOnly;
+                }
             }
         }
 
@@ -436,7 +445,8 @@ namespace FPS.Systems
 
             float horizSpeed = new Vector3(vel.x, 0f, vel.z).magnitude;
             bool isGrounded = characterController == null || characterController.isGrounded;
-            bool isSprinting = starterInputs != null && starterInputs.sprint && horizSpeed > 3.6f && isGrounded;
+            bool movingForward = starterInputs != null ? starterInputs.move.y > 0.1f : localVel.z > 0.4f;
+            bool isSprinting = starterInputs != null && starterInputs.sprint && movingForward && horizSpeed > 3.6f && isGrounded;
 
             // Śledzenie maksymalnej prędkości opadania oraz impulsów sprężynowych wybicia / lądowania
             if (!isGrounded)
@@ -514,10 +524,12 @@ namespace FPS.Systems
             float pelvisSideSway = stride * Mathf.Lerp(0.018f, 0.032f, _sprintBlend) * moveFactor * groundWeight;
             float idleBreath = Mathf.Sin(_idlePhase) * 0.011f * (1f - moveFactor) * groundWeight;
 
+            // Lekkie cofnięcie miednicy w FPP, aby widoczne nogi nie kolidowały z kamerą przy patrzeniu pionowo w dół
+            float fppBackOffset = isLocalFirstPersonShadowOnly ? -0.14f : 0f;
             Vector3 targetPelvisPos = _pelvisBasePos + new Vector3(
                 pelvisSideSway,
                 stepBounceY + idleBreath + pelvisSpringY,
-                0f
+                fppBackOffset
             );
             _pelvis.localPosition = Vector3.Lerp(_pelvis.localPosition, targetPelvisPos, ExpSmooth(18f, dt));
 

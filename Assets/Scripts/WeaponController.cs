@@ -1109,7 +1109,7 @@ public class WeaponController : MonoBehaviour
         GunsmithWeaponId gId = weaponData.ammoType == AmmoType.Rifle ? GunsmithWeaponId.Rifle : GunsmithWeaponId.Pistol;
         GunsmithWeaponComputedStats gStats = GunsmithProgression.ComputeWeaponStats(gId);
         float baseWeaponDmg = gId == GunsmithWeaponId.Rifle ? 30f : 25f;
-        float baseWeaponRoF = gId == GunsmithWeaponId.Rifle ? 7.5f : 4.0f;
+        float baseWeaponRoF = gId == GunsmithWeaponId.Rifle ? 8.6f : 3.3f;
         int baseWeaponMag = gId == GunsmithWeaponId.Rifle ? 24 : 7;
         float baseWeaponReload = gId == GunsmithWeaponId.Rifle ? 2.0f : 1.5f;
 
@@ -1127,7 +1127,9 @@ public class WeaponController : MonoBehaviour
         _gunsmithIsSuppressed = gStats.isSuppressed;
 
         damage += _gunsmithDamageDelta;
-        fireRate *= _gunsmithFireRateMult;
+        float runRoFBonusFactor = _baseFirearmFireRate > 0.01f ? (fireRate / _baseFirearmFireRate) : 1f;
+        _baseFirearmFireRate = baseWeaponRoF;
+        fireRate = baseWeaponRoF * runRoFBonusFactor * _gunsmithFireRateMult;
 
         // Osobna baza odrzutu modelu dla Pistoletu i Karabinu skalowana przez Rusznikarza i Drzewko Umiejętności
         float weaponBaseRecoilDist = isRifleWeapon ? 0.056f : 0.072f;

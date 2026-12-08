@@ -68,9 +68,26 @@ public class PlayerStats : MonoBehaviour
             upgradeManager = FindAnyObjectByType<UpgradeManager>();
     }
 
+    private void OnEnable()
+    {
+        PlayerProgression.OnCheatsChanged += HandleCheatsChanged;
+    }
+
+    private void OnDisable()
+    {
+        PlayerProgression.OnCheatsChanged -= HandleCheatsChanged;
+    }
+
+    private void HandleCheatsChanged()
+    {
+        isGodmode = PlayerProgression.CheatGodMode;
+        UpdateUI();
+    }
+
     private void Start()
     {
         IsDead = false;
+        isGodmode = PlayerProgression.CheatGodMode;
         maxHealth += PlayerProgression.GetBonusMaxHealth();
         currentHealth = maxHealth;
 
@@ -137,6 +154,8 @@ public class PlayerStats : MonoBehaviour
     public void SetGodmode(bool enabled)
     {
         isGodmode = enabled;
+        if (PlayerProgression.CheatGodMode != enabled)
+            PlayerProgression.CheatGodMode = enabled;
         UpdateUI();
     }
 

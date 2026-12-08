@@ -561,7 +561,7 @@ namespace FPS.Systems
                     return new GunsmithWeaponComputedStats
                     {
                         damage = 25f,
-                        attackSpeedOrFireRate = 4.0f,
+                        attackSpeedOrFireRate = 3.3f,
                         magazineCapacity = 7,
                         reloadTime = 1.5f,
                         recoilMultiplier = 1f,
@@ -575,7 +575,7 @@ namespace FPS.Systems
                     return new GunsmithWeaponComputedStats
                     {
                         damage = 30f,
-                        attackSpeedOrFireRate = 7.5f,
+                        attackSpeedOrFireRate = 8.6f,
                         magazineCapacity = 24,
                         reloadTime = 2.0f,
                         recoilMultiplier = 1f,

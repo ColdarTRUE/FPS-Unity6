@@ -44,9 +44,11 @@ public class ZombieEnemy : MonoBehaviour
 
     [Header("Łupy po śmierci (Deski / Złom / Amunicja)")]
     public GameObject pistolAmmoDropPrefab;
+    public GameObject rifleAmmoDropPrefab;
     public GameObject scrapDropPrefab;
     public GameObject woodPlankDropPrefab;
     [Range(0f, 1f)] public float ammoDropChance = 0.12f;
+    [Range(0f, 1f)] public float rifleAmmoDropChance = 0.15f;
     [Range(0f, 1f)] public float woodDropChance = 0.28f;
     [Range(0f, 1f)] public float scrapDropChance = 0.22f;
 
@@ -68,6 +70,8 @@ public class ZombieEnemy : MonoBehaviour
     private float _activeSlowMultiplier = 1f;
     private Vector3 _knockbackVelocity;
     private float _knockbackTimeRemaining;
+    private Vector3 _lastHitDirection = Vector3.forward;
+    private float _lastHitImpulse = 3.2f;
 
     // Statusy żywiołów (Burn, Freeze/Chill, Poison) i synergie
     private float _burnUntilTime;
@@ -333,6 +337,8 @@ public class ZombieEnemy : MonoBehaviour
             return false;
 
         bool willKill = (_currentHealth - amount) <= 0f;
+        _lastHitDirection = hitDirection.sqrMagnitude > 0.001f ? hitDirection.normalized : -transform.forward;
+        _lastHitImpulse = isMelee ? 3.8f : (isHeadshot ? 4.4f : 3.0f);
 
         if (_impactAndGore != null)
         {
@@ -693,7 +699,15 @@ public class ZombieEnemy : MonoBehaviour
         if (_waveManager != null)
             _waveManager.NotifyZombieDied();
 
-        Destroy(gameObject);
+        if (isExploder)
+        {
+            Destroy(gameObject);
+        }
+        else
+        {
+            // Aktywujemy fizyczny ragdoll, który po 3 sekundach płynnie wsiąka w podłoże i znika
+            ZombieRagdollCorpse.ConvertToRagdoll(gameObject, _lastHitDirection, _lastHitImpulse, 3.0f, 1.4f);
+        }
     }
 
     private void TrySpawnLootDrop()
@@ -701,17 +715,77 @@ public class ZombieEnemy : MonoBehaviour
         float roll = UnityEngine.Random.value;
         Vector3 dropPos = transform.position + Vector3.up * 0.5f;
 
-        if (pistolAmmoDropPrefab != null && roll < ammoDropChance)
+        WeaponHotbarController hotbar = FindAnyObjectByType<WeaponHotbarController>();
+        bool rifleUnlocked = hotbar != null && hotbar.IsRifleUnlocked;
+
+        float cursor = 0f;
+        if (rifleUnlocked && rifleAmmoDropChance > 0f)
         {
-            Instantiate(pistolAmmoDropPrefab, dropPos, Quaternion.identity);
+            cursor += rifleAmmoDropChance;
+            if (roll < cursor)
+            {
+                SpawnRifleAmmoDrop(dropPos);
+                return;
+            }
         }
-        else if (woodPlankDropPrefab != null && roll < ammoDropChance + woodDropChance)
+
+        if (pistolAmmoDropPrefab != null)
         {
-            Instantiate(woodPlankDropPrefab, dropPos, Quaternion.identity);
+            cursor += ammoDropChance;
+            if (roll < cursor)
+            {
+                Instantiate(pistolAmmoDropPrefab, dropPos, Quaternion.identity);
+                return;
+            }
         }
-        else if (scrapDropPrefab != null && roll < ammoDropChance + woodDropChance + scrapDropChance)
+
+        if (woodPlankDropPrefab != null)
         {
-            Instantiate(scrapDropPrefab, dropPos, Quaternion.identity);
+            cursor += woodDropChance;
+            if (roll < cursor)
+            {
+                Instantiate(woodPlankDropPrefab, dropPos, Quaternion.identity);
+                return;
+            }
+        }
+
+        if (scrapDropPrefab != null)
+        {
+            cursor += scrapDropChance;
+            if (roll < cursor)
+            {
+                Instantiate(scrapDropPrefab, dropPos, Quaternion.identity);
+            }
+        }
+    }
+
+    private void SpawnRifleAmmoDrop(Vector3 dropPos)
+    {
+        if (rifleAmmoDropPrefab != null)
+        {
+            Instantiate(rifleAmmoDropPrefab, dropPos, Quaternion.identity);
+            return;
+        }
+
+        // Fallback: tworzymy pickup amunicji karabinowej z modelem 3D (z WeaponSupplyCrate)
+        GameObject obj = new GameObject("Pickup_RifleAmmo_Drop");
+        obj.transform.position = new Vector3(dropPos.x, 0.04f, dropPos.z);
+        AmmoPickup ap = obj.AddComponent<AmmoPickup>();
+        ap.ammoType = AmmoType.Rifle;
+        ap.displayName = "Amunicja (Karabin)";
+        ap.baseAmount = 18;
+        SphereCollider sc = obj.AddComponent<SphereCollider>();
+        sc.isTrigger = true;
+        sc.radius = 0.45f;
+
+        WaveManager wm = FindAnyObjectByType<WaveManager>();
+        GameObject cratePref = wm != null ? wm.weaponCratePrefab : null;
+        WeaponSupplyCrate crateComp = cratePref != null ? cratePref.GetComponent<WeaponSupplyCrate>() : null;
+        if (crateComp != null && crateComp.rifleAmmoBoxPrefab != null)
+        {
+            GameObject vis = Instantiate(crateComp.rifleAmmoBoxPrefab, obj.transform);
+            vis.transform.localPosition = Vector3.zero;
+            vis.transform.localScale = Vector3.one * 1.15f;
         }
     }
 

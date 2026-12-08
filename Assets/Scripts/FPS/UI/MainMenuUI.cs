@@ -117,6 +117,10 @@ namespace FPS.Systems.UI
         private Button _resetProgressButton;
         private TMP_Text _resetStatusText;
         private GameObject _resetConfirmModal;
+        private Button _cheatGodModeButton;
+        private TMP_Text _cheatGodModeLabel;
+        private Button _cheatInfinityButton;
+        private TMP_Text _cheatInfinityLabel;
         private Button _infinityMedkitHealButton;
         private TMP_Text _infinityMedkitHealLevelText;
         private TMP_Text _infinityMedkitHealStatusText;
@@ -257,6 +261,7 @@ namespace FPS.Systems.UI
         public void ShowOptionsPanel()
         {
             EnsureResetProgressUI();
+            RefreshCheatsUI();
             if (_resetConfirmModal != null) _resetConfirmModal.SetActive(false);
             if (_resetStatusText != null) _resetStatusText.text = string.Empty;
             if (volumeSlider != null)
@@ -409,6 +414,29 @@ namespace FPS.Systems.UI
                 _infinityMedkitHealStatusText.text = points >= 1 ? "KUP +5 HP (1 pkt)" : "KOSZT: 1 PKT";
             if (_infinityMedkitHealButton != null)
                 _infinityMedkitHealButton.interactable = infinityUnlocked && points >= 1;
+
+            RefreshCheatsUI();
+        }
+
+        private void RefreshCheatsUI()
+        {
+            if (_cheatGodModeButton != null)
+            {
+                bool on = PlayerProgression.CheatGodMode;
+                Image img = _cheatGodModeButton.GetComponent<Image>();
+                if (img != null) img.color = on ? new Color(0.16f, 0.56f, 0.30f, 0.96f) : new Color(0.22f, 0.25f, 0.32f, 0.96f);
+                if (_cheatGodModeLabel != null)
+                    _cheatGodModeLabel.text = $"God Mode (skrót B): {(on ? "WŁĄCZONY" : "WYŁĄCZONY")}";
+            }
+
+            if (_cheatInfinityButton != null)
+            {
+                bool on = PlayerProgression.CheatUnlockInfinity;
+                Image img = _cheatInfinityButton.GetComponent<Image>();
+                if (img != null) img.color = on ? new Color(0.46f, 0.22f, 0.68f, 0.96f) : new Color(0.22f, 0.25f, 0.32f, 0.96f);
+                if (_cheatInfinityLabel != null)
+                    _cheatInfinityLabel.text = $"Odblokuj INFINITY: {(on ? "WŁĄCZONE" : "WYŁĄCZONE")}";
+            }
         }
 
         private void EnsureInfinityMedkitNodeUI()
@@ -590,6 +618,53 @@ namespace FPS.Systems.UI
                 _resetStatusText.color = new Color(0.45f, 0.95f, 0.55f, 1f);
                 _resetStatusText.alignment = TextAlignmentOptions.Center;
                 _resetStatusText.raycastTarget = false;
+
+                // Sekcja CHEATY (God Mode + Odblokuj INFINITY) bezpośrednio nad przyciskiem resetu
+                GameObject cheatHeader = new GameObject("CheatsHeader", typeof(RectTransform), typeof(TextMeshProUGUI));
+                cheatHeader.transform.SetParent(optionsPanel.transform, false);
+                RectTransform chRt = cheatHeader.GetComponent<RectTransform>();
+                chRt.anchorMin = new Vector2(0.5f, 0.5f);
+                chRt.anchorMax = new Vector2(0.5f, 0.5f);
+                chRt.pivot = new Vector2(0.5f, 0.5f);
+                chRt.sizeDelta = new Vector2(400f, 28f);
+                chRt.anchoredPosition = new Vector2(0f, btnY + 178f);
+                TMP_Text chTxt = cheatHeader.GetComponent<TextMeshProUGUI>();
+                chTxt.font = sharedFont;
+                chTxt.text = "— CHEATY —";
+                chTxt.fontSize = 18f;
+                chTxt.fontStyle = FontStyles.Bold;
+                chTxt.color = new Color(1f, 0.80f, 0.30f, 1f);
+                chTxt.alignment = TextAlignmentOptions.Center;
+                chTxt.raycastTarget = false;
+
+                _cheatGodModeButton = CreateModalButton(
+                    optionsPanel.transform, "CheatGodModeButton", "God Mode (skrót B): WYŁĄCZONY",
+                    new Vector2(0f, btnY + 136f), new Vector2(360f, 42f),
+                    new Color(0.22f, 0.25f, 0.32f, 0.96f), sharedFont);
+                _cheatGodModeLabel = _cheatGodModeButton.GetComponentInChildren<TMP_Text>(true);
+                if (_cheatGodModeLabel != null) _cheatGodModeLabel.fontSize = 17f;
+                _cheatGodModeButton.onClick.AddListener(() =>
+                {
+                    PlayerProgression.CheatGodMode = !PlayerProgression.CheatGodMode;
+                    RefreshCheatsUI();
+                    ClearUiSelection();
+                });
+
+                _cheatInfinityButton = CreateModalButton(
+                    optionsPanel.transform, "CheatUnlockInfinityButton", "Odblokuj INFINITY: WYŁĄCZONE",
+                    new Vector2(0f, btnY + 86f), new Vector2(360f, 42f),
+                    new Color(0.22f, 0.25f, 0.32f, 0.96f), sharedFont);
+                _cheatInfinityLabel = _cheatInfinityButton.GetComponentInChildren<TMP_Text>(true);
+                if (_cheatInfinityLabel != null) _cheatInfinityLabel.fontSize = 17f;
+                _cheatInfinityButton.onClick.AddListener(() =>
+                {
+                    PlayerProgression.CheatUnlockInfinity = !PlayerProgression.CheatUnlockInfinity;
+                    RefreshSkillTreeUI();
+                    RefreshCheatsUI();
+                    ClearUiSelection();
+                });
+
+                RefreshCheatsUI();
             }
 
             if (_resetProgressButton != null)

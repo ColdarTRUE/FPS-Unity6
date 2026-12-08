@@ -386,9 +386,14 @@ namespace FPS.Systems
             EnsureSharedBloodResources();
             _detachedLimbs.Add(limb.name);
 
-            // Czyścimy PropertyBlock przed oderwaniem, aby kończyna miała oryginalne kolory URP
-            foreach (Renderer r in limb.GetComponentsInChildren<Renderer>())
+            // Czyścimy PropertyBlock dla KAŻDEGO submesha (naprawia białą głowę zostającą po błysku trafienia!)
+            foreach (Renderer r in limb.GetComponentsInChildren<Renderer>(true))
+            {
+                int matCount = r.sharedMaterials != null ? r.sharedMaterials.Length : 1;
+                for (int m = 0; m < matCount; m++)
+                    r.SetPropertyBlock(null, m);
                 r.SetPropertyBlock(null);
+            }
 
             limb.SetParent(null, true);
             limb.name = "Detached_" + limb.name;
@@ -451,7 +456,8 @@ namespace FPS.Systems
             rb.angularVelocity = Random.insideUnitSphere * 2.2f;
 
             SpawnBloodSpray(limb.position, Vector3.up, 12);
-            Destroy(limb.gameObject, detachedLimbLifetime);
+            DetachedLimbSinkCleanup cleanup = limb.gameObject.AddComponent<DetachedLimbSinkCleanup>();
+            cleanup.Begin(detachedLimbLifetime);
         }
 
         private void SpawnBloodSpray(Vector3 pos, Vector3 dir, int burstCount)

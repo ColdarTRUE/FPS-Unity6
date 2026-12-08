@@ -5389,6 +5389,7 @@ GameObject:
   - component: {fileID: 847316229}
   - component: {fileID: 847316232}
   - component: {fileID: 847316233}
+  - component: {fileID: 847316234}
   m_Layer: 0
   m_Name: GameCanvas
   m_TagString: Untagged
@@ -5566,6 +5567,18 @@ MonoBehaviour:
   enemyColor: {r: 1, g: 0.24, b: 0.24, a: 0.96}
   closeEnemyColor: {r: 1, g: 0.56, b: 0.14, a: 1}
   edgeEnemyColor: {r: 0.95, g: 0.26, b: 0.26, a: 0.55}
+--- !u!114 &847316234
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 847316227}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f3750ec95d89267459bcb26bcf8df98b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FPS.Systems.UI.PauseOptionsOverlayUI
 --- !u!1 &865140701
 GameObject:
   m_ObjectHideFlags: 0

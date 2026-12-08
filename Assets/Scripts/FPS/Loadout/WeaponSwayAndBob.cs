@@ -237,10 +237,11 @@ namespace FPS.Systems
             _smoothedLocalVel = Vector3.Lerp(_smoothedLocalVel, localVel, ExpSmooth(11f, dt));
 
             bool inputMoving = starterInputs != null && starterInputs.move.sqrMagnitude > 0.02f;
+            bool movingForward = starterInputs != null && starterInputs.move.y > 0.1f;
             float targetMove = playerController != null
                 ? Mathf.Clamp01(horizSpeed / 3.9f)
                 : (inputMoving ? 1f : 0f);
-            bool isSprinting = starterInputs != null && starterInputs.sprint && isGrounded && (playerController != null ? horizSpeed > 3.6f : inputMoving);
+            bool isSprinting = starterInputs != null && starterInputs.sprint && movingForward && isGrounded && (playerController != null ? horizSpeed > 3.6f : inputMoving);
 
             _moveBlend = Mathf.Lerp(_moveBlend, isGrounded ? targetMove : 0f, ExpSmooth(10f, dt));
             _sprintBlend = Mathf.Lerp(_sprintBlend, isSprinting ? 1f : 0f, ExpSmooth(8f, dt));

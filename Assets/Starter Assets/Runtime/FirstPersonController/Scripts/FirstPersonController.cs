@@ -192,8 +192,10 @@ namespace StarterAssets
 
 		private void Move()
 		{
-			// set target speed based on move speed, sprint speed and if sprint is pressed
-			float targetSpeed = _input.sprint ? SprintSpeed : MoveSpeed;
+			// Blokada sprintu do tyłu: sprint działa wyłącznie przy ruchu do przodu (_input.move.y > 0.1f)
+			bool canSprint = _input.sprint && _input.move.y > 0.1f;
+			float walkSpeed = _input.move.y < -0.1f ? MoveSpeed * 0.82f : MoveSpeed;
+			float targetSpeed = canSprint ? SprintSpeed : walkSpeed;
 
 			// a simplistic acceleration and deceleration designed to be easy to remove, replace, or iterate upon
 

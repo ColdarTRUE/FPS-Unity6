@@ -45,6 +45,8 @@ namespace FPS.Systems
         private const string MedkitHealLevelKey = "FPS_Skill_MedkitHeal";
         private const string MedkitSpeedLevelKey = "FPS_Skill_MedkitSpeed";
         private const string MedkitCapacityDropLevelKey = "FPS_Skill_MedkitCapDrop";
+        private const string CheatGodModeKey = "FPS_Cheat_GodMode";
+        private const string CheatUnlockInfinityKey = "FPS_Cheat_UnlockInfinity";
         private const string MasterVolumeKey = "FPS_MasterVolume";
 
         public const int MaxMeleeRangeLevel = 5;       // +0.2 m na poziom (maks. +1.0 m)
@@ -59,6 +61,35 @@ namespace FPS.Systems
         public const int InfinityUnlockLevel = 20;     // Odblokowanie zakładki Infinity po 20. poziomie
 
         public static event Action OnProgressionChanged;
+        public static event Action OnCheatsChanged;
+
+        public static bool CheatGodMode
+        {
+            get => PlayerPrefs.GetInt(CheatGodModeKey, 0) == 1;
+            set
+            {
+                bool current = CheatGodMode;
+                if (current == value) return;
+                PlayerPrefs.SetInt(CheatGodModeKey, value ? 1 : 0);
+                PlayerPrefs.Save();
+                OnCheatsChanged?.Invoke();
+                OnProgressionChanged?.Invoke();
+            }
+        }
+
+        public static bool CheatUnlockInfinity
+        {
+            get => PlayerPrefs.GetInt(CheatUnlockInfinityKey, 0) == 1;
+            set
+            {
+                bool current = CheatUnlockInfinity;
+                if (current == value) return;
+                PlayerPrefs.SetInt(CheatUnlockInfinityKey, value ? 1 : 0);
+                PlayerPrefs.Save();
+                OnCheatsChanged?.Invoke();
+                OnProgressionChanged?.Invoke();
+            }
+        }
 
         public static int SkillPoints
         {
@@ -72,7 +103,7 @@ namespace FPS.Systems
         }
 
         public static int HighestLevelReached => Mathf.Max(1, PlayerPrefs.GetInt(HighestLevelKey, 1));
-        public static bool IsInfinityUnlocked => HighestLevelReached >= InfinityUnlockLevel;
+        public static bool IsInfinityUnlocked => HighestLevelReached >= InfinityUnlockLevel || CheatUnlockInfinity;
 
         public static bool IsDodgeUnlocked
         {
@@ -417,13 +448,16 @@ namespace FPS.Systems
                 InfinityMedkitHealKey,
                 MedkitHealLevelKey,
                 MedkitSpeedLevelKey,
-                MedkitCapacityDropLevelKey
+                MedkitCapacityDropLevelKey,
+                CheatGodModeKey,
+                CheatUnlockInfinityKey
             };
 
             for (int i = 0; i < keysToDelete.Length; i++)
                 PlayerPrefs.DeleteKey(keysToDelete[i]);
 
             PlayerPrefs.Save();
+            OnCheatsChanged?.Invoke();
             OnProgressionChanged?.Invoke();
         }
     }

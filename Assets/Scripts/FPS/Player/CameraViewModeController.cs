@@ -159,7 +159,8 @@ namespace FPS.Systems
             Vector3 vel = characterController != null ? characterController.velocity : Vector3.zero;
             float horizSpeed = new Vector2(vel.x, vel.z).magnitude;
             bool isMoving = !pausedOrDead && isGrounded && horizSpeed > 0.35f;
-            bool isSprinting = isMoving && starterInputs != null && starterInputs.sprint && horizSpeed > 3.6f;
+            bool movingForward = starterInputs != null && starterInputs.move.y > 0.1f;
+            bool isSprinting = isMoving && movingForward && starterInputs.sprint && horizSpeed > 3.6f;
             bool isAiming = weaponController != null && weaponController.IsAimingFocus;
 
             float smooth = 1f - Mathf.Exp(-10f * dt);
