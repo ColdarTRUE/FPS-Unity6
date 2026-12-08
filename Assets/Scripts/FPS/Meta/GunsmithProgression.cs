@@ -52,6 +52,8 @@ namespace FPS.Systems
         public float reloadTime;
         public float recoilMultiplier;
         public float spreadMultiplier;
+        public float baseSpreadDegrees;
+        public float effectiveSpreadDegrees;
         public float knockbackMultiplier;
         public float meleeStunBonus;
         public bool isSuppressed;
@@ -155,14 +157,14 @@ namespace FPS.Systems
             s_catalog.Add(new GunsmithAttachmentDef
             {
                 id = "pistol_muzzle_suppressor", weapon = GunsmithWeaponId.Pistol, slot = AttachmentSlotType.Muzzle,
-                displayName = "Tłumik", shortBonusText = "Wycisza strzał  |  -25% odrzut i rozrzut",
+                displayName = "Tłumik", shortBonusText = "Wycisza strzał  |  -25% odrzutu  |  -25% rozrzutu",
                 skillPointCost = 2, recoilBonusPct = -25f, spreadBonusPct = -25f, isSuppressed = true
             });
             s_catalog.Add(new GunsmithAttachmentDef
             {
                 id = "pistol_muzzle_comp", weapon = GunsmithWeaponId.Pistol, slot = AttachmentSlotType.Muzzle,
-                displayName = "Kompensator", shortBonusText = "-40% odrzutu  |  +4 DMG",
-                skillPointCost = 2, damageBonus = 4f, recoilBonusPct = -40f
+                displayName = "Kompensator", shortBonusText = "-40% odrzutu  |  -15% rozrzutu  |  +4 DMG",
+                skillPointCost = 2, damageBonus = 4f, recoilBonusPct = -40f, spreadBonusPct = -15f
             });
 
             // Magazynek pistoletu
@@ -181,8 +183,8 @@ namespace FPS.Systems
             s_catalog.Add(new GunsmithAttachmentDef
             {
                 id = "pistol_mag_fast", weapon = GunsmithWeaponId.Pistol, slot = AttachmentSlotType.Magazine,
-                displayName = "Szybki magazynek", shortBonusText = "-28% czasu przeładowania",
-                skillPointCost = 2, reloadTimeBonusPct = -28f
+                displayName = "Szybki magazynek", shortBonusText = "-28% czasu przeładowania  |  -10% odrzutu",
+                skillPointCost = 2, reloadTimeBonusPct = -28f, recoilBonusPct = -10f
             });
 
             // Celownik pistoletu
@@ -195,14 +197,14 @@ namespace FPS.Systems
             s_catalog.Add(new GunsmithAttachmentDef
             {
                 id = "pistol_optic_reddot", weapon = GunsmithWeaponId.Pistol, slot = AttachmentSlotType.Optic,
-                displayName = "Kolimator (Red Dot)", shortBonusText = "+6 DMG  |  -18% rozrzutu",
-                skillPointCost = 1, damageBonus = 6f, spreadBonusPct = -18f
+                displayName = "Kolimator (Red Dot)", shortBonusText = "+6 DMG  |  -20% rozrzutu  |  -10% odrzutu",
+                skillPointCost = 1, damageBonus = 6f, spreadBonusPct = -20f, recoilBonusPct = -10f
             });
             s_catalog.Add(new GunsmithAttachmentDef
             {
                 id = "pistol_optic_laser", weapon = GunsmithWeaponId.Pistol, slot = AttachmentSlotType.Optic,
-                displayName = "Celownik laserowy", shortBonusText = "+12% szybkostrzelności  |  -28% rozrzutu",
-                skillPointCost = 2, attackSpeedBonusPct = 12f, spreadBonusPct = -28f
+                displayName = "Celownik laserowy", shortBonusText = "+12% szybkostrzelności  |  -32% rozrzutu",
+                skillPointCost = 2, attackSpeedBonusPct = 12f, spreadBonusPct = -32f
             });
 
             // ==================== KARABIN ====================
@@ -216,14 +218,14 @@ namespace FPS.Systems
             s_catalog.Add(new GunsmithAttachmentDef
             {
                 id = "rifle_muzzle_suppressor", weapon = GunsmithWeaponId.Rifle, slot = AttachmentSlotType.Muzzle,
-                displayName = "Tłumik", shortBonusText = "Wycisza strzał i błysk  |  -22% odrzutu",
-                skillPointCost = 3, recoilBonusPct = -22f, spreadBonusPct = -15f, isSuppressed = true
+                displayName = "Tłumik", shortBonusText = "Wycisza strzał i błysk  |  -22% odrzutu  |  -20% rozrzutu",
+                skillPointCost = 3, recoilBonusPct = -22f, spreadBonusPct = -20f, isSuppressed = true
             });
             s_catalog.Add(new GunsmithAttachmentDef
             {
                 id = "rifle_muzzle_brake", weapon = GunsmithWeaponId.Rifle, slot = AttachmentSlotType.Muzzle,
-                displayName = "Hamulec wylotowy", shortBonusText = "-42% odrzutu  |  +5 DMG",
-                skillPointCost = 2, damageBonus = 5f, recoilBonusPct = -42f
+                displayName = "Hamulec wylotowy", shortBonusText = "-42% odrzutu  |  -18% rozrzutu  |  +5 DMG",
+                skillPointCost = 2, damageBonus = 5f, recoilBonusPct = -42f, spreadBonusPct = -18f
             });
 
             // Magazynek karabinu
@@ -242,8 +244,8 @@ namespace FPS.Systems
             s_catalog.Add(new GunsmithAttachmentDef
             {
                 id = "rifle_mag_tactical", weapon = GunsmithWeaponId.Rifle, slot = AttachmentSlotType.Magazine,
-                displayName = "Magazynek taktyczny", shortBonusText = "-28% czasu przeładowania",
-                skillPointCost = 2, reloadTimeBonusPct = -28f
+                displayName = "Magazynek taktyczny", shortBonusText = "-28% czasu przeładowania  |  -12% odrzutu",
+                skillPointCost = 2, reloadTimeBonusPct = -28f, recoilBonusPct = -12f
             });
 
             // Celownik karabinu
@@ -256,14 +258,14 @@ namespace FPS.Systems
             s_catalog.Add(new GunsmithAttachmentDef
             {
                 id = "rifle_optic_holo", weapon = GunsmithWeaponId.Rifle, slot = AttachmentSlotType.Optic,
-                displayName = "Kolimator holograficzny", shortBonusText = "+7 DMG  |  -18% odrzutu",
-                skillPointCost = 2, damageBonus = 7f, recoilBonusPct = -18f
+                displayName = "Kolimator holograficzny", shortBonusText = "+7 DMG  |  -18% odrzutu  |  -20% rozrzutu",
+                skillPointCost = 2, damageBonus = 7f, recoilBonusPct = -18f, spreadBonusPct = -20f
             });
             s_catalog.Add(new GunsmithAttachmentDef
             {
                 id = "rifle_optic_scope", weapon = GunsmithWeaponId.Rifle, slot = AttachmentSlotType.Optic,
-                displayName = "Luneta 2x/4x", shortBonusText = "+12 DMG  |  -32% rozrzutu",
-                skillPointCost = 3, damageBonus = 12f, spreadBonusPct = -32f
+                displayName = "Luneta 2x/4x", shortBonusText = "+12 DMG  |  -35% rozrzutu  |  -15% odrzutu",
+                skillPointCost = 3, damageBonus = 12f, spreadBonusPct = -35f, recoilBonusPct = -15f
             });
         }
 
@@ -388,7 +390,7 @@ namespace FPS.Systems
             return ids;
         }
 
-        public static GunsmithWeaponComputedStats ComputeWeaponStats(GunsmithWeaponId weapon, string previewOverrideId = null)
+        public static GunsmithWeaponComputedStats ComputeWeaponStats(GunsmithWeaponId weapon, string previewOverrideId = null, bool includeSkillTree = false)
         {
             EnsureInitialized();
             GunsmithWeaponComputedStats stats = GetBaseStats(weapon);
@@ -418,9 +420,37 @@ namespace FPS.Systems
 
             stats.attackSpeedOrFireRate *= (1f + speedBonusPct / 100f);
             stats.reloadTime = Mathf.Max(0.35f, stats.reloadTime * (1f + reloadBonusPct / 100f));
-            stats.recoilMultiplier = Mathf.Clamp(1f + recoilBonusPct / 100f, 0.35f, 1.5f);
-            stats.spreadMultiplier = Mathf.Clamp(1f + spreadBonusPct / 100f, 0.35f, 1.5f);
+            stats.recoilMultiplier = Mathf.Clamp(1f + recoilBonusPct / 100f, 0.25f, 1.5f);
+            stats.spreadMultiplier = Mathf.Clamp(1f + spreadBonusPct / 100f, 0.25f, 1.5f);
             stats.knockbackMultiplier = Mathf.Clamp(1f + knockbackBonusPct / 100f, 0.5f, 2.2f);
+
+            if (includeSkillTree)
+            {
+                if (weapon == GunsmithWeaponId.Bat)
+                {
+                    stats.damage += PlayerProgression.GetMeleeDamageSkillBonus() + PlayerProgression.GetInfinityMeleeDamageBonus();
+                    stats.attackSpeedOrFireRate *= PlayerProgression.GetMeleeSpeedSkillMultiplier();
+                    stats.meleeStunBonus += PlayerProgression.GetMeleeStunChanceBonus();
+                }
+                else if (weapon == GunsmithWeaponId.Pistol)
+                {
+                    stats.damage *= PlayerProgression.GetPistolDamageSkillMultiplier();
+                    stats.magazineCapacity += PlayerProgression.GetPistolMagSkillBonus();
+                    stats.reloadTime = Mathf.Max(0.25f, stats.reloadTime * PlayerProgression.GetPistolReloadSkillMultiplier());
+                    stats.recoilMultiplier = Mathf.Clamp(stats.recoilMultiplier * PlayerProgression.GetPistolRecoilSkillMultiplier(), 0.20f, 1.5f);
+                    stats.spreadMultiplier = Mathf.Clamp(stats.spreadMultiplier * PlayerProgression.GetPistolSpreadSkillMultiplier(), 0.20f, 1.5f);
+                }
+                else if (weapon == GunsmithWeaponId.Rifle)
+                {
+                    stats.damage *= PlayerProgression.GetRifleDamageSkillMultiplier();
+                    stats.magazineCapacity += PlayerProgression.GetRifleMagSkillBonus();
+                    stats.reloadTime = Mathf.Max(0.25f, stats.reloadTime * PlayerProgression.GetRifleReloadSkillMultiplier());
+                    stats.recoilMultiplier = Mathf.Clamp(stats.recoilMultiplier * PlayerProgression.GetRifleRecoilSkillMultiplier(), 0.20f, 1.5f);
+                    stats.spreadMultiplier = Mathf.Clamp(stats.spreadMultiplier * PlayerProgression.GetRifleSpreadSkillMultiplier(), 0.20f, 1.5f);
+                }
+            }
+
+            stats.effectiveSpreadDegrees = stats.baseSpreadDegrees * stats.spreadMultiplier;
             return stats;
         }
 
@@ -437,6 +467,8 @@ namespace FPS.Systems
                         reloadTime = 0f,
                         recoilMultiplier = 1f,
                         spreadMultiplier = 1f,
+                        baseSpreadDegrees = 0f,
+                        effectiveSpreadDegrees = 0f,
                         knockbackMultiplier = 1f
                     };
 
@@ -449,6 +481,8 @@ namespace FPS.Systems
                         reloadTime = 1.5f,
                         recoilMultiplier = 1f,
                         spreadMultiplier = 1f,
+                        baseSpreadDegrees = 0.95f,
+                        effectiveSpreadDegrees = 0.95f,
                         knockbackMultiplier = 1f
                     };
 
@@ -461,6 +495,8 @@ namespace FPS.Systems
                         reloadTime = 2.0f,
                         recoilMultiplier = 1f,
                         spreadMultiplier = 1f,
+                        baseSpreadDegrees = 1.20f,
+                        effectiveSpreadDegrees = 1.20f,
                         knockbackMultiplier = 1f
                     };
             }

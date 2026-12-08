@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using FPS.Systems;
 using FPS.Systems.UI;
+using StarterAssets;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -112,12 +113,23 @@ public class WeaponController : MonoBehaviour
     public PlayerStats playerStats;
     public AmmoPool ammoPool;
     public WeaponHotbarController hotbarController;
+    public FirstPersonController firstPersonController;
+    public CharacterController playerCharacterController;
+    public StarterAssetsInputs starterInputs;
+    public PlayerInteractor playerInteractor;
 
     public int CurrentAmmoInMag { get; private set; }
     public bool IsReloading { get; private set; }
     public bool IsMeleeSwinging => _meleeSwingCoroutine != null;
     public float ReloadProgress { get; private set; }
     public int ReserveAmmo => ammoPool != null ? ammoPool.GetAmmo(currentAmmoType) : 0;
+    public float CurrentDynamicSpreadDegrees => ComputeCurrentSpreadAngle(applyMultishotCone: false);
+    public float EffectiveRecoilMultiplier => _gunsmithRecoilMult;
+    public float EffectiveSpreadMultiplier => _gunsmithSpreadMult;
+    public bool IsAimingFocus => !IsReloading
+        && (playerInteractor == null || !playerInteractor.IsPlacementPreviewActive)
+        && Mouse.current != null
+        && Mouse.current.rightButton.isPressed;
 
     public event Action<int, int, int, bool, float> OnAmmoStateChanged;
     public event Action OnDryFire;
@@ -139,8 +151,14 @@ public class WeaponController : MonoBehaviour
     private Quaternion _weaponInitialLocalRot;
     private Vector3 _currentRecoilPosOffset;
     private float _currentRecoilPitch;
+    private float _currentRecoilYaw;
+    private float _currentRecoilRoll;
 
-    // Bazowe wartości i modyfikatory Rusznikarza
+    // Dynamiczny rozrzut (spread bloom) narastający przy ogniu ciągłym i opadający po przerwie
+    private float _currentBloomSpread;
+    private float _bloomPauseUntil;
+
+    // Bazowe wartości i modyfikatory Rusznikarza + Drzewka Umiejętności
     private float _baseFirearmDamage;
     private float _baseFirearmFireRate;
     private float _baseRecoilDistance;
@@ -192,6 +210,18 @@ public class WeaponController : MonoBehaviour
 
         if (hotbarController == null)
             hotbarController = FindAnyObjectByType<WeaponHotbarController>();
+
+        if (firstPersonController == null)
+            firstPersonController = FindAnyObjectByType<FirstPersonController>();
+
+        if (playerCharacterController == null && firstPersonController != null)
+            playerCharacterController = firstPersonController.GetComponent<CharacterController>();
+
+        if (starterInputs == null)
+            starterInputs = FindAnyObjectByType<StarterAssetsInputs>();
+
+        if (playerInteractor == null)
+            playerInteractor = FindAnyObjectByType<PlayerInteractor>();
 
         if (weaponAudioSource == null)
             weaponAudioSource = GetComponent<AudioSource>();
@@ -556,6 +586,7 @@ public class WeaponController : MonoBehaviour
     private void HandleActiveWeaponChanged(int slotIndex, WeaponSlotData weaponData)
     {
         CancelReload();
+        _currentBloomSpread = 0f;
         ApplyWeaponSlotConfig(weaponData, refillMag: false);
         NotifyAmmoStateChanged();
     }
@@ -595,20 +626,25 @@ public class WeaponController : MonoBehaviour
         bool isRifleWeapon = weaponData.ammoType == AmmoType.Rifle;
         float skillDmgMult = isRifleWeapon ? PlayerProgression.GetRifleDamageSkillMultiplier() : PlayerProgression.GetPistolDamageSkillMultiplier();
         float skillRecoilMult = isRifleWeapon ? PlayerProgression.GetRifleRecoilSkillMultiplier() : PlayerProgression.GetPistolRecoilSkillMultiplier();
+        float skillSpreadMult = isRifleWeapon ? PlayerProgression.GetRifleSpreadSkillMultiplier() : PlayerProgression.GetPistolSpreadSkillMultiplier();
         float skillReloadMult = isRifleWeapon ? PlayerProgression.GetRifleReloadSkillMultiplier() : PlayerProgression.GetPistolReloadSkillMultiplier();
         int skillMagBonus = isRifleWeapon ? PlayerProgression.GetRifleMagSkillBonus() : PlayerProgression.GetPistolMagSkillBonus();
 
         _gunsmithDamageDelta = (gStats.damage * skillDmgMult) - baseWeaponDmg;
         _gunsmithFireRateMult = Mathf.Max(0.5f, gStats.attackSpeedOrFireRate / baseWeaponRoF);
-        _gunsmithRecoilMult = gStats.recoilMultiplier * skillRecoilMult;
-        _gunsmithSpreadMult = gStats.spreadMultiplier;
+        _gunsmithRecoilMult = Mathf.Clamp(gStats.recoilMultiplier * skillRecoilMult, 0.20f, 1.5f);
+        _gunsmithSpreadMult = Mathf.Clamp(gStats.spreadMultiplier * skillSpreadMult, 0.20f, 1.5f);
         _gunsmithIsSuppressed = gStats.isSuppressed;
 
         damage += _gunsmithDamageDelta;
         fireRate *= _gunsmithFireRateMult;
-        recoilDistance = _baseRecoilDistance * _gunsmithRecoilMult;
-        recoilPitchAngle = _baseRecoilPitchAngle * _gunsmithRecoilMult;
-        spreadAngle = _baseSpreadAngle * _gunsmithSpreadMult;
+
+        // Osobna baza odrzutu modelu dla Pistoletu i Karabinu skalowana przez Rusznikarza i Drzewko Umiejętności
+        float weaponBaseRecoilDist = isRifleWeapon ? 0.056f : 0.072f;
+        float weaponBaseRecoilPitch = isRifleWeapon ? 5.4f : 7.8f;
+        recoilDistance = weaponBaseRecoilDist * _gunsmithRecoilMult;
+        recoilPitchAngle = weaponBaseRecoilPitch * _gunsmithRecoilMult;
+        spreadAngle = gStats.baseSpreadDegrees * _gunsmithSpreadMult;
 
         int gunsmithMagBonus = (gStats.magazineCapacity - baseWeaponMag) + skillMagBonus;
         float gunsmithReloadScale = (gStats.reloadTime / baseWeaponReload) * skillReloadMult;
@@ -922,6 +958,8 @@ public class WeaponController : MonoBehaviour
             FireSingleRay(originTransform.position, shootDirection, visualStart);
         }
 
+        // Narastanie rozrzutu (bloom) przy kolejnych szybkich strzałach / ogniu ciągłym
+        AddShotSpreadBloom();
         ApplyRecoilKick();
         if (!_gunsmithIsSuppressed)
             TriggerMuzzleFlash(visualStart, originTransform.rotation);
@@ -950,14 +988,70 @@ public class WeaponController : MonoBehaviour
         }
     }
 
-    private Vector3 GetShotDirection(Transform origin, bool applySpread)
+    private Vector3 GetShotDirection(Transform origin, bool isMultishot)
     {
-        if (!applySpread || spreadAngle <= 0f)
+        float effectiveSpread = ComputeCurrentSpreadAngle(isMultishot);
+        if (effectiveSpread <= 0.001f)
             return origin.forward;
 
-        Vector2 randomOffset = UnityEngine.Random.insideUnitCircle * spreadAngle;
+        Vector2 randomOffset = UnityEngine.Random.insideUnitCircle * effectiveSpread;
         Quaternion spreadRotation = Quaternion.Euler(randomOffset.y, randomOffset.x, 0f);
         return (origin.rotation * spreadRotation) * Vector3.forward;
+    }
+
+    private float ComputeCurrentSpreadAngle(bool applyMultishotCone)
+    {
+        bool isRifle = currentAmmoType == AmmoType.Rifle;
+        float baseHipSpread = isRifle ? 1.20f : 0.95f;
+
+        // Kara do rozrzutu za poruszanie się, sprint oraz przebywanie w powietrzu
+        float moveSpread = 0f;
+        if (playerCharacterController != null)
+        {
+            Vector3 vel = playerCharacterController.velocity;
+            float horizSpeed = new Vector2(vel.x, vel.z).magnitude;
+            bool isGrounded = playerCharacterController.isGrounded;
+            bool isSprinting = starterInputs != null && starterInputs.sprint && horizSpeed > 3.6f;
+
+            if (!isGrounded)
+            {
+                moveSpread += isRifle ? 3.80f : 2.80f;
+            }
+            else if (isSprinting)
+            {
+                moveSpread += isRifle ? 3.20f : 2.35f;
+            }
+            else if (horizSpeed > 0.35f)
+            {
+                float walkT = Mathf.Clamp01(horizSpeed / 4.2f);
+                moveSpread += (isRifle ? 1.55f : 1.10f) * walkT;
+            }
+        }
+
+        float multishotExtra = applyMultishotCone ? 2.40f : 0f;
+        float rawSpread = (baseHipSpread + moveSpread + multishotExtra) * _gunsmithSpreadMult + _currentBloomSpread;
+
+        // Skupienie / celowanie na PPM (gdy nie stawiamy pułapki) wyraźnie zawęża stożek rozrzutu
+        if (IsAimingFocus)
+            rawSpread *= isRifle ? 0.58f : 0.62f;
+
+        return Mathf.Clamp(rawSpread, 0.05f, 14f);
+    }
+
+    private void AddShotSpreadBloom()
+    {
+        bool isRifle = currentAmmoType == AmmoType.Rifle;
+        float bloomStep = (isRifle ? 0.64f : 0.96f) * _gunsmithSpreadMult;
+        float maxBloom = (isRifle ? 5.80f : 4.20f) * _gunsmithSpreadMult;
+
+        if (IsAimingFocus)
+        {
+            bloomStep *= 0.72f;
+            maxBloom *= 0.72f;
+        }
+
+        _currentBloomSpread = Mathf.Min(maxBloom, _currentBloomSpread + bloomStep);
+        _bloomPauseUntil = Time.time + (isRifle ? 0.10f : 0.09f);
     }
 
     private void FireSingleRay(Vector3 rayOrigin, Vector3 direction, Vector3 tracerStart)
@@ -1283,26 +1377,63 @@ public class WeaponController : MonoBehaviour
 
     private void ApplyRecoilKick()
     {
+        bool isRifle = currentAmmoType == AmmoType.Rifle;
+        float focusRecoilMult = IsAimingFocus ? (isRifle ? 0.80f : 0.82f) : 1.0f;
+        float totalRecoilMult = _gunsmithRecoilMult * focusRecoilMult;
+
+        // 1. Podbicie kamery (w górę + lekki losowy dryf poziomy, płynnie wygaszany w FirstPersonController)
+        if (firstPersonController != null)
+        {
+            float baseCamPitch = isRifle ? 1.12f : 1.55f;
+            float baseCamYaw = isRifle ? 0.58f : 0.45f;
+            float maxClimb = (isRifle ? 11.5f : 8.5f) * Mathf.Max(0.35f, totalRecoilMult);
+            float camRecovery = isRifle ? 8.5f : 9.5f;
+
+            float pitchKick = baseCamPitch * totalRecoilMult * UnityEngine.Random.Range(0.90f, 1.12f);
+            float yawKick = UnityEngine.Random.Range(-baseCamYaw, baseCamYaw) * totalRecoilMult;
+            firstPersonController.AddCameraRecoil(pitchKick, yawKick, maxClimb, camRecovery);
+        }
+
+        // 2. Proceduralny odrzut modelu broni (w tył, podbicie lufy i lekki obrót boczny, bez psucia MuzzlePoint)
         if (weaponModel == null)
             return;
 
-        _currentRecoilPosOffset = new Vector3(0f, 0f, -recoilDistance);
-        _currentRecoilPitch = -recoilPitchAngle;
+        float sideSign = UnityEngine.Random.value < 0.5f ? -1f : 1f;
+        float sideKick = (isRifle ? 1.35f : 1.75f) * totalRecoilMult * sideSign * UnityEngine.Random.Range(0.6f, 1.1f);
+
+        _currentRecoilPosOffset = new Vector3(
+            sideSign * 0.006f * totalRecoilMult,
+            0.008f * totalRecoilMult,
+            -recoilDistance * focusRecoilMult
+        );
+        _currentRecoilPitch = -recoilPitchAngle * focusRecoilMult;
+        _currentRecoilYaw = sideKick * 0.7f;
+        _currentRecoilRoll = -sideKick;
 
         weaponModel.localPosition = _weaponInitialLocalPos + _currentRecoilPosOffset;
-        weaponModel.localRotation = _weaponInitialLocalRot * Quaternion.Euler(_currentRecoilPitch, 0f, 0f);
+        weaponModel.localRotation = _weaponInitialLocalRot * Quaternion.Euler(_currentRecoilPitch, _currentRecoilYaw, _currentRecoilRoll);
     }
 
     private void RecoverRecoil()
     {
+        // Wygaszanie dynamicznego rozrzutu (bloom) po krótkiej przerwie w ogniu
+        if (_currentBloomSpread > 0f && Time.time >= _bloomPauseUntil)
+        {
+            float decayRate = currentAmmoType == AmmoType.Rifle ? 7.6f : 6.8f;
+            _currentBloomSpread = Mathf.MoveTowards(_currentBloomSpread, 0f, decayRate * Time.deltaTime);
+        }
+
         if (weaponModel == null)
             return;
 
-        _currentRecoilPosOffset = Vector3.Lerp(_currentRecoilPosOffset, Vector3.zero, Time.deltaTime * recoilRecoverySpeed);
-        _currentRecoilPitch = Mathf.Lerp(_currentRecoilPitch, 0f, Time.deltaTime * recoilRecoverySpeed);
+        float dt = Time.deltaTime * recoilRecoverySpeed;
+        _currentRecoilPosOffset = Vector3.Lerp(_currentRecoilPosOffset, Vector3.zero, dt);
+        _currentRecoilPitch = Mathf.Lerp(_currentRecoilPitch, 0f, dt);
+        _currentRecoilYaw = Mathf.Lerp(_currentRecoilYaw, 0f, dt);
+        _currentRecoilRoll = Mathf.Lerp(_currentRecoilRoll, 0f, dt);
 
         weaponModel.localPosition = _weaponInitialLocalPos + _currentRecoilPosOffset;
-        weaponModel.localRotation = _weaponInitialLocalRot * Quaternion.Euler(_currentRecoilPitch, 0f, 0f);
+        weaponModel.localRotation = _weaponInitialLocalRot * Quaternion.Euler(_currentRecoilPitch, _currentRecoilYaw, _currentRecoilRoll);
     }
 
     private IEnumerator SpawnTracerRoutine(Vector3 startPos, Vector3 endPos)

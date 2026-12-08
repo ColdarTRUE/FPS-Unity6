@@ -54,6 +54,11 @@ namespace StarterAssets
 		// cinemachine
 		private float _cinemachineTargetPitch;
 
+		// proceduralny odrzut kamery (podbicie w górę i lekko na boki z płynnym powrotem i kompensacją myszą)
+		private float _recoilPitchOffset;
+		private float _recoilYawOffset;
+		private float _recoilRecoverySpeed = 9f;
+
 		// player
 		private float _speed;
 		private float _rotationVelocity;
@@ -129,25 +134,59 @@ namespace StarterAssets
 			Grounded = Physics.CheckSphere(spherePosition, GroundedRadius, GroundLayers, QueryTriggerInteraction.Ignore);
 		}
 
+		public void AddCameraRecoil(float pitchUpDegrees, float yawDegrees, float maxPitchClimb = 12f, float recoverySpeed = 9f)
+		{
+			_recoilRecoverySpeed = Mathf.Max(2f, recoverySpeed);
+			_recoilPitchOffset = Mathf.Clamp(_recoilPitchOffset - Mathf.Abs(pitchUpDegrees), -Mathf.Abs(maxPitchClimb), 0f);
+			_recoilYawOffset = Mathf.Clamp(_recoilYawOffset + yawDegrees, -6f, 6f);
+		}
+
 		private void CameraRotation()
 		{
+			bool hasLookInput = _input.look.sqrMagnitude >= _threshold;
+
 			// if there is an input
-			if (_input.look.sqrMagnitude >= _threshold)
+			if (hasLookInput)
 			{
 				//Don't multiply mouse input by Time.deltaTime
 				float deltaTimeMultiplier = _input.lookFromTouch ? Time.deltaTime : 1.0f;
+				float pitchDelta = _input.look.y * RotationSpeed * deltaTimeMultiplier;
 
-                _cinemachineTargetPitch += _input.look.y * RotationSpeed * deltaTimeMultiplier;
+				// Kompensacja odrzutu myszą: ściąganie celownika w dół najpierw redukuje zgromadzony podrzut,
+				// dzięki czemu po puszczeniu spustu kamera nie opada poniżej wycelowanego punktu.
+				if (pitchDelta > 0f && _recoilPitchOffset < 0f)
+				{
+					float compensated = Mathf.Min(pitchDelta, -_recoilPitchOffset);
+					_recoilPitchOffset += compensated;
+					pitchDelta -= compensated;
+				}
+
+				_cinemachineTargetPitch += pitchDelta;
 				_rotationVelocity = _input.look.x * RotationSpeed * deltaTimeMultiplier;
 
 				// clamp our pitch rotation
 				_cinemachineTargetPitch = ClampAngle(_cinemachineTargetPitch, BottomClamp, TopClamp);
 
-				// Update Cinemachine camera target pitch
-				CinemachineCameraTarget.transform.localRotation = Quaternion.Euler(_cinemachineTargetPitch, 0.0f, 0.0f);
-
 				// rotate the player left and right
 				transform.Rotate(Vector3.up * _rotationVelocity);
+			}
+
+			// Płynny powrót odrzutu kamery do zera
+			bool hasActiveRecoil = Mathf.Abs(_recoilPitchOffset) > 0.0005f || Mathf.Abs(_recoilYawOffset) > 0.0005f;
+			if (hasActiveRecoil)
+			{
+				float dt = Time.deltaTime;
+				_recoilPitchOffset = Mathf.Lerp(_recoilPitchOffset, 0f, dt * _recoilRecoverySpeed);
+				_recoilYawOffset = Mathf.Lerp(_recoilYawOffset, 0f, dt * (_recoilRecoverySpeed * 1.15f));
+
+				if (Mathf.Abs(_recoilPitchOffset) <= 0.0005f) _recoilPitchOffset = 0f;
+				if (Mathf.Abs(_recoilYawOffset) <= 0.0005f) _recoilYawOffset = 0f;
+			}
+
+			if (hasLookInput || hasActiveRecoil)
+			{
+				float finalPitch = ClampAngle(_cinemachineTargetPitch + _recoilPitchOffset, BottomClamp, TopClamp);
+				CinemachineCameraTarget.transform.localRotation = Quaternion.Euler(finalPitch, _recoilYawOffset, 0.0f);
 			}
 		}
 

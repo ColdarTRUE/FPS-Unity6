@@ -493,8 +493,8 @@ namespace FPS.Systems.UI
             if (_statsComparisonText == null)
                 return;
 
-            GunsmithWeaponComputedStats current = GunsmithProgression.ComputeWeaponStats(_selectedWeapon, null);
-            GunsmithWeaponComputedStats preview = GunsmithProgression.ComputeWeaponStats(_selectedWeapon, _hoveredAttachmentId);
+            GunsmithWeaponComputedStats current = GunsmithProgression.ComputeWeaponStats(_selectedWeapon, null, includeSkillTree: true);
+            GunsmithWeaponComputedStats preview = GunsmithProgression.ComputeWeaponStats(_selectedWeapon, _hoveredAttachmentId, includeSkillTree: true);
 
             if (_selectedWeapon == GunsmithWeaponId.Bat)
             {
@@ -512,15 +512,16 @@ namespace FPS.Systems.UI
                 string dmgLine = FormatStatLine("Obrażenia", current.damage, preview.damage, "0", higherIsBetter: true);
                 string rofLine = FormatStatLine("Szybkostrzelność", current.attackSpeedOrFireRate, preview.attackSpeedOrFireRate, "0.0", higherIsBetter: true, suffix: " /s");
                 string magLine = FormatStatLine("Magazynek", current.magazineCapacity, preview.magazineCapacity, "0", higherIsBetter: true, suffix: " nab.");
-                string relLine = FormatStatLine("Czas przeładowania", current.reloadTime, preview.reloadTime, "0.00", higherIsBetter: false, suffix: " s");
-                string recLine = FormatStatLine("Kontrola odrzutu", (2f - current.recoilMultiplier) * 100f, (2f - preview.recoilMultiplier) * 100f, "0", higherIsBetter: true, suffix: "%");
+                string relLine = FormatStatLine("Przeładowanie", current.reloadTime, preview.reloadTime, "0.00", higherIsBetter: false, suffix: " s");
+                string recLine = FormatStatLine("Odrzut", current.recoilMultiplier * 100f, preview.recoilMultiplier * 100f, "0", higherIsBetter: false, suffix: "%");
+                string sprLine = FormatStatLine("Rozrzut", current.effectiveSpreadDegrees, preview.effectiveSpreadDegrees, "0.00", higherIsBetter: false, suffix: "°");
                 string supTag = preview.isSuppressed ? "   <color=#4ADE80>[TŁUMIK AKTYWNY]</color>" : "";
 
                 _statsComparisonText.text =
-                    $"<color=#FBBF24><b>STATYSTYKI BRONI (PORÓWNANIE)</b></color>{supTag}\n" +
+                    $"<color=#FBBF24><b>STATYSTYKI BRONI (Z DRZEWKIEM I RUSZNIKARZEM)</b></color>{supTag}\n" +
                     $"{dmgLine}   |   {rofLine}\n" +
                     $"{magLine}   |   {relLine}\n" +
-                    $"{recLine}";
+                    $"{recLine}   |   {sprLine}";
             }
         }
 

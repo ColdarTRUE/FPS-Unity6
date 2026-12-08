@@ -136,10 +136,12 @@ namespace FPS.Systems
         // Osobne bonusy Pistoletu i Karabinu (łączone z ewentualnym legacy kluczem, żeby nie tracić wcześniejszego progresu)
         public static float GetPistolDamageSkillMultiplier() => 1f + (PistolDamageSkillLevel * 0.06f) + (FirearmDamageSkillLevel * 0.05f);
         public static float GetPistolReloadSkillMultiplier() => Mathf.Max(0.55f, 1f - (PistolReloadSkillLevel * 0.07f) - (FirearmReloadSkillLevel * 0.06f));
-        public static float GetPistolRecoilSkillMultiplier() => Mathf.Max(0.60f, 1f - (PistolMagRecoilSkillLevel * 0.06f) - (FirearmRecoilSkillLevel * 0.06f));
+        public static float GetPistolRecoilSkillMultiplier() => Mathf.Max(0.55f, 1f - (PistolMagRecoilSkillLevel * 0.06f) - (FirearmRecoilSkillLevel * 0.06f));
+        public static float GetPistolSpreadSkillMultiplier() => Mathf.Max(0.55f, 1f - (PistolMagRecoilSkillLevel * 0.06f) - (FirearmRecoilSkillLevel * 0.05f));
         public static int GetPistolMagSkillBonus() => PistolMagRecoilSkillLevel + FirearmMagSkillLevel;
         public static float GetRifleDamageSkillMultiplier() => 1f + (RifleDamageSkillLevel * 0.06f) + (FirearmDamageSkillLevel * 0.05f);
-        public static float GetRifleRecoilSkillMultiplier() => Mathf.Max(0.55f, 1f - (RifleRecoilSkillLevel * 0.07f) - (FirearmRecoilSkillLevel * 0.06f));
+        public static float GetRifleRecoilSkillMultiplier() => Mathf.Max(0.50f, 1f - (RifleRecoilSkillLevel * 0.07f) - (FirearmRecoilSkillLevel * 0.06f));
+        public static float GetRifleSpreadSkillMultiplier() => Mathf.Max(0.50f, 1f - (RifleRecoilSkillLevel * 0.07f) - (FirearmRecoilSkillLevel * 0.05f));
         public static float GetRifleReloadSkillMultiplier() => Mathf.Max(0.60f, 1f - (RifleMagReloadSkillLevel * 0.05f) - (FirearmReloadSkillLevel * 0.06f));
         public static int GetRifleMagSkillBonus() => (RifleMagReloadSkillLevel * 2) + FirearmMagSkillLevel;
 

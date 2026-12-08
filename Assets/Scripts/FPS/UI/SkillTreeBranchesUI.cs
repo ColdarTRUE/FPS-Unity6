@@ -306,10 +306,10 @@ namespace FPS.Systems.UI
                         },
                         new SkillNodeDef
                         {
-                            id = "pistol_mag_recoil", title = "Magazynek i odrzut pistoletu", description = "+1 nabój w magazynku oraz -6% odrzutu pistoletu.",
+                            id = "pistol_mag_recoil", title = "Magazynek, odrzut i celność pistoletu", description = "+1 nabój, -6% odrzutu oraz -6% rozrzutu pistoletu na poziom.",
                             requiredPrevId = "pistol_reload", requiredPrevTitle = "Przeładowanie pistoletu",
                             getLevel = () => PlayerProgression.PistolMagRecoilSkillLevel, maxLevel = PlayerProgression.MaxSectorTierLevel,
-                            getBonusText = () => $"+{PlayerProgression.PistolMagRecoilSkillLevel} nab. | -{PlayerProgression.PistolMagRecoilSkillLevel * 6}% odrz.",
+                            getBonusText = () => $"+{PlayerProgression.PistolMagRecoilSkillLevel} nab. | -{PlayerProgression.PistolMagRecoilSkillLevel * 6}% odrz. i rozrz.",
                             tryUpgrade = () => PlayerProgression.TryUpgradePistolMagRecoilSkill(1)
                         }
                     }
@@ -328,10 +328,10 @@ namespace FPS.Systems.UI
                         },
                         new SkillNodeDef
                         {
-                            id = "rifle_recoil", title = "Kontrola odrzutu karabinu", description = "-7% odrzutu karabinu przy ogniu ciągłym.",
+                            id = "rifle_recoil", title = "Kontrola odrzutu i celność karabinu", description = "-7% odrzutu oraz -7% rozrzutu karabinu przy ogniu ciągłym.",
                             requiredPrevId = "rifle_dmg", requiredPrevTitle = "Obrażenia karabinu",
                             getLevel = () => PlayerProgression.RifleRecoilSkillLevel, maxLevel = PlayerProgression.MaxSectorTierLevel,
-                            getBonusText = () => $"-{PlayerProgression.RifleRecoilSkillLevel * 7}% odrzutu",
+                            getBonusText = () => $"-{PlayerProgression.RifleRecoilSkillLevel * 7}% odrzutu i rozrzutu",
                             tryUpgrade = () => PlayerProgression.TryUpgradeRifleRecoilSkill(1)
                         },
                         new SkillNodeDef
