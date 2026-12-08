@@ -153,6 +153,10 @@ public class WeaponController : MonoBehaviour
     private Coroutine _meleeSwingCoroutine;
     private Vector3 _reloadStartPos;
     private Quaternion _reloadStartRot = Quaternion.identity;
+    private readonly Dictionary<int, int> _savedMagAmmoBySlot = new Dictionary<int, int>();
+    private int _lastFirearmSlotIndex = -1;
+    private static readonly Vector3 RifleLeftArmRestPos = new Vector3(-0.075f, -0.028f, 0.245f);
+    private static readonly Vector3 RifleLeftArmRestEuler = new Vector3(8f, 34f, 14f);
     private int _bonusMagazineCapacity;
     private float _reloadTimeMultiplier = 1f;
 
@@ -271,6 +275,11 @@ public class WeaponController : MonoBehaviour
             if (hotbarController.ActiveWeapon != null)
             {
                 ApplyWeaponSlotConfig(hotbarController.ActiveWeapon, refillMag: true);
+                if (hotbarController.ActiveWeapon.usesAmmo)
+                {
+                    _lastFirearmSlotIndex = hotbarController.ActiveSlotIndex;
+                    _savedMagAmmoBySlot[_lastFirearmSlotIndex] = CurrentAmmoInMag;
+                }
             }
         }
 
@@ -388,6 +397,13 @@ public class WeaponController : MonoBehaviour
     {
         if (IsReloading)
             return false;
+
+        if (hotbarController != null)
+        {
+            WeaponSlotData active = hotbarController.ActiveWeapon;
+            if (active == null || !active.usesAmmo || !hotbarController.IsSlotUnlocked(hotbarController.ActiveSlotIndex))
+                return false;
+        }
 
         if (CurrentAmmoInMag >= magazineCapacity)
             return false;
@@ -904,6 +920,74 @@ public class WeaponController : MonoBehaviour
 
         vm.localPosition = targetPos;
         vm.localRotation = targetRot;
+
+        // Animacja lewej ręki na karabinie podczas przeładowania dwuręcznego (łoże -> wypięcie magazynka -> wpięcie -> suwadło -> powrót na łoże)
+        if (isRifle)
+        {
+            Transform leftArm = vm.Find("Player_FPP_LeftArm_Instance");
+            if (leftArm != null)
+                AnimateRifleLeftArmReload(leftArm, t);
+        }
+    }
+
+    private static void AnimateRifleLeftArmReload(Transform leftArm, float t)
+    {
+        Vector3 magPos = new Vector3(-0.055f, -0.088f, 0.085f);
+        Vector3 magEuler = new Vector3(18f, 44f, 22f);
+
+        Vector3 beltPos = new Vector3(-0.095f, -0.265f, 0.035f);
+        Vector3 beltEuler = new Vector3(34f, 48f, 28f);
+
+        Vector3 boltFwdPos = new Vector3(-0.068f, 0.012f, 0.060f);
+        Vector3 boltBackPos = new Vector3(-0.068f, 0.018f, -0.042f);
+        Vector3 boltEuler = new Vector3(-4f, 38f, 18f);
+
+        Vector3 pos;
+        Vector3 euler;
+
+        if (t < 0.18f)
+        {
+            float u = EaseInOutCubic(t / 0.18f);
+            pos = Vector3.Lerp(RifleLeftArmRestPos, magPos, u);
+            euler = Vector3.Lerp(RifleLeftArmRestEuler, magEuler, u);
+        }
+        else if (t < 0.44f)
+        {
+            float u = EaseInOutCubic((t - 0.18f) / 0.26f);
+            pos = Vector3.Lerp(magPos, beltPos, u);
+            euler = Vector3.Lerp(magEuler, beltEuler, u);
+        }
+        else if (t < 0.68f)
+        {
+            float u = EaseInOutCubic((t - 0.44f) / 0.24f);
+            pos = Vector3.Lerp(beltPos, magPos, u);
+            euler = Vector3.Lerp(beltEuler, magEuler, u);
+        }
+        else if (t < 0.86f)
+        {
+            float u = (t - 0.68f) / 0.18f;
+            if (u < 0.45f)
+            {
+                float k = EaseInOutCubic(u / 0.45f);
+                pos = Vector3.Lerp(magPos, boltFwdPos, k);
+                euler = Vector3.Lerp(magEuler, boltEuler, k);
+            }
+            else
+            {
+                float k = EaseInOutCubic((u - 0.45f) / 0.55f);
+                pos = Vector3.Lerp(boltFwdPos, boltBackPos, Mathf.Sin(k * Mathf.PI));
+                euler = boltEuler;
+            }
+        }
+        else
+        {
+            float u = EaseInOutCubic((t - 0.86f) / 0.14f);
+            pos = Vector3.Lerp(boltFwdPos, RifleLeftArmRestPos, u);
+            euler = Vector3.Lerp(boltEuler, RifleLeftArmRestEuler, u);
+        }
+
+        leftArm.localPosition = pos;
+        leftArm.localRotation = Quaternion.Euler(euler);
     }
 
     private static float EaseInOutCubic(float t)
@@ -940,6 +1024,13 @@ public class WeaponController : MonoBehaviour
         {
             vm.localPosition = Vector3.zero;
             vm.localRotation = Quaternion.identity;
+
+            Transform leftArm = vm.Find("Player_FPP_LeftArm_Instance");
+            if (leftArm != null)
+            {
+                leftArm.localPosition = RifleLeftArmRestPos;
+                leftArm.localRotation = Quaternion.Euler(RifleLeftArmRestEuler);
+            }
         }
     }
 
@@ -963,9 +1054,30 @@ public class WeaponController : MonoBehaviour
 
     private void HandleActiveWeaponChanged(int slotIndex, WeaponSlotData weaponData)
     {
+        if (_lastFirearmSlotIndex >= 0)
+            _savedMagAmmoBySlot[_lastFirearmSlotIndex] = CurrentAmmoInMag;
+
         CancelReload();
         _currentBloomSpread = 0f;
-        ApplyWeaponSlotConfig(weaponData, refillMag: false);
+
+        bool isFirearm = weaponData != null && weaponData.usesAmmo;
+        bool isFirstPickup = isFirearm && !_savedMagAmmoBySlot.ContainsKey(slotIndex);
+
+        ApplyWeaponSlotConfig(weaponData, refillMag: isFirstPickup);
+
+        if (isFirearm)
+        {
+            if (!isFirstPickup && _savedMagAmmoBySlot.TryGetValue(slotIndex, out int savedAmmo))
+                CurrentAmmoInMag = Mathf.Clamp(savedAmmo, 0, magazineCapacity);
+
+            _savedMagAmmoBySlot[slotIndex] = CurrentAmmoInMag;
+            _lastFirearmSlotIndex = slotIndex;
+        }
+        else
+        {
+            _lastFirearmSlotIndex = -1;
+        }
+
         NotifyAmmoStateChanged();
     }
 

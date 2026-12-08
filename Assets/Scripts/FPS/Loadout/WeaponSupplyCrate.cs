@@ -60,7 +60,8 @@ namespace FPS.Systems
             if (wm != null)
                 wm.NotifyWeaponCrateOpened();
 
-            if (openClip != null)
+            // Nie odtwarzamy dźwięków przeładowania przy otwieraniu skrzyni
+            if (openClip != null && !openClip.name.ToLowerInvariant().Contains("reload"))
             {
                 AudioSource.PlayClipAtPoint(openClip, transform.position, 0.9f);
             }

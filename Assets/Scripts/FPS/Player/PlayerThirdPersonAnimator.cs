@@ -671,13 +671,14 @@ namespace FPS.Systems
 
                 if (_currentSlotType == HotbarSlotType.PrimaryWeapon)
                 {
-                    torsoYaw += Mathf.Lerp(4f, 9f, sprintPoseT);
-                    aimRight = new Vector3(-78f + armAimPitch - 10.5f * recoilVal, -6f, -4f);
-                    aimLeft = new Vector3(-74f + armAimPitch - 8.5f * recoilVal, 22f, 8f);
+                    // Chwyt dwuręczny karabinu w TPS (prawa ręka na chwycie, lewa pewnie podpiera łoże przednie + zsynchronizowany odrzut obu rąk)
+                    torsoYaw += Mathf.Lerp(5f, 9f, sprintPoseT);
+                    aimRight = new Vector3(-78f + armAimPitch - 10.5f * recoilVal, -8f, -4f);
+                    aimLeft = new Vector3(-80f + armAimPitch - 10.5f * recoilVal, 32f, 12f);
 
-                    // Low-ready w poprzek klatki podczas pełnego sprintu z rytmem biegu
-                    runRight = new Vector3(-40f + stride * 11f, -30f + strideCos * 4f, -14f);
-                    runLeft = new Vector3(-48f - stride * 10f, 36f - strideCos * 4f, 14f);
+                    // Low-ready dwuręczne w poprzek klatki podczas pełnego sprintu z rytmem biegu
+                    runRight = new Vector3(-42f + stride * 10f, -30f + strideCos * 4f, -14f);
+                    runLeft = new Vector3(-52f - stride * 9f, 40f - strideCos * 4f, 16f);
                 }
                 else
                 {

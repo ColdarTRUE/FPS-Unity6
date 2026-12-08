@@ -274,6 +274,19 @@ namespace FPS.Systems
 
                     foreach (Collider col in arm.GetComponentsInChildren<Collider>(true))
                         Destroy(col);
+
+                    // Dla Karabinu podpinamy drugą (lewą) dłoń i przedramię na chwycie przednim / łożu (chwyt dwuręczny FPP)
+                    if (data.slotType == HotbarSlotType.PrimaryWeapon)
+                    {
+                        GameObject leftArm = Instantiate(fppArmPrefab, _currentViewModel.transform);
+                        leftArm.name = "Player_FPP_LeftArm_Instance";
+                        leftArm.transform.localPosition = new Vector3(-0.075f, -0.028f, 0.245f);
+                        leftArm.transform.localRotation = Quaternion.Euler(8f, 34f, 14f);
+                        leftArm.transform.localScale = new Vector3(-1f, 1f, 1f);
+
+                        foreach (Collider col in leftArm.GetComponentsInChildren<Collider>(true))
+                            Destroy(col);
+                    }
                 }
 
                 foreach (Transform t in _currentViewModel.GetComponentsInChildren<Transform>(true))

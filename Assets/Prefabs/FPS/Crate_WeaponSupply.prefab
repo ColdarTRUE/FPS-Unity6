@@ -72,7 +72,7 @@ MonoBehaviour:
   lidOpenDuration: 0.55
   lidOpenAngle: -108
   remainOpenSeconds: 5.5
-  openClip: {fileID: 8300000, guid: 57dc0d8b7ad5522449d96770e87735df, type: 3}
+  openClip: {fileID: 0}
   rifleAmmoBoxPrefab: {fileID: 919132149155446097, guid: 887c13ced46668546a9947ae42836594, type: 3}
   pistolAmmoBoxPrefab: {fileID: 919132149155446097, guid: 313bf0a9edf854f41a4831a7c385b755, type: 3}
 --- !u!1001 &5631953735265982764
