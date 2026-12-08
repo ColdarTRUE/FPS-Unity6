@@ -166,6 +166,9 @@ namespace FPS.Systems
         private Transform _tppBandageRoll;
         private bool _wasTppUsingMedkit;
         private bool _wasTppMedkitTossed;
+        private float _tppEquipTimer;
+        private float _tppEquipDuration = 0.30f;
+        private GunsmithWeaponId _tppEquipWeaponId = GunsmithWeaponId.Bat;
 
         private void Awake()
         {
@@ -354,6 +357,63 @@ namespace FPS.Systems
             }
 
             ApplyShadowMode(_currentTppWeaponObj);
+
+            // Uruchamiamy zróżnicowaną animację wyciągania broni w TPS (i cieniu)
+            if (slotType == HotbarSlotType.PrimaryWeapon)
+            {
+                _tppEquipWeaponId = GunsmithWeaponId.Rifle;
+                _tppEquipDuration = 0.38f;
+                _tppEquipTimer = _tppEquipDuration;
+            }
+            else if (slotType == HotbarSlotType.SecondaryWeapon)
+            {
+                _tppEquipWeaponId = GunsmithWeaponId.Pistol;
+                _tppEquipDuration = 0.26f;
+                _tppEquipTimer = _tppEquipDuration;
+            }
+            else if (slotType == HotbarSlotType.MeleeWeapon)
+            {
+                _tppEquipWeaponId = isKatanaMelee ? GunsmithWeaponId.Katana : GunsmithWeaponId.Bat;
+                _tppEquipDuration = isKatanaMelee ? 0.32f : 0.30f;
+                _tppEquipTimer = _tppEquipDuration;
+            }
+        }
+
+        private static void ApplyTppEquipPose(
+            float invWeight,
+            GunsmithWeaponId weaponId,
+            ref float torsoPitch,
+            ref float torsoYaw,
+            ref Vector3 leftArmEuler,
+            ref Vector3 rightArmEuler)
+        {
+            switch (weaponId)
+            {
+                case GunsmithWeaponId.Katana:
+                    // Dobycie katany z lewego biodra po skosie
+                    rightArmEuler = Vector3.Lerp(rightArmEuler, new Vector3(-22f, -44f, 16f), invWeight);
+                    leftArmEuler = Vector3.Lerp(leftArmEuler, new Vector3(-34f, 24f, 10f), invWeight);
+                    torsoYaw -= 12f * invWeight;
+                    break;
+
+                case GunsmithWeaponId.Pistol:
+                    // Szybkie dobycie pistoletu z prawej kabury
+                    rightArmEuler = Vector3.Lerp(rightArmEuler, new Vector3(-16f, -14f, -12f), invWeight);
+                    leftArmEuler = Vector3.Lerp(leftArmEuler, new Vector3(-24f, 14f, 8f), invWeight);
+                    break;
+
+                case GunsmithWeaponId.Rifle:
+                    // Uniesienie ciężkiego karabinu do barku obiema rękami
+                    rightArmEuler = Vector3.Lerp(rightArmEuler, new Vector3(-28f, -26f, -14f), invWeight);
+                    leftArmEuler = Vector3.Lerp(leftArmEuler, new Vector3(-32f, 32f, 16f), invWeight);
+                    torsoPitch += 5.5f * invWeight;
+                    break;
+
+                default: // Bat
+                    // Uniesienie pałki z dołu z lekkim zamachem
+                    rightArmEuler = Vector3.Lerp(rightArmEuler, new Vector3(14f, -18f, -16f), invWeight);
+                    break;
+            }
         }
 
         private void LateUpdate()
@@ -408,6 +468,7 @@ namespace FPS.Systems
             if (_takeoffTimer > 0f) _takeoffTimer = Mathf.Max(0f, _takeoffTimer - rawDt);
             if (_meleeSwingTimer > 0f) _meleeSwingTimer = Mathf.Max(0f, _meleeSwingTimer - rawDt);
             if (_combatAimOverrideTimer > 0f) _combatAimOverrideTimer = Mathf.Max(0f, _combatAimOverrideTimer - rawDt);
+            if (_tppEquipTimer > 0f) _tppEquipTimer = Mathf.Max(0f, _tppEquipTimer - rawDt);
 
             // Aktualizacja 2nd-order sprężyn (bezpiecznie z dt <= 0.04f)
             float pelvisSpringY = Mathf.Clamp(_pelvisVerticalSpring.Step(0f, 185f, 17.5f, dt), -0.22f, 0.14f);
@@ -654,6 +715,13 @@ namespace FPS.Systems
                 float landArmSpread = Mathf.Min(1.2f, landFlex) * 14f;
                 leftArmEuler.z += landArmSpread;
                 rightArmEuler.z -= landArmSpread;
+            }
+
+            if (_tppEquipTimer > 0f && !isUsingMedkit && !isReloading && _meleeSwingTimer <= 0f)
+            {
+                float eqU = 1f - (_tppEquipTimer / Mathf.Max(0.05f, _tppEquipDuration));
+                float eqWeight = 1f - EaseInOutCubic(eqU);
+                ApplyTppEquipPose(eqWeight, _tppEquipWeaponId, ref torsoPitch, ref torsoYaw, ref leftArmEuler, ref rightArmEuler);
             }
 
             if (_torso != null)

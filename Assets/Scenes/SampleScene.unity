@@ -13688,11 +13688,22 @@ MonoBehaviour:
   tpsCollisionRadius: 0.22
   tpsCollisionBuffer: 0.14
   transitionSpeed: 11
+  walkBobFreq: 9
+  sprintBobFreq: 12.6
+  walkBobY: 0.018
+  walkBobX: 0.01
+  sprintBobY: 0.044
+  sprintBobX: 0.024
+  walkCamRollDeg: 0.35
+  sprintCamRollDeg: 1.15
   thirdPersonFollow: {fileID: 3873523931103135696}
   cameraPivotTarget: {fileID: 1890819708415207115}
   tppAnimator: {fileID: 527777061}
   hotbarController: {fileID: 3538725720221362166}
   playerStats: {fileID: 1890819708415207119}
+  weaponController: {fileID: 0}
+  characterController: {fileID: 0}
+  starterInputs: {fileID: 0}
 --- !u!4 &3538725720221362164
 Transform:
   m_ObjectHideFlags: 0

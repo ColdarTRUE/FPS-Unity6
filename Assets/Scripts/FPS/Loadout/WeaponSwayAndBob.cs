@@ -98,6 +98,9 @@ namespace FPS.Systems
         private float _peakFallSpeed;
 
         private GameObject _lastViewModel;
+        private float _equipTimer;
+        private float _equipDuration = 0.30f;
+        private GunsmithWeaponId _equipWeaponId = GunsmithWeaponId.Bat;
 
         private void Awake()
         {
@@ -159,6 +162,7 @@ namespace FPS.Systems
                 _impactRotSpring.Reset();
                 _sprintPoseBlend = 0f;
                 _lastViewModel = viewModel;
+                TriggerEquipDrawAnimation();
             }
 
             if (viewModel == null)
@@ -166,6 +170,9 @@ namespace FPS.Systems
 
             if (_shootSprintSuppressTimer > 0f)
                 _shootSprintSuppressTimer = Mathf.Max(0f, _shootSprintSuppressTimer - rawDt);
+
+            if (_equipTimer > 0f)
+                _equipTimer = Mathf.Max(0f, _equipTimer - rawDt);
 
             // Zawsze śledzimy stan ziemi i prędkość spadania (nawet podczas przeładowania/zamachu, by uniknąć fałszywych impulsów po powrocie)
             Vector3 vel = playerController != null ? playerController.velocity : Vector3.zero;
@@ -352,7 +359,7 @@ namespace FPS.Systems
             Vector3 finalPosOffset = solvedPosePos + solvedImpactPos;
             Vector3 finalEuler = solvedPoseRot + solvedImpactRot;
 
-            // Twarde bezpieczniki zakresu, aby przedramię Player_FPP_Arm nigdy nie wyszło ucięte z kadru
+            // Twarde bezpieczniki zakresu dla bazowego sway/bob
             finalEuler.x = Mathf.Clamp(finalEuler.x, -16f, 22f);
             finalEuler.y = Mathf.Clamp(finalEuler.y, -26f, 14f);
             finalEuler.z = Mathf.Clamp(finalEuler.z, -14f, 22f);
@@ -360,11 +367,85 @@ namespace FPS.Systems
             finalPosOffset.y = Mathf.Clamp(finalPosOffset.y, -0.095f, 0.065f);
             finalPosOffset.z = Mathf.Clamp(finalPosOffset.z, -0.085f, 0.065f);
 
+            // 7. Nakładka animacji wyciągania broni (equip/draw — zróżnicowana dla Pałki, Katany, Pistoletu i Karabinu)
+            if (_equipTimer > 0f && _equipDuration > 0.01f)
+            {
+                float u = 1f - (_equipTimer / _equipDuration);
+                EvaluateEquipDrawOffset(u, _equipWeaponId, out Vector3 eqPos, out Vector3 eqRot);
+                finalPosOffset += eqPos;
+                finalEuler += eqRot;
+            }
+
             Quaternion finalRot = Quaternion.Euler(finalEuler);
             Vector3 pivotAnchoredPos = ArmShoulderPivot + (finalRot * -ArmShoulderPivot);
 
             viewModel.transform.localRotation = finalRot;
             viewModel.transform.localPosition = pivotAnchoredPos + finalPosOffset;
+        }
+
+        private void TriggerEquipDrawAnimation()
+        {
+            WeaponSlotData slot = hotbarController != null ? hotbarController.ActiveWeapon : null;
+            if (slot == null)
+                return;
+
+            if (slot.slotType == HotbarSlotType.PrimaryWeapon)
+            {
+                _equipWeaponId = GunsmithWeaponId.Rifle;
+                _equipDuration = 0.38f;
+            }
+            else if (slot.slotType == HotbarSlotType.SecondaryWeapon)
+            {
+                _equipWeaponId = GunsmithWeaponId.Pistol;
+                _equipDuration = 0.26f;
+            }
+            else if (slot.slotType == HotbarSlotType.MeleeWeapon)
+            {
+                bool isKatana = hotbarController != null && hotbarController.IsKatanaSelected;
+                _equipWeaponId = isKatana ? GunsmithWeaponId.Katana : GunsmithWeaponId.Bat;
+                _equipDuration = isKatana ? 0.32f : 0.30f;
+            }
+            else
+            {
+                _equipTimer = 0f;
+                return;
+            }
+
+            _equipTimer = _equipDuration;
+        }
+
+        private static void EvaluateEquipDrawOffset(float u, GunsmithWeaponId weaponId, out Vector3 pos, out Vector3 euler)
+        {
+            u = Mathf.Clamp01(u);
+            float inv = 1f - EaseInOutCubic(u);
+            float settlePulse = Mathf.Sin(u * Mathf.PI) * (1f - u);
+
+            switch (weaponId)
+            {
+                case GunsmithWeaponId.Katana:
+                    // Katana: zdecydowane skośne dobycie ostrza z lewego dołu do pozycji gotowości cięcia
+                    pos = new Vector3(-0.14f * inv, -0.21f * inv, -0.07f * inv);
+                    euler = new Vector3(22f * inv - 7f * settlePulse, -32f * inv + 6f * settlePulse, 26f * inv);
+                    break;
+
+                case GunsmithWeaponId.Pistol:
+                    // Pistolet: szybkie dobycie w górę z lekkim przekrzywieniem i stabilizacją na linii celowania
+                    pos = new Vector3(0.03f * inv, -0.20f * inv, -0.07f * inv);
+                    euler = new Vector3(26f * inv - 4f * settlePulse, 6f * inv, -18f * inv);
+                    break;
+
+                case GunsmithWeaponId.Rifle:
+                    // Karabin: uniesienie z wyczuwalną wagą lufy i ułożenie w barku
+                    pos = new Vector3(-0.06f * inv, -0.24f * inv, -0.09f * inv);
+                    euler = new Vector3(30f * inv + 4f * settlePulse, -16f * inv, 14f * inv);
+                    break;
+
+                default: // Bat
+                    // Pałka: uniesienie z dołu z lekkim zamachem nadgarstka
+                    pos = new Vector3(0.07f * inv, -0.22f * inv, -0.05f * inv);
+                    euler = new Vector3(32f * inv - 6f * settlePulse, 10f * inv, -24f * inv + 5f * settlePulse);
+                    break;
+            }
         }
 
         private static float ExpSmooth(float speed, float dt)
