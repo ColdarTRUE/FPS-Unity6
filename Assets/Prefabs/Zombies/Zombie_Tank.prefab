@@ -78,8 +78,11 @@ MonoBehaviour:
   attackCooldown: 1
   isExploder: 0
   explosionTriggerDistance: 2.5
+  exploderFuseDuration: 0.65
   explosionRadius: 5
   explosionEffectColor: {r: 1, g: 0.35, b: 0.05, a: 0.55}
+  exploderFuseClip: {fileID: 0}
+  explosionClip: {fileID: 0}
   pistolAmmoDropPrefab: {fileID: 4265423920720596101, guid: 2628a5fdeb57ee546814a3a2a174fa17, type: 3}
   scrapDropPrefab: {fileID: 2225314309033460954, guid: a13af61754c311140a354b96f39dd80c, type: 3}
   woodPlankDropPrefab: {fileID: 5572598741537857463, guid: 6980069be96bd304ba92db5d9ceb7e75, type: 3}
@@ -105,10 +108,10 @@ CapsuleCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 2
-  m_Radius: 0.52
-  m_Height: 2.22
+  m_Radius: 0.58
+  m_Height: 2.57
   m_Direction: 1
-  m_Center: {x: 0, y: 1.11, z: 0}
+  m_Center: {x: 0, y: 1.285, z: 0}
 --- !u!114 &4631755779592693504
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -126,6 +129,7 @@ MonoBehaviour:
   armSwayAngle: 14
   torsoRollAngle: 5.5
   headBobAngle: 7
+  attackDuration: 0.38
 --- !u!1001 &8070764715424041683
 PrefabInstance:
   m_ObjectHideFlags: 0

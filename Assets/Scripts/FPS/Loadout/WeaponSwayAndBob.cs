@@ -23,6 +23,7 @@ namespace FPS.Systems
 
         [Header("Referencje (auto-wyszukiwane jeśli puste)")]
         [SerializeField] private WeaponHotbarController hotbarController;
+        [SerializeField] private WeaponController weaponController;
         [SerializeField] private StarterAssetsInputs starterInputs;
 
         private float _bobTimer;
@@ -31,6 +32,7 @@ namespace FPS.Systems
         private void Awake()
         {
             if (hotbarController == null) hotbarController = FindAnyObjectByType<WeaponHotbarController>();
+            if (weaponController == null) weaponController = FindAnyObjectByType<WeaponController>();
             if (starterInputs == null) starterInputs = FindAnyObjectByType<StarterAssetsInputs>();
         }
 
@@ -43,7 +45,10 @@ namespace FPS.Systems
             if (viewModel == null)
                 return;
 
-            // Gdy aktywna jest pałka, nie nadpisujemy animacji zamachu w trakcie ataku
+            // Podczas przeładowania lub ataku pałką nie nadpisujemy animacji modelu broni
+            if (weaponController != null && weaponController.IsReloading)
+                return;
+
             if (hotbarController.ActiveWeapon != null && hotbarController.ActiveWeapon.slotType == HotbarSlotType.MeleeWeapon)
                 return;
 

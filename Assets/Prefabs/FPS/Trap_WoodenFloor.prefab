@@ -145,7 +145,7 @@ MonoBehaviour:
   poisonDamagePerTick: 0
   poisonDuration: 4
   trapAudioSource: {fileID: 1440053127770822150}
-  trapHitClip: {fileID: 8300000, guid: 188b339fdfc9e484ea34596aaca2d012, type: 3}
+  trapHitClip: {fileID: 8300000, guid: 5998cc90e3ba83e49a2ee043c99a1457, type: 3}
   hitSoundVolume: 0.75
   breakSplinterCount: 6
   trapDamageNumberColor: {r: 1, g: 0.45, b: 0.15, a: 1}

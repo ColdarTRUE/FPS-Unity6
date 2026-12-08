@@ -31,6 +31,9 @@ namespace FPS.Systems.UI
         [SerializeField] private GameObject trapInspectPanel;
         [SerializeField] private TMP_Text trapInspectText;
 
+        [Header("Elementy głównego HUD ukrywane podczas ekranu ulepszeń / rerollu")]
+        [SerializeField] private GameObject[] mainHudElementsToHideOnUpgrade;
+
         [Header("Menu TAB: Panel główny i zakładki")]
         [SerializeField] private GameObject tabMenuRoot;
         [SerializeField] private GameObject inventoryTabPanel;
@@ -50,6 +53,8 @@ namespace FPS.Systems.UI
 
         private readonly List<InventorySlotUI> _spawnedInventorySlots = new List<InventorySlotUI>();
         private readonly List<CraftingRecipeRowUI> _spawnedCraftingRows = new List<CraftingRecipeRowUI>();
+        private bool[] _hudActiveStateBeforeUpgrade;
+        private bool _isMainHudHiddenByUpgrade;
         private float _dryFireFlashUntil;
 
         private void Awake()
@@ -101,7 +106,10 @@ namespace FPS.Systems.UI
             }
 
             if (upgradeManager != null)
+            {
                 upgradeManager.OnUpgradesChanged += RefreshUpgradesTabUI;
+                upgradeManager.OnUpgradeScreenToggled += HandleUpgradeScreenToggled;
+            }
         }
 
         private void OnDisable()
@@ -132,7 +140,10 @@ namespace FPS.Systems.UI
             }
 
             if (upgradeManager != null)
+            {
                 upgradeManager.OnUpgradesChanged -= RefreshUpgradesTabUI;
+                upgradeManager.OnUpgradeScreenToggled -= HandleUpgradeScreenToggled;
+            }
         }
 
         private void Start()
@@ -203,8 +214,61 @@ namespace FPS.Systems.UI
 
             if (isOpen)
             {
+                if (interactPromptText != null)
+                    interactPromptText.gameObject.SetActive(false);
+                if (trapInspectPanel != null)
+                    trapInspectPanel.SetActive(false);
+
                 RefreshInventoryAndCraftingUI();
                 RefreshUpgradesTabUI();
+            }
+        }
+
+        private void HandleUpgradeScreenToggled(bool isOpen)
+        {
+            if (isOpen)
+            {
+                if (interactPromptText != null)
+                    interactPromptText.gameObject.SetActive(false);
+                if (trapInspectPanel != null)
+                    trapInspectPanel.SetActive(false);
+
+                if (mainHudElementsToHideOnUpgrade != null && mainHudElementsToHideOnUpgrade.Length > 0 && !_isMainHudHiddenByUpgrade)
+                {
+                    if (_hudActiveStateBeforeUpgrade == null || _hudActiveStateBeforeUpgrade.Length != mainHudElementsToHideOnUpgrade.Length)
+                        _hudActiveStateBeforeUpgrade = new bool[mainHudElementsToHideOnUpgrade.Length];
+
+                    for (int i = 0; i < mainHudElementsToHideOnUpgrade.Length; i++)
+                    {
+                        GameObject go = mainHudElementsToHideOnUpgrade[i];
+                        if (go != null)
+                        {
+                            _hudActiveStateBeforeUpgrade[i] = go.activeSelf;
+                            go.SetActive(false);
+                        }
+                        else
+                        {
+                            _hudActiveStateBeforeUpgrade[i] = false;
+                        }
+                    }
+
+                    _isMainHudHiddenByUpgrade = true;
+                }
+            }
+            else if (_isMainHudHiddenByUpgrade)
+            {
+                if (mainHudElementsToHideOnUpgrade != null && _hudActiveStateBeforeUpgrade != null)
+                {
+                    int count = Mathf.Min(mainHudElementsToHideOnUpgrade.Length, _hudActiveStateBeforeUpgrade.Length);
+                    for (int i = 0; i < count; i++)
+                    {
+                        GameObject go = mainHudElementsToHideOnUpgrade[i];
+                        if (go != null)
+                            go.SetActive(_hudActiveStateBeforeUpgrade[i]);
+                    }
+                }
+
+                _isMainHudHiddenByUpgrade = false;
             }
         }
 
@@ -319,19 +383,23 @@ namespace FPS.Systems.UI
             if (interactPromptText == null)
                 return;
 
-            bool hasText = !string.IsNullOrEmpty(prompt);
+            bool blockedByMenu = UpgradeManager.IsUpgradeScreenOpen
+                || (hotbarController != null && hotbarController.IsInventoryMenuOpen);
+            bool hasText = !blockedByMenu && !string.IsNullOrEmpty(prompt);
             interactPromptText.gameObject.SetActive(hasText);
-            interactPromptText.text = prompt;
+            interactPromptText.text = hasText ? prompt : string.Empty;
         }
 
         private void HandleTrapInspectChanged(string inspectInfo)
         {
-            bool hasInfo = !string.IsNullOrEmpty(inspectInfo);
+            bool blockedByMenu = UpgradeManager.IsUpgradeScreenOpen
+                || (hotbarController != null && hotbarController.IsInventoryMenuOpen);
+            bool hasInfo = !blockedByMenu && !string.IsNullOrEmpty(inspectInfo);
             if (trapInspectPanel != null)
                 trapInspectPanel.SetActive(hasInfo);
 
             if (trapInspectText != null)
-                trapInspectText.text = inspectInfo;
+                trapInspectText.text = hasInfo ? inspectInfo : string.Empty;
         }
 
         private void HandleDryFire()

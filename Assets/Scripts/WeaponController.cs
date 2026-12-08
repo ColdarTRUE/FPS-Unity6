@@ -364,14 +364,18 @@ public class WeaponController : MonoBehaviour
 
         float duration = Mathf.Max(0.2f, reloadDuration);
         float elapsed = 0f;
+        bool isRifle = currentAmmoType == AmmoType.Rifle;
 
         while (elapsed < duration)
         {
             elapsed += Time.deltaTime;
             ReloadProgress = Mathf.Clamp01(elapsed / duration);
+            ApplyReloadViewModelPose(ReloadProgress, isRifle);
             NotifyAmmoStateChanged();
             yield return null;
         }
+
+        ResetReloadViewModelPose();
 
         int needed = Mathf.Max(0, magazineCapacity - CurrentAmmoInMag);
         int loaded = ammoPool != null ? ammoPool.ConsumeAmmo(currentAmmoType, needed) : needed;
@@ -383,6 +387,89 @@ public class WeaponController : MonoBehaviour
         NotifyAmmoStateChanged();
     }
 
+    private void ApplyReloadViewModelPose(float t, bool isRifle)
+    {
+        Transform vm = hotbarController != null && hotbarController.CurrentViewModel != null
+            ? hotbarController.CurrentViewModel.transform
+            : null;
+        if (vm == null) return;
+
+        // Osobna sekwencja przeładowania dla Karabinu i Pistoletu:
+        // 0..0.25 = przechylenie/opuszczenie, 0.25..0.68 = wymiana magazynka, 0.68..0.85 = szarpnięcie zamka, 0.85..1 = powrót
+        Vector3 pos;
+        Vector3 euler;
+
+        if (isRifle)
+        {
+            if (t < 0.25f)
+            {
+                float k = t / 0.25f;
+                pos = Vector3.Lerp(Vector3.zero, new Vector3(-0.04f, -0.10f, -0.04f), k);
+                euler = Vector3.Lerp(Vector3.zero, new Vector3(24f, 14f, -34f), k);
+            }
+            else if (t < 0.68f)
+            {
+                float dip = Mathf.Sin(((t - 0.25f) / 0.43f) * Mathf.PI);
+                pos = new Vector3(-0.04f, -0.10f - dip * 0.06f, -0.04f);
+                euler = new Vector3(24f + dip * 8f, 14f, -34f);
+            }
+            else if (t < 0.85f)
+            {
+                float rack = Mathf.Sin(((t - 0.68f) / 0.17f) * Mathf.PI);
+                pos = new Vector3(-0.02f, -0.05f, -0.03f - rack * 0.055f);
+                euler = new Vector3(12f - rack * 10f, 6f, -16f);
+            }
+            else
+            {
+                float k = (t - 0.85f) / 0.15f;
+                pos = Vector3.Lerp(new Vector3(-0.02f, -0.05f, -0.03f), Vector3.zero, k);
+                euler = Vector3.Lerp(new Vector3(12f, 6f, -16f), Vector3.zero, k);
+            }
+        }
+        else
+        {
+            if (t < 0.22f)
+            {
+                float k = t / 0.22f;
+                pos = Vector3.Lerp(Vector3.zero, new Vector3(0.02f, -0.09f, -0.02f), k);
+                euler = Vector3.Lerp(Vector3.zero, new Vector3(-22f, -10f, 44f), k);
+            }
+            else if (t < 0.68f)
+            {
+                float dip = Mathf.Sin(((t - 0.22f) / 0.46f) * Mathf.PI);
+                pos = new Vector3(0.02f, -0.09f - dip * 0.05f, -0.02f);
+                euler = new Vector3(-22f - dip * 10f, -10f, 44f);
+            }
+            else if (t < 0.86f)
+            {
+                float slide = Mathf.Sin(((t - 0.68f) / 0.18f) * Mathf.PI);
+                pos = new Vector3(0.01f, -0.03f + slide * 0.03f, -0.02f - slide * 0.04f);
+                euler = new Vector3(-8f - slide * 14f, -4f, 18f);
+            }
+            else
+            {
+                float k = (t - 0.86f) / 0.14f;
+                pos = Vector3.Lerp(new Vector3(0.01f, -0.03f, -0.02f), Vector3.zero, k);
+                euler = Vector3.Lerp(new Vector3(-8f, -4f, 18f), Vector3.zero, k);
+            }
+        }
+
+        vm.localPosition = pos;
+        vm.localRotation = Quaternion.Euler(euler);
+    }
+
+    private void ResetReloadViewModelPose()
+    {
+        Transform vm = hotbarController != null && hotbarController.CurrentViewModel != null
+            ? hotbarController.CurrentViewModel.transform
+            : null;
+        if (vm != null)
+        {
+            vm.localPosition = Vector3.zero;
+            vm.localRotation = Quaternion.identity;
+        }
+    }
+
     private void CancelReload()
     {
         if (_reloadCoroutine != null)
@@ -390,6 +477,8 @@ public class WeaponController : MonoBehaviour
             StopCoroutine(_reloadCoroutine);
             _reloadCoroutine = null;
         }
+
+        ResetReloadViewModelPose();
 
         if (IsReloading)
         {

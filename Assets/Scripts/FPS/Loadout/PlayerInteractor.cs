@@ -114,12 +114,18 @@ namespace FPS.Systems
 
         private void Update()
         {
-            if (hotbarController != null && hotbarController.IsInventoryMenuOpen)
+            bool menuBlocking = (hotbarController != null && hotbarController.IsInventoryMenuOpen)
+                || UpgradeManager.IsUpgradeScreenOpen;
+
+            if (menuBlocking)
             {
                 if (_isPlacementPreviewActive)
                     CancelTrapPlacementPreview();
 
+                _transientPromptText = string.Empty;
+                _transientPromptUntil = 0f;
                 SetFocusedTarget(null, null, null);
+                EmitPrompt(string.Empty);
                 UpdateTrapInspectState(null);
                 return;
             }
@@ -247,6 +253,9 @@ namespace FPS.Systems
 
         private void ShowTransientPrompt(string message, float duration)
         {
+            if (UpgradeManager.IsUpgradeScreenOpen)
+                return;
+
             _transientPromptText = message;
             _transientPromptUntil = Time.time + duration;
             EmitPrompt(message);

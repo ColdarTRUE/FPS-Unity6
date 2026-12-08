@@ -26,10 +26,14 @@ public class ZombieEnemy : MonoBehaviour
     [Tooltip("Zaznacz dla typu Wybuchowego – eksploduje po zbliżeniu się do gracza.")]
     public bool isExploder = false;
     [Tooltip("Dystans do gracza aktywujący samozniszczenie.")]
-    public float explosionTriggerDistance = 2.2f;
+    public float explosionTriggerDistance = 2.4f;
+    [Tooltip("Czas ostrzeżenia (pulsowanie/pęcznienie + dźwięk) przed detonacją.")]
+    public float exploderFuseDuration = 0.65f;
     [Tooltip("Promień rażenia eksplozji obszarowej (AoE).")]
-    public float explosionRadius = 4.5f;
-    public Color explosionEffectColor = new Color(1f, 0.35f, 0.05f, 0.55f);
+    public float explosionRadius = 4.8f;
+    public Color explosionEffectColor = new Color(1f, 0.35f, 0.05f, 0.75f);
+    public AudioClip exploderFuseClip;
+    public AudioClip explosionClip;
 
     [Header("Łupy po śmierci (Deski / Złom / Amunicja)")]
     public GameObject pistolAmmoDropPrefab;
@@ -89,6 +93,8 @@ public class ZombieEnemy : MonoBehaviour
     private MaterialPropertyBlock _propBlock;
     private Coroutine _hitFlashCoroutine;
     private ZombieImpactAndGore _impactAndGore;
+    private ZombieProceduralAnimator _proceduralAnimator;
+    private bool _isExploderFusing;
 
     private void Awake()
     {
@@ -98,6 +104,8 @@ public class ZombieEnemy : MonoBehaviour
         _impactAndGore = GetComponent<ZombieImpactAndGore>();
         if (_impactAndGore == null)
             _impactAndGore = gameObject.AddComponent<ZombieImpactAndGore>();
+
+        _proceduralAnimator = GetComponent<ZombieProceduralAnimator>();
 
         // Zapamiętujemy oryginalne kolory i emisję OSOBNO dla każdego submesha (np. ręce + koszula, głowa + świecące oczy)
         _originalSubmeshColors = new Color[_renderers.Length][];
@@ -245,9 +253,9 @@ public class ZombieEnemy : MonoBehaviour
 
         if (isExploder)
         {
-            if (distanceToPlayer <= explosionTriggerDistance)
+            if (!_isExploderFusing && distanceToPlayer <= explosionTriggerDistance)
             {
-                TriggerExplosionAndDie(killedByPlayer: false);
+                StartCoroutine(ExploderFuseRoutine());
             }
         }
         else
@@ -256,6 +264,8 @@ public class ZombieEnemy : MonoBehaviour
             {
                 float effectiveCooldown = IsFrozen ? attackCooldown / Mathf.Clamp(_freezeSlowMultiplier, 0.25f, 1f) : attackCooldown;
                 _nextAttackTime = Time.time + effectiveCooldown;
+                if (_proceduralAnimator != null)
+                    _proceduralAnimator.TriggerAttackAnimation();
                 if (_playerStats != null)
                     _playerStats.TakeDamage(damage);
             }
@@ -513,6 +523,39 @@ public class ZombieEnemy : MonoBehaviour
         }
     }
 
+    private IEnumerator ExploderFuseRoutine()
+    {
+        _isExploderFusing = true;
+
+        if (_agent != null && _agent.enabled && _agent.isOnNavMesh)
+            _agent.isStopped = true;
+
+        if (exploderFuseClip != null)
+            AudioSource.PlayClipAtPoint(exploderFuseClip, transform.position + Vector3.up * 1.1f, 0.9f);
+
+        float dur = Mathf.Max(0.2f, exploderFuseDuration);
+        float elapsed = 0f;
+        while (elapsed < dur && !IsDead)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / dur);
+            if (_proceduralAnimator != null)
+                _proceduralAnimator.SetExploderFuseProgress(t);
+
+            // Ostrzegawcze pulsowanie na pomarańczowo-czerwono przed detonacją
+            bool flash = Mathf.Sin(elapsed * 40f) > 0f;
+            if (flash)
+                SetRenderersColor(new Color(1f, 0.35f, 0.08f, 1f));
+            else
+                RestoreRenderersColor();
+
+            yield return null;
+        }
+
+        if (!IsDead)
+            TriggerExplosionAndDie(killedByPlayer: false);
+    }
+
     private void TriggerExplosionAndDie(bool killedByPlayer)
     {
         if (IsDead)
@@ -520,15 +563,26 @@ public class ZombieEnemy : MonoBehaviour
 
         IsDead = true;
 
-        // Obrażenia obszarowe (AoE) dla gracza, jeśli znajduje się w promieniu wybuchu
+        // Obrażenia obszarowe (AoE) + bezpieczny krótki odrzut dla gracza w promieniu wybuchu
         if (_playerTransform != null && _playerStats != null && !_playerStats.IsDead)
         {
             float dist = Vector3.Distance(transform.position, _playerTransform.position);
             if (dist <= explosionRadius)
             {
                 _playerStats.TakeDamage(damage);
+                CharacterController cc = _playerTransform.GetComponent<CharacterController>();
+                if (cc != null && cc.enabled)
+                {
+                    Vector3 pushDir = (_playerTransform.position - transform.position);
+                    pushDir.y = 0f;
+                    if (pushDir.sqrMagnitude > 0.001f)
+                        cc.Move(pushDir.normalized * Mathf.Lerp(1.6f, 0.4f, dist / explosionRadius));
+                }
             }
         }
+
+        if (explosionClip != null)
+            AudioSource.PlayClipAtPoint(explosionClip, transform.position + Vector3.up * 1.0f, 1.0f);
 
         SpawnExplosionVisual();
         FinalizeDeath(killedByPlayer);
@@ -581,32 +635,68 @@ public class ZombieEnemy : MonoBehaviour
 
     private void SpawnExplosionVisual()
     {
-        GameObject blastSphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        blastSphere.name = "ZombieExplosionVFX";
-        blastSphere.transform.position = transform.position + Vector3.up * 0.8f;
-        blastSphere.transform.localScale = Vector3.one * (explosionRadius * 2f);
+        Vector3 blastCenter = transform.position + Vector3.up * 0.9f;
 
-        Collider col = blastSphere.GetComponent<Collider>();
-        if (col != null)
-            Destroy(col);
+        // 1. Krótki błysk światła (PointLight)
+        GameObject lightGo = new GameObject("ExplosionFlashLight");
+        lightGo.transform.position = blastCenter;
+        Light flashLight = lightGo.AddComponent<Light>();
+        flashLight.type = LightType.Point;
+        flashLight.color = new Color(1f, 0.45f, 0.1f);
+        flashLight.range = explosionRadius * 2.2f;
+        flashLight.intensity = 14f;
+        Destroy(lightGo, 0.22f);
 
-        Renderer rend = blastSphere.GetComponent<Renderer>();
-        if (rend != null)
+        // 2. Cząsteczki ognia, iskier i odłamków (URP ParticleSystem)
+        GameObject vfxGo = new GameObject("ZombieExplosionParticles");
+        vfxGo.transform.position = blastCenter;
+        ParticleSystem ps = vfxGo.AddComponent<ParticleSystem>();
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+        var main = ps.main;
+        main.duration = 0.35f;
+        main.loop = false;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.35f, 0.75f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(4.5f, 11.5f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.14f, 0.34f);
+        main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.55f, 0.12f, 1f), new Color(0.95f, 0.18f, 0.05f, 1f));
+        main.gravityModifier = 1.2f;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.maxParticles = 32;
+
+        var em = ps.emission;
+        em.enabled = true;
+        em.rateOverTime = 0f;
+        em.SetBursts(new ParticleSystem.Burst[] { new ParticleSystem.Burst(0f, 32) });
+
+        var shape = ps.shape;
+        shape.enabled = true;
+        shape.shapeType = ParticleSystemShapeType.Sphere;
+        shape.radius = 0.45f;
+
+        ParticleSystemRenderer psr = vfxGo.GetComponent<ParticleSystemRenderer>();
+        if (psr != null)
         {
-            Shader shader = Shader.Find("Sprites/Default");
-            if (shader == null)
-                shader = Shader.Find("Universal Render Pipeline/Unlit");
+            psr.renderMode = ParticleSystemRenderMode.Mesh;
+            GameObject cubeTmp = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            psr.mesh = cubeTmp.GetComponent<MeshFilter>().sharedMesh;
+            Destroy(cubeTmp);
 
-            if (shader != null)
+            Shader sh = Shader.Find("Universal Render Pipeline/Unlit")
+                ?? Shader.Find("Universal Render Pipeline/Particles/Unlit")
+                ?? Shader.Find("Sprites/Default");
+            if (sh != null)
             {
-                Material mat = new Material(shader);
-                mat.color = explosionEffectColor;
-                rend.material = mat;
+                Material mat = new Material(sh);
+                if (mat.HasProperty(BaseColorId)) mat.SetColor(BaseColorId, new Color(1f, 0.42f, 0.08f, 1f));
+                else mat.color = new Color(1f, 0.42f, 0.08f, 1f);
+                psr.sharedMaterial = mat;
             }
-            rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            psr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 
-        Destroy(blastSphere, 0.22f);
+        ps.Play();
+        Destroy(vfxGo, 1.1f);
     }
 
     private IEnumerator HitFlashRoutine()

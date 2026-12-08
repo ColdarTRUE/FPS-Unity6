@@ -94,8 +94,10 @@ public class UpgradeManager : MonoBehaviour
     private int _remainingRerolls = 0;
     private int _maxRerollsThisRun = 0;
 
+    public static bool IsUpgradeScreenOpen { get; private set; }
     public IReadOnlyList<AcquiredRunUpgrade> AcquiredUpgrades => _acquiredUpgrades;
     public event Action OnUpgradesChanged;
+    public event Action<bool> OnUpgradeScreenToggled;
 
     private void Reset()
     {
@@ -145,6 +147,13 @@ public class UpgradeManager : MonoBehaviour
 
         if (upgradePanel != null)
             upgradePanel.SetActive(false);
+
+        IsUpgradeScreenOpen = false;
+    }
+
+    private void OnDestroy()
+    {
+        IsUpgradeScreenOpen = false;
     }
 
     private void SetupButtons()
@@ -217,6 +226,8 @@ public class UpgradeManager : MonoBehaviour
     private void OpenUpgradeScreen()
     {
         _isPanelOpen = true;
+        IsUpgradeScreenOpen = true;
+        OnUpgradeScreenToggled?.Invoke(true);
 
         // Pauzujemy czas gry i wyłączamy sterowanie ruchem/kamerą/bronią oraz odblokowujemy kursor
         Time.timeScale = 0f;
@@ -516,9 +527,12 @@ public class UpgradeManager : MonoBehaviour
     private void CloseUpgradeScreen()
     {
         _isPanelOpen = false;
+        IsUpgradeScreenOpen = false;
 
         if (upgradePanel != null)
             upgradePanel.SetActive(false);
+
+        OnUpgradeScreenToggled?.Invoke(false);
 
         Time.timeScale = 1f;
 
@@ -541,11 +555,16 @@ public class UpgradeManager : MonoBehaviour
 
     public void ForceCloseOnDeath()
     {
+        bool wasOpen = _isPanelOpen || IsUpgradeScreenOpen;
         _isPanelOpen = false;
+        IsUpgradeScreenOpen = false;
         _pendingLevelUps = 0;
 
         if (upgradePanel != null)
             upgradePanel.SetActive(false);
+
+        if (wasOpen)
+            OnUpgradeScreenToggled?.Invoke(false);
     }
 
     private void PopulateDefaultUpgrades()
