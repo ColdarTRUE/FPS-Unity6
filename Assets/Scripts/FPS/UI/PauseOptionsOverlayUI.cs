@@ -25,6 +25,12 @@ namespace FPS.Systems.UI
         private TMP_Text _godModeLabel;
         private Button _infinityBtn;
         private TMP_Text _infinityLabel;
+        private Button _subtitlesToggleBtn;
+        private TMP_Text _subtitlesToggleLabel;
+        private Button _subtitleBgBtn;
+        private TMP_Text _subtitleBgLabel;
+        private Button _subtitleSizeBtn;
+        private TMP_Text _subtitleSizeLabel;
 
         private void Awake()
         {
@@ -38,11 +44,13 @@ namespace FPS.Systems.UI
         private void OnEnable()
         {
             PlayerProgression.OnCheatsChanged += RefreshCheatsUI;
+            PlayerProgression.OnSubtitleSettingsChanged += RefreshSubtitlesUI;
         }
 
         private void OnDisable()
         {
             PlayerProgression.OnCheatsChanged -= RefreshCheatsUI;
+            PlayerProgression.OnSubtitleSettingsChanged -= RefreshSubtitlesUI;
             if (IsPauseOpen)
                 SetPauseOpen(false);
         }
@@ -98,6 +106,7 @@ namespace FPS.Systems.UI
                 if (_volumeSlider != null)
                     _volumeSlider.SetValueWithoutNotify(PlayerProgression.MasterVolume);
                 UpdateVolumeText(PlayerProgression.MasterVolume);
+                RefreshSubtitlesUI();
                 RefreshCheatsUI();
             }
         }
@@ -121,6 +130,30 @@ namespace FPS.Systems.UI
                 if (_infinityLabel != null)
                     _infinityLabel.text = $"Odblokuj INFINITY: {(on ? "WŁĄCZONE" : "WYŁĄCZONE")}";
             }
+        }
+
+        private void RefreshSubtitlesUI()
+        {
+            if (_subtitlesToggleBtn != null)
+            {
+                bool on = PlayerProgression.SubtitlesEnabled;
+                Image img = _subtitlesToggleBtn.GetComponent<Image>();
+                if (img != null) img.color = on ? new Color(0.16f, 0.50f, 0.32f, 0.96f) : new Color(0.22f, 0.25f, 0.32f, 0.96f);
+                if (_subtitlesToggleLabel != null)
+                    _subtitlesToggleLabel.text = $"Napisy: {(on ? "WŁĄCZONE" : "WYŁĄCZONE")}";
+            }
+
+            if (_subtitleBgBtn != null)
+            {
+                bool bgOn = PlayerProgression.SubtitleBackgroundEnabled;
+                Image img = _subtitleBgBtn.GetComponent<Image>();
+                if (img != null) img.color = bgOn ? new Color(0.18f, 0.40f, 0.56f, 0.96f) : new Color(0.22f, 0.25f, 0.32f, 0.96f);
+                if (_subtitleBgLabel != null)
+                    _subtitleBgLabel.text = $"Tło: {(bgOn ? "WŁĄCZONE" : "WYŁĄCZONE")}";
+            }
+
+            if (_subtitleSizeLabel != null)
+                _subtitleSizeLabel.text = $"Rozmiar napisów: {PlayerProgression.GetSubtitleSizeLabel()}";
         }
 
         private void UpdateVolumeText(float v)
@@ -148,13 +181,13 @@ namespace FPS.Systems.UI
             cardRt.anchorMin = new Vector2(0.5f, 0.5f);
             cardRt.anchorMax = new Vector2(0.5f, 0.5f);
             cardRt.pivot = new Vector2(0.5f, 0.5f);
-            cardRt.sizeDelta = new Vector2(460f, 430f);
+            cardRt.sizeDelta = new Vector2(500f, 580f);
             card.GetComponent<Image>().color = new Color(0.09f, 0.11f, 0.16f, 0.97f);
 
-            CreateLabel(card.transform, "Title", "PAUZA / OPCJE", 26f, FontStyles.Bold, Color.white, new Vector2(0f, 175f), new Vector2(400f, 40f), font);
+            CreateLabel(card.transform, "Title", "PAUZA / OPCJE", 26f, FontStyles.Bold, Color.white, new Vector2(0f, 250f), new Vector2(420f, 40f), font);
 
-            _volumeLabel = CreateLabel(card.transform, "VolumeLabel", "Głośność: 100%", 18f, FontStyles.Normal, Color.white, new Vector2(0f, 125f), new Vector2(360f, 28f), font);
-            _volumeSlider = CreateSimpleSlider(card.transform, new Vector2(0f, 92f), new Vector2(340f, 24f));
+            _volumeLabel = CreateLabel(card.transform, "VolumeLabel", "Głośność: 100%", 18f, FontStyles.Normal, Color.white, new Vector2(0f, 202f), new Vector2(380f, 28f), font);
+            _volumeSlider = CreateSimpleSlider(card.transform, new Vector2(0f, 168f), new Vector2(380f, 24f));
             _volumeSlider.SetValueWithoutNotify(PlayerProgression.MasterVolume);
             _volumeSlider.onValueChanged.AddListener(val =>
             {
@@ -162,26 +195,49 @@ namespace FPS.Systems.UI
                 UpdateVolumeText(val);
             });
 
-            CreateLabel(card.transform, "CheatsHeader", "— CHEATY —", 18f, FontStyles.Bold, new Color(1f, 0.80f, 0.30f, 1f), new Vector2(0f, 44f), new Vector2(360f, 28f), font);
+            CreateLabel(card.transform, "SubtitlesHeader", "— NAPISY KOMENTATORA —", 17f, FontStyles.Bold, new Color(0.62f, 0.86f, 1f, 1f), new Vector2(0f, 120f), new Vector2(400f, 26f), font);
 
-            _godModeBtn = CreateButton(card.transform, "GodModeBtn", "God Mode (skrót B): WYŁĄCZONY", new Vector2(0f, 0f), new Vector2(360f, 44f), new Color(0.22f, 0.25f, 0.32f, 1f), font, out _godModeLabel);
+            _subtitlesToggleBtn = CreateButton(card.transform, "SubtitlesToggleBtn", "Napisy: WŁĄCZONE", new Vector2(-104f, 76f), new Vector2(196f, 40f), new Color(0.16f, 0.50f, 0.32f, 1f), font, out _subtitlesToggleLabel);
+            _subtitlesToggleBtn.onClick.AddListener(() =>
+            {
+                PlayerProgression.SubtitlesEnabled = !PlayerProgression.SubtitlesEnabled;
+                RefreshSubtitlesUI();
+            });
+
+            _subtitleBgBtn = CreateButton(card.transform, "SubtitleBgBtn", "Tło: WŁĄCZONE", new Vector2(104f, 76f), new Vector2(196f, 40f), new Color(0.18f, 0.40f, 0.56f, 1f), font, out _subtitleBgLabel);
+            _subtitleBgBtn.onClick.AddListener(() =>
+            {
+                PlayerProgression.SubtitleBackgroundEnabled = !PlayerProgression.SubtitleBackgroundEnabled;
+                RefreshSubtitlesUI();
+            });
+
+            _subtitleSizeBtn = CreateButton(card.transform, "SubtitleSizeBtn", "Rozmiar napisów: ŚREDNIE", new Vector2(0f, 26f), new Vector2(404f, 40f), new Color(0.24f, 0.28f, 0.36f, 1f), font, out _subtitleSizeLabel);
+            _subtitleSizeBtn.onClick.AddListener(() =>
+            {
+                PlayerProgression.SubtitleSizePreset = (PlayerProgression.SubtitleSizePreset + 1) % 3;
+                RefreshSubtitlesUI();
+            });
+
+            CreateLabel(card.transform, "CheatsHeader", "— CHEATY —", 17f, FontStyles.Bold, new Color(1f, 0.80f, 0.30f, 1f), new Vector2(0f, -26f), new Vector2(400f, 26f), font);
+
+            _godModeBtn = CreateButton(card.transform, "GodModeBtn", "God Mode (skrót B): WYŁĄCZONY", new Vector2(0f, -70f), new Vector2(404f, 42f), new Color(0.22f, 0.25f, 0.32f, 1f), font, out _godModeLabel);
             _godModeBtn.onClick.AddListener(() =>
             {
                 PlayerProgression.CheatGodMode = !PlayerProgression.CheatGodMode;
                 RefreshCheatsUI();
             });
 
-            _infinityBtn = CreateButton(card.transform, "InfinityBtn", "Odblokuj INFINITY: WYŁĄCZONE", new Vector2(0f, -54f), new Vector2(360f, 44f), new Color(0.22f, 0.25f, 0.32f, 1f), font, out _infinityLabel);
+            _infinityBtn = CreateButton(card.transform, "InfinityBtn", "Odblokuj INFINITY: WYŁĄCZONE", new Vector2(0f, -122f), new Vector2(404f, 42f), new Color(0.22f, 0.25f, 0.32f, 1f), font, out _infinityLabel);
             _infinityBtn.onClick.AddListener(() =>
             {
                 PlayerProgression.CheatUnlockInfinity = !PlayerProgression.CheatUnlockInfinity;
                 RefreshCheatsUI();
             });
 
-            Button resumeBtn = CreateButton(card.transform, "ResumeBtn", "WZNÓW GRĘ", new Vector2(-95f, -155f), new Vector2(175f, 46f), new Color(0.16f, 0.48f, 0.28f, 1f), font, out _);
+            Button resumeBtn = CreateButton(card.transform, "ResumeBtn", "WZNÓW GRĘ", new Vector2(-102f, -216f), new Vector2(190f, 46f), new Color(0.16f, 0.48f, 0.28f, 1f), font, out _);
             resumeBtn.onClick.AddListener(() => SetPauseOpen(false));
 
-            Button menuBtn = CreateButton(card.transform, "MainMenuBtn", "MENU GŁÓWNE", new Vector2(95f, -155f), new Vector2(175f, 46f), new Color(0.42f, 0.18f, 0.18f, 1f), font, out _);
+            Button menuBtn = CreateButton(card.transform, "MainMenuBtn", "MENU GŁÓWNE", new Vector2(102f, -216f), new Vector2(190f, 46f), new Color(0.42f, 0.18f, 0.18f, 1f), font, out _);
             menuBtn.onClick.AddListener(() =>
             {
                 Time.timeScale = 1f;

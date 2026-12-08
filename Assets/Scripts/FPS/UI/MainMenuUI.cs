@@ -128,6 +128,12 @@ namespace FPS.Systems.UI
         private TMP_Text _cheatGodModeLabel;
         private Button _cheatInfinityButton;
         private TMP_Text _cheatInfinityLabel;
+        private Button _subtitlesToggleButton;
+        private TMP_Text _subtitlesToggleLabel;
+        private Button _subtitleSizeButton;
+        private TMP_Text _subtitleSizeLabel;
+        private Button _subtitleBgButton;
+        private TMP_Text _subtitleBgLabel;
         private Button _infinityMedkitHealButton;
         private TMP_Text _infinityMedkitHealLevelText;
         private TMP_Text _infinityMedkitHealStatusText;
@@ -277,6 +283,7 @@ namespace FPS.Systems.UI
         {
             EnsureResetProgressUI();
             RefreshCheatsUI();
+            RefreshSubtitlesOptionsUI();
             if (_resetConfirmModal != null) _resetConfirmModal.SetActive(false);
             if (_resetStatusText != null) _resetStatusText.text = string.Empty;
             if (volumeSlider != null)
@@ -470,6 +477,32 @@ namespace FPS.Systems.UI
                 if (img != null) img.color = on ? new Color(0.46f, 0.22f, 0.68f, 0.96f) : new Color(0.22f, 0.25f, 0.32f, 0.96f);
                 if (_cheatInfinityLabel != null)
                     _cheatInfinityLabel.text = $"Odblokuj INFINITY: {(on ? "WŁĄCZONE" : "WYŁĄCZONE")}";
+            }
+        }
+
+        private void RefreshSubtitlesOptionsUI()
+        {
+            if (_subtitlesToggleButton != null)
+            {
+                bool on = PlayerProgression.SubtitlesEnabled;
+                Image img = _subtitlesToggleButton.GetComponent<Image>();
+                if (img != null) img.color = on ? new Color(0.16f, 0.50f, 0.32f, 0.96f) : new Color(0.22f, 0.25f, 0.32f, 0.96f);
+                if (_subtitlesToggleLabel != null)
+                    _subtitlesToggleLabel.text = $"Napisy: {(on ? "WŁĄCZONE" : "WYŁĄCZONE")}";
+            }
+
+            if (_subtitleBgButton != null)
+            {
+                bool bgOn = PlayerProgression.SubtitleBackgroundEnabled;
+                Image img = _subtitleBgButton.GetComponent<Image>();
+                if (img != null) img.color = bgOn ? new Color(0.18f, 0.40f, 0.56f, 0.96f) : new Color(0.22f, 0.25f, 0.32f, 0.96f);
+                if (_subtitleBgLabel != null)
+                    _subtitleBgLabel.text = $"Tło: {(bgOn ? "WŁĄCZONE" : "WYŁĄCZONE")}";
+            }
+
+            if (_subtitleSizeButton != null && _subtitleSizeLabel != null)
+            {
+                _subtitleSizeLabel.text = $"Rozmiar napisów: {PlayerProgression.GetSubtitleSizeLabel()}";
             }
         }
 
@@ -851,37 +884,37 @@ namespace FPS.Systems.UI
 
             RectTransform optRt = optionsPanel.GetComponent<RectTransform>();
             if (optRt != null)
-                optRt.sizeDelta = new Vector2(680f, 680f);
+                optRt.sizeDelta = new Vector2(680f, 760f);
 
             Transform headerT = optionsPanel.transform.Find("HeaderText");
             if (headerT is RectTransform headerRt)
             {
-                headerRt.anchoredPosition = new Vector2(0f, 290f);
-                headerRt.sizeDelta = new Vector2(560f, 54f);
+                headerRt.anchoredPosition = new Vector2(0f, 336f);
+                headerRt.sizeDelta = new Vector2(560f, 50f);
             }
 
             if (volumeValueText != null && volumeValueText.transform is RectTransform volLblRt)
             {
-                volLblRt.anchoredPosition = new Vector2(0f, 224f);
-                volLblRt.sizeDelta = new Vector2(480f, 36f);
+                volLblRt.anchoredPosition = new Vector2(0f, 274f);
+                volLblRt.sizeDelta = new Vector2(480f, 32f);
             }
 
             if (volumeSlider != null && volumeSlider.transform is RectTransform sliderRt)
             {
-                sliderRt.anchoredPosition = new Vector2(0f, 178f);
-                sliderRt.sizeDelta = new Vector2(460f, 34f);
+                sliderRt.anchoredPosition = new Vector2(0f, 234f);
+                sliderRt.sizeDelta = new Vector2(460f, 30f);
             }
 
             if (authorText != null && authorText.transform is RectTransform authorRt)
             {
-                authorRt.anchoredPosition = new Vector2(0f, -64f);
-                authorRt.sizeDelta = new Vector2(480f, 38f);
+                authorRt.anchoredPosition = new Vector2(0f, -132f);
+                authorRt.sizeDelta = new Vector2(480f, 32f);
             }
 
             if (optionsBackButton != null && optionsBackButton.transform is RectTransform backRt)
             {
-                backRt.anchoredPosition = new Vector2(0f, -258f);
-                backRt.sizeDelta = new Vector2(260f, 56f);
+                backRt.anchoredPosition = new Vector2(0f, -302f);
+                backRt.sizeDelta = new Vector2(260f, 52f);
             }
         }
 
@@ -913,8 +946,8 @@ namespace FPS.Systems.UI
                 rt.anchorMin = new Vector2(0.5f, 0.5f);
                 rt.anchorMax = new Vector2(0.5f, 0.5f);
                 rt.pivot = new Vector2(0.5f, 0.5f);
-                rt.sizeDelta = new Vector2(420f, 50f);
-                rt.anchoredPosition = new Vector2(0f, -162f);
+                rt.sizeDelta = new Vector2(434f, 48f);
+                rt.anchoredPosition = new Vector2(0f, -216f);
 
                 Image img = btnObj.GetComponent<Image>();
                 img.color = new Color(0.68f, 0.14f, 0.14f, 0.96f);
@@ -951,8 +984,8 @@ namespace FPS.Systems.UI
                 srt.anchorMin = new Vector2(0.5f, 0.5f);
                 srt.anchorMax = new Vector2(0.5f, 0.5f);
                 srt.pivot = new Vector2(0.5f, 0.5f);
-                srt.sizeDelta = new Vector2(520f, 30f);
-                srt.anchoredPosition = new Vector2(0f, -112f);
+                srt.sizeDelta = new Vector2(520f, 26f);
+                srt.anchoredPosition = new Vector2(0f, -170f);
 
                 _resetStatusText = statusObj.GetComponent<TextMeshProUGUI>();
                 _resetStatusText.font = sharedFont;
@@ -962,19 +995,76 @@ namespace FPS.Systems.UI
                 _resetStatusText.alignment = TextAlignmentOptions.Center;
                 _resetStatusText.raycastTarget = false;
 
-                // Sekcja CHEATY (wyraźnie pod suwakiem głośności, nad informacją o autorze)
+                // Sekcja NAPISY KOMENTATORA (pod suwakiem głośności, nad sekcją CHEATY)
+                GameObject subHeader = new GameObject("SubtitlesHeader", typeof(RectTransform), typeof(TextMeshProUGUI));
+                subHeader.transform.SetParent(optionsPanel.transform, false);
+                RectTransform shRt = subHeader.GetComponent<RectTransform>();
+                shRt.anchorMin = new Vector2(0.5f, 0.5f);
+                shRt.anchorMax = new Vector2(0.5f, 0.5f);
+                shRt.pivot = new Vector2(0.5f, 0.5f);
+                shRt.sizeDelta = new Vector2(460f, 26f);
+                shRt.anchoredPosition = new Vector2(0f, 180f);
+                TMP_Text shTxt = subHeader.GetComponent<TextMeshProUGUI>();
+                shTxt.font = sharedFont;
+                shTxt.text = "— NAPISY KOMENTATORA —";
+                shTxt.fontSize = 18f;
+                shTxt.fontStyle = FontStyles.Bold;
+                shTxt.color = new Color(0.62f, 0.86f, 1f, 1f);
+                shTxt.alignment = TextAlignmentOptions.Center;
+                shTxt.raycastTarget = false;
+
+                _subtitlesToggleButton = CreateModalButton(
+                    optionsPanel.transform, "SubtitlesToggleButton", "Napisy: WŁĄCZONE",
+                    new Vector2(-112f, 134f), new Vector2(210f, 42f),
+                    new Color(0.16f, 0.50f, 0.32f, 0.96f), sharedFont);
+                _subtitlesToggleLabel = _subtitlesToggleButton.GetComponentInChildren<TMP_Text>(true);
+                if (_subtitlesToggleLabel != null) _subtitlesToggleLabel.fontSize = 16.5f;
+                _subtitlesToggleButton.onClick.AddListener(() =>
+                {
+                    PlayerProgression.SubtitlesEnabled = !PlayerProgression.SubtitlesEnabled;
+                    RefreshSubtitlesOptionsUI();
+                    ClearUiSelection();
+                });
+
+                _subtitleBgButton = CreateModalButton(
+                    optionsPanel.transform, "SubtitleBackgroundButton", "Tło: WŁĄCZONE",
+                    new Vector2(112f, 134f), new Vector2(210f, 42f),
+                    new Color(0.18f, 0.40f, 0.56f, 0.96f), sharedFont);
+                _subtitleBgLabel = _subtitleBgButton.GetComponentInChildren<TMP_Text>(true);
+                if (_subtitleBgLabel != null) _subtitleBgLabel.fontSize = 16.5f;
+                _subtitleBgButton.onClick.AddListener(() =>
+                {
+                    PlayerProgression.SubtitleBackgroundEnabled = !PlayerProgression.SubtitleBackgroundEnabled;
+                    RefreshSubtitlesOptionsUI();
+                    ClearUiSelection();
+                });
+
+                _subtitleSizeButton = CreateModalButton(
+                    optionsPanel.transform, "SubtitleSizeButton", "Rozmiar napisów: ŚREDNIE",
+                    new Vector2(0f, 82f), new Vector2(434f, 42f),
+                    new Color(0.24f, 0.28f, 0.36f, 0.96f), sharedFont);
+                _subtitleSizeLabel = _subtitleSizeButton.GetComponentInChildren<TMP_Text>(true);
+                if (_subtitleSizeLabel != null) _subtitleSizeLabel.fontSize = 17f;
+                _subtitleSizeButton.onClick.AddListener(() =>
+                {
+                    PlayerProgression.SubtitleSizePreset = (PlayerProgression.SubtitleSizePreset + 1) % 3;
+                    RefreshSubtitlesOptionsUI();
+                    ClearUiSelection();
+                });
+
+                // Sekcja CHEATY (wyraźnie pod napisami, nad informacją o autorze)
                 GameObject cheatHeader = new GameObject("CheatsHeader", typeof(RectTransform), typeof(TextMeshProUGUI));
                 cheatHeader.transform.SetParent(optionsPanel.transform, false);
                 RectTransform chRt = cheatHeader.GetComponent<RectTransform>();
                 chRt.anchorMin = new Vector2(0.5f, 0.5f);
                 chRt.anchorMax = new Vector2(0.5f, 0.5f);
                 chRt.pivot = new Vector2(0.5f, 0.5f);
-                chRt.sizeDelta = new Vector2(460f, 30f);
-                chRt.anchoredPosition = new Vector2(0f, 114f);
+                chRt.sizeDelta = new Vector2(460f, 26f);
+                chRt.anchoredPosition = new Vector2(0f, 26f);
                 TMP_Text chTxt = cheatHeader.GetComponent<TextMeshProUGUI>();
                 chTxt.font = sharedFont;
                 chTxt.text = "— CHEATY —";
-                chTxt.fontSize = 19f;
+                chTxt.fontSize = 18f;
                 chTxt.fontStyle = FontStyles.Bold;
                 chTxt.color = new Color(1f, 0.80f, 0.30f, 1f);
                 chTxt.alignment = TextAlignmentOptions.Center;
@@ -982,10 +1072,10 @@ namespace FPS.Systems.UI
 
                 _cheatGodModeButton = CreateModalButton(
                     optionsPanel.transform, "CheatGodModeButton", "God Mode (skrót B): WYŁĄCZONY",
-                    new Vector2(0f, 64f), new Vector2(420f, 46f),
+                    new Vector2(0f, -22f), new Vector2(434f, 42f),
                     new Color(0.22f, 0.25f, 0.32f, 0.96f), sharedFont);
                 _cheatGodModeLabel = _cheatGodModeButton.GetComponentInChildren<TMP_Text>(true);
-                if (_cheatGodModeLabel != null) _cheatGodModeLabel.fontSize = 18f;
+                if (_cheatGodModeLabel != null) _cheatGodModeLabel.fontSize = 17f;
                 _cheatGodModeButton.onClick.AddListener(() =>
                 {
                     PlayerProgression.CheatGodMode = !PlayerProgression.CheatGodMode;
@@ -995,10 +1085,10 @@ namespace FPS.Systems.UI
 
                 _cheatInfinityButton = CreateModalButton(
                     optionsPanel.transform, "CheatUnlockInfinityButton", "Odblokuj INFINITY: WYŁĄCZONE",
-                    new Vector2(0f, 6f), new Vector2(420f, 46f),
+                    new Vector2(0f, -74f), new Vector2(434f, 42f),
                     new Color(0.22f, 0.25f, 0.32f, 0.96f), sharedFont);
                 _cheatInfinityLabel = _cheatInfinityButton.GetComponentInChildren<TMP_Text>(true);
-                if (_cheatInfinityLabel != null) _cheatInfinityLabel.fontSize = 18f;
+                if (_cheatInfinityLabel != null) _cheatInfinityLabel.fontSize = 17f;
                 _cheatInfinityButton.onClick.AddListener(() =>
                 {
                     PlayerProgression.CheatUnlockInfinity = !PlayerProgression.CheatUnlockInfinity;
@@ -1007,6 +1097,7 @@ namespace FPS.Systems.UI
                     ClearUiSelection();
                 });
 
+                RefreshSubtitlesOptionsUI();
                 RefreshCheatsUI();
             }
 

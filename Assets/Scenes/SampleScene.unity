@@ -5403,6 +5403,7 @@ GameObject:
   - component: {fileID: 847316232}
   - component: {fileID: 847316233}
   - component: {fileID: 847316234}
+  - component: {fileID: 847316235}
   m_Layer: 0
   m_Name: GameCanvas
   m_TagString: Untagged
@@ -5592,6 +5593,21 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f3750ec95d89267459bcb26bcf8df98b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FPS.Systems.UI.PauseOptionsOverlayUI
+--- !u!114 &847316235
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 847316227}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bfb2ebe73ba1d9940a0865bdafa1a3a2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FPS.Systems.UI.AnnouncerSubtitlesUI
+  bottomOffsetY: 148
+  maxBoxWidth: 880
+  fadeSpeed: 8
 --- !u!1 &865140701
 GameObject:
   m_ObjectHideFlags: 0
@@ -7914,6 +7930,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b8db22716c0b1cd4586e1e85da3f0b73, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FPS.Systems.Audio.ArenaAnnouncer
+  subtitleOverrides: []
   announcerClip: {fileID: 8300000, guid: 423a391c923416b489f2d0bf3d4be401, type: 3}
   playOnArenaStart: 1
   startDelay: 0.7

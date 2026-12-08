@@ -49,6 +49,19 @@ namespace FPS.Systems.Audio
     public class ArenaAnnouncer : MonoBehaviour
     {
         public static ArenaAnnouncer Instance { get; private set; }
+        public static event Action<string, float> OnSubtitleTriggered;
+        public static event Action OnSubtitleCleared;
+
+        [Serializable]
+        public class ClipSubtitleOverride
+        {
+            public AudioClip clip;
+            [TextArea(1, 3)]
+            public string subtitleText;
+        }
+
+        [Header("Napisy (opcjonalne nadpisania per AudioClip)")]
+        public List<ClipSubtitleOverride> subtitleOverrides = new List<ClipSubtitleOverride>();
 
         [Header("Intro na starcie sceny")]
         [Tooltip("Główny klip powitalny komentatora (np. Assets/Sounds/komentator.mp3).")]
@@ -141,12 +154,29 @@ namespace FPS.Systems.Audio
         {
             PlayerProgression.ApplySavedSettings();
             ApplySettings();
+            EnsureSubtitlesUIOnCanvas();
 
             if (playOnArenaStart && !_hasPlayedIntro)
             {
                 _hasPlayedIntro = true;
                 StartCoroutine(PlayIntroDelayedRoutine());
             }
+        }
+
+        private void EnsureSubtitlesUIOnCanvas()
+        {
+            if (FindAnyObjectByType<FPS.Systems.UI.AnnouncerSubtitlesUI>() != null)
+                return;
+
+            GameObject canvasObj = GameObject.Find("GameCanvas");
+            if (canvasObj == null)
+            {
+                Canvas anyCanvas = FindAnyObjectByType<Canvas>();
+                if (anyCanvas != null) canvasObj = anyCanvas.gameObject;
+            }
+
+            if (canvasObj != null)
+                canvasObj.AddComponent<FPS.Systems.UI.AnnouncerSubtitlesUI>();
         }
 
         private void OnValidate()
@@ -166,6 +196,7 @@ namespace FPS.Systems.Audio
             {
                 _currentPlayingPriority = -1;
                 _lastPlaybackEndTime = Time.unscaledTime;
+                OnSubtitleCleared?.Invoke();
             }
         }
 
@@ -375,7 +406,51 @@ namespace FPS.Systems.Audio
             _source.clip = clip;
             _source.Play();
             _currentPlayingPriority = priority;
+
+            string subtitle = ResolveSubtitleForClip(clip);
+            if (!string.IsNullOrEmpty(subtitle))
+            {
+                float effectiveDuration = clip.length / Mathf.Max(0.5f, _source.pitch);
+                OnSubtitleTriggered?.Invoke(subtitle, effectiveDuration);
+            }
+            else
+            {
+                OnSubtitleCleared?.Invoke();
+            }
             return true;
+        }
+
+        public string ResolveSubtitleForClip(AudioClip clip)
+        {
+            if (clip == null)
+                return string.Empty;
+
+            if (subtitleOverrides != null)
+            {
+                for (int i = 0; i < subtitleOverrides.Count; i++)
+                {
+                    if (subtitleOverrides[i] != null && subtitleOverrides[i].clip == clip && !string.IsNullOrWhiteSpace(subtitleOverrides[i].subtitleText))
+                        return subtitleOverrides[i].subtitleText;
+                }
+            }
+
+            string key = clip.name.Trim().ToLowerInvariant();
+            if (key.Contains("spectacular"))
+                return "Spectacular!";
+            if (key.Contains("unbevielieble") || key.Contains("unbelievable"))
+                return "Unbelievable!";
+            if (key.Contains("low_hp") || key.Contains("lowhp"))
+                return "Taking heavy hits! Our contender is bleeding out — don't drop now!";
+            if (key.Contains("opening_chest") || key.Contains("crate") || key.Contains("chest"))
+                return "Cracking open a supply crate! Let's see what toys the arena gods dropped!";
+            if (key.Contains("another_wave") || key.Contains("wave_03"))
+                return "Another wave incoming! Don't blink, folks, the carnage is on!";
+            if (key.Contains("komentator") || key.Contains("round_one") || key.Contains("wave_01"))
+                return "Ladies and gentlemen — ROUND ONE! Let's see how long this contestant lasts!";
+            if (key.Contains("setting trap") || key.Contains("trap"))
+                return "Watch your step! A floor trap is armed and ready!";
+
+            return string.Empty;
         }
 
         public void ResetWaveFlags()

@@ -48,6 +48,9 @@ namespace FPS.Systems
         private const string CheatGodModeKey = "FPS_Cheat_GodMode";
         private const string CheatUnlockInfinityKey = "FPS_Cheat_UnlockInfinity";
         private const string MasterVolumeKey = "FPS_MasterVolume";
+        private const string SubtitlesEnabledKey = "FPS_SubtitlesEnabled";
+        private const string SubtitleSizePresetKey = "FPS_SubtitleSizePreset";
+        private const string SubtitleBackgroundEnabledKey = "FPS_SubtitleBackgroundEnabled";
 
         public const int MaxMeleeRangeLevel = 5;       // +0.2 m na poziom (maks. +1.0 m)
         public const int MaxTrapDurabilityLevel = 4;   // +10 użyć na poziom (maks. +40 użyć)
@@ -62,6 +65,65 @@ namespace FPS.Systems
 
         public static event Action OnProgressionChanged;
         public static event Action OnCheatsChanged;
+        public static event Action OnSubtitleSettingsChanged;
+
+        public static bool SubtitlesEnabled
+        {
+            get => PlayerPrefs.GetInt(SubtitlesEnabledKey, 1) == 1;
+            set
+            {
+                if (SubtitlesEnabled == value) return;
+                PlayerPrefs.SetInt(SubtitlesEnabledKey, value ? 1 : 0);
+                PlayerPrefs.Save();
+                OnSubtitleSettingsChanged?.Invoke();
+            }
+        }
+
+        /// <summary>0 = Małe (20 pt), 1 = Średnie (26 pt), 2 = Duże (34 pt).</summary>
+        public static int SubtitleSizePreset
+        {
+            get => Mathf.Clamp(PlayerPrefs.GetInt(SubtitleSizePresetKey, 1), 0, 2);
+            set
+            {
+                int clamped = Mathf.Clamp(value, 0, 2);
+                if (SubtitleSizePreset == clamped) return;
+                PlayerPrefs.SetInt(SubtitleSizePresetKey, clamped);
+                PlayerPrefs.Save();
+                OnSubtitleSettingsChanged?.Invoke();
+            }
+        }
+
+        public static bool SubtitleBackgroundEnabled
+        {
+            get => PlayerPrefs.GetInt(SubtitleBackgroundEnabledKey, 1) == 1;
+            set
+            {
+                if (SubtitleBackgroundEnabled == value) return;
+                PlayerPrefs.SetInt(SubtitleBackgroundEnabledKey, value ? 1 : 0);
+                PlayerPrefs.Save();
+                OnSubtitleSettingsChanged?.Invoke();
+            }
+        }
+
+        public static float GetSubtitleFontSize()
+        {
+            switch (SubtitleSizePreset)
+            {
+                case 0: return 20f;
+                case 2: return 34f;
+                default: return 26f;
+            }
+        }
+
+        public static string GetSubtitleSizeLabel()
+        {
+            switch (SubtitleSizePreset)
+            {
+                case 0: return "MAŁE";
+                case 2: return "DUŻE";
+                default: return "ŚREDNIE";
+            }
+        }
 
         public static bool CheatGodMode
         {
