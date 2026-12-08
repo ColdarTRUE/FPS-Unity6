@@ -39,14 +39,20 @@ namespace FPS.Systems
         private Quaternion _rightLegBaseRot;
 
         private float _phase;
+        private float _headSeed;
         private float _attackTimer;
         private float _fuseProgress;
+        private Transform _playerTarget;
 
         private void Awake()
         {
             _agent = GetComponent<NavMeshAgent>();
             _zombie = GetComponent<ZombieEnemy>();
             _phase = Random.Range(0f, Mathf.PI * 2f);
+            _headSeed = Random.Range(0f, 100f);
+
+            PlayerStats ps = FindAnyObjectByType<PlayerStats>();
+            if (ps != null) _playerTarget = ps.transform;
 
             BindLimbs();
         }
@@ -156,6 +162,7 @@ namespace FPS.Systems
                     _rightArm.localRotation = _rightArmBaseRot * Quaternion.Euler(armPitch * 0.92f, 0f, 0f);
                 if (_torso != null && _torso.IsChildOf(transform))
                     _torso.localRotation = _torsoBaseRot * Quaternion.Euler(torsoPitch, 0f, 0f);
+                UpdateNaturalHeadMovement(Time.deltaTime, moveWeight, sin, cos, isAttacking: true);
                 return;
             }
 
@@ -168,8 +175,55 @@ namespace FPS.Systems
             if (_torso != null && _torso.IsChildOf(transform))
                 _torso.localRotation = _torsoBaseRot * Quaternion.Euler(0f, 0f, cos * torsoRollAngle * moveWeight);
 
-            if (_head != null && _head.IsChildOf(transform))
-                _head.localRotation = _headBaseRot * Quaternion.Euler(cos * headBobAngle * 0.6f, sin * headBobAngle * 0.5f, 0f);
+            UpdateNaturalHeadMovement(Time.deltaTime, moveWeight, sin, cos, isAttacking: false);
+        }
+
+        private void UpdateNaturalHeadMovement(float dt, float moveWeight, float gaitSin, float gaitCos, bool isAttacking)
+        {
+            if (_head == null || !_head.IsChildOf(transform))
+                return;
+
+            float t = Time.time + _headSeed;
+
+            // Organiczne kołysanie, przechylanie i rozglądanie (brak sztywnego karku)
+            float idleScanYaw = Mathf.Sin(t * 0.85f) * 16f + Mathf.Sin(t * 1.95f) * 6f;
+            float eerieRoll = Mathf.Sin(t * 1.25f) * 9.5f + gaitCos * 4.5f * moveWeight;
+            float gaitPitch = gaitCos * headBobAngle * 0.75f * Mathf.Max(0.35f, moveWeight) + Mathf.Sin(t * 1.4f) * 3.5f;
+
+            float targetYaw = idleScanYaw;
+            float targetPitch = gaitPitch;
+
+            // Płynne śledzenie gracza głową podczas pościgu
+            if (_playerTarget != null)
+            {
+                Vector3 toPlayer = (_playerTarget.position + Vector3.up * 1.45f) - _head.position;
+                float dist = toPlayer.magnitude;
+                if (dist > 0.35f && dist < 24f)
+                {
+                    Vector3 localDir = transform.InverseTransformDirection(toPlayer / dist);
+                    float lookYaw = Mathf.Atan2(localDir.x, Mathf.Max(0.1f, localDir.z)) * Mathf.Rad2Deg;
+                    float lookPitch = -Mathf.Asin(Mathf.Clamp(localDir.y, -0.7f, 0.7f)) * Mathf.Rad2Deg;
+
+                    float trackWeight = Mathf.Clamp01(1f - (dist - 12f) / 12f);
+                    targetYaw = Mathf.Lerp(idleScanYaw, Mathf.Clamp(lookYaw, -32f, 32f) + gaitSin * 5.5f, trackWeight);
+                    targetPitch = Mathf.Lerp(gaitPitch, Mathf.Clamp(lookPitch, -18f, 18f) + gaitPitch * 0.55f, trackWeight);
+                }
+            }
+
+            if (isAttacking)
+            {
+                targetPitch += 10f;
+                eerieRoll *= 0.5f;
+            }
+
+            Quaternion desired = _headBaseRot * Quaternion.Euler(
+                Mathf.Clamp(targetPitch, -24f, 26f),
+                Mathf.Clamp(targetYaw, -36f, 36f),
+                Mathf.Clamp(eerieRoll, -15f, 15f)
+            );
+
+            float smooth = 1f - Mathf.Exp(-7.5f * Mathf.Min(dt, 0.05f));
+            _head.localRotation = Quaternion.Slerp(_head.localRotation, desired, smooth);
         }
     }
 }

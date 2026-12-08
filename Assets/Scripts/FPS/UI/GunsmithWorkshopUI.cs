@@ -18,6 +18,7 @@ namespace FPS.Systems.UI
     {
         [Header("Prefabrykaty modeli broni do podglądu 3D")]
         public GameObject batPreviewPrefab;
+        public GameObject katanaPreviewPrefab;
         public GameObject pistolPreviewPrefab;
         public GameObject riflePreviewPrefab;
 
@@ -43,6 +44,8 @@ namespace FPS.Systems.UI
         private TMP_Text _skillPointsLabel;
         private TMP_Text _weaponTitleLabel;
         private TMP_Text _statsComparisonText;
+        private Button _setStartingWeaponButton;
+        private TMP_Text _setStartingWeaponLabel;
         private RawImage _previewRawImage;
         private Transform _slotTabsContainer;
         private Transform _attachmentCardsContainer;
@@ -186,10 +189,11 @@ namespace FPS.Systems.UI
             CreateText("WorkshopTitle", topBar.transform, "<b>RUSZNIKARZ</b>  <size=68%><color=#94A3B8>WARSZTAT BRONI</color></size>", 30, TextAlignmentOptions.Left,
                 new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(28f, 0f), new Vector2(440f, 60f));
 
-            // Zakładki broni (Pałka / Pistolet / Karabin)
-            CreateWeaponTab(topBar.transform, GunsmithWeaponId.Bat, "PAŁKA", new Vector2(-180f, 0f));
-            CreateWeaponTab(topBar.transform, GunsmithWeaponId.Pistol, "PISTOLET", new Vector2(0f, 0f));
-            CreateWeaponTab(topBar.transform, GunsmithWeaponId.Rifle, "KARABIN", new Vector2(180f, 0f));
+            // Zakładki broni (Pałka / Katana / Pistolet / Karabin)
+            CreateWeaponTab(topBar.transform, GunsmithWeaponId.Bat, "PAŁKA", new Vector2(-235f, 0f));
+            CreateWeaponTab(topBar.transform, GunsmithWeaponId.Katana, "KATANA", new Vector2(-78f, 0f));
+            CreateWeaponTab(topBar.transform, GunsmithWeaponId.Pistol, "PISTOLET", new Vector2(78f, 0f));
+            CreateWeaponTab(topBar.transform, GunsmithWeaponId.Rifle, "KARABIN", new Vector2(235f, 0f));
 
             // Licznik Punktów Umiejętności
             _skillPointsLabel = CreateText("SkillPointsLabel", topBar.transform, "PKT UMIEJĘTNOŚCI: 0", 20, TextAlignmentOptions.Right,
@@ -229,6 +233,18 @@ namespace FPS.Systems.UI
             _weaponTitleLabel = CreateText("WeaponTitle", previewFrame.transform, "PAŁKA", 24, TextAlignmentOptions.Left,
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(18f, -14f), new Vector2(360f, 40f));
             _weaponTitleLabel.color = new Color(1f, 0.88f, 0.45f);
+
+            // Przycisk wyboru broni początkowej w prawym górnym rogu podglądu 3D
+            _setStartingWeaponButton = CreateStyledButton("SetStartingWeaponBtn", previewFrame.transform, "USTAW JAKO STARTOWĄ",
+                new Color(0.18f, 0.42f, 0.68f, 1f),
+                new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-14f, -12f), new Vector2(246f, 40f));
+            _setStartingWeaponLabel = _setStartingWeaponButton.GetComponentInChildren<TMP_Text>(true);
+            _setStartingWeaponButton.onClick.AddListener(() =>
+            {
+                GunsmithProgression.SetStartingWeapon(_selectedWeapon);
+                PlaySound(attachClip);
+                RefreshAll();
+            });
 
             TMP_Text hint = CreateText("RotateHint", previewFrame.transform, "Przeciągnij LPM, aby obrócić model 3D", 14, TextAlignmentOptions.Right,
                 new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-16f, 12f), new Vector2(340f, 28f));
@@ -279,7 +295,7 @@ namespace FPS.Systems.UI
         private void CreateWeaponTab(Transform parent, GunsmithWeaponId weaponId, string label, Vector2 anchoredPos)
         {
             Button btn = CreateStyledButton("Tab_" + weaponId, parent, label, new Color(0.15f, 0.19f, 0.25f, 1f),
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), anchoredPos, new Vector2(164f, 48f));
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), anchoredPos, new Vector2(148f, 48f));
             btn.onClick.AddListener(() => SelectWeapon(weaponId));
             _weaponTabButtons[weaponId] = btn;
         }
@@ -316,7 +332,8 @@ namespace FPS.Systems.UI
                 return;
 
             GameObject prefab = weaponId == GunsmithWeaponId.Bat ? batPreviewPrefab
-                : (weaponId == GunsmithWeaponId.Pistol ? pistolPreviewPrefab : riflePreviewPrefab);
+                : (weaponId == GunsmithWeaponId.Katana ? katanaPreviewPrefab
+                : (weaponId == GunsmithWeaponId.Pistol ? pistolPreviewPrefab : riflePreviewPrefab));
 
             if (prefab == null)
                 return;
@@ -324,11 +341,11 @@ namespace FPS.Systems.UI
             _previewWeaponObj = Instantiate(prefab, _previewPivot);
             _previewWeaponObj.name = "PreviewWeapon_" + weaponId;
 
-            if (weaponId == GunsmithWeaponId.Bat)
+            if (weaponId == GunsmithWeaponId.Bat || weaponId == GunsmithWeaponId.Katana)
             {
                 _previewWeaponObj.transform.localPosition = new Vector3(0f, -0.26f, 0f);
                 _previewWeaponObj.transform.localRotation = Quaternion.Euler(0f, 35f, -35f);
-                _previewWeaponObj.transform.localScale = Vector3.one * 0.85f;
+                _previewWeaponObj.transform.localScale = Vector3.one * (weaponId == GunsmithWeaponId.Katana ? 0.78f : 0.85f);
             }
             else if (weaponId == GunsmithWeaponId.Pistol)
             {
@@ -365,7 +382,18 @@ namespace FPS.Systems.UI
             if (_weaponTitleLabel != null)
             {
                 _weaponTitleLabel.text = _selectedWeapon == GunsmithWeaponId.Bat ? "PAŁKA (WALKA WRĘCZ)"
-                    : (_selectedWeapon == GunsmithWeaponId.Pistol ? "PISTOLET" : "KARABIN SZTURMOWY");
+                    : (_selectedWeapon == GunsmithWeaponId.Katana ? "KATANA (BROŃ BIAŁA)"
+                    : (_selectedWeapon == GunsmithWeaponId.Pistol ? "PISTOLET" : "KARABIN SZTURMOWY"));
+            }
+
+            if (_setStartingWeaponButton != null)
+            {
+                bool isStart = GunsmithProgression.StartingWeapon == _selectedWeapon;
+                Image sbImg = _setStartingWeaponButton.GetComponent<Image>();
+                if (sbImg != null)
+                    sbImg.color = isStart ? new Color(0.16f, 0.56f, 0.30f, 1f) : new Color(0.18f, 0.42f, 0.68f, 1f);
+                if (_setStartingWeaponLabel != null)
+                    _setStartingWeaponLabel.text = isStart ? "<b>✓ BROŃ POCZĄTKOWA</b>" : "<b>USTAW JAKO STARTOWĄ</b>";
             }
 
             foreach (var kv in _weaponTabButtons)
@@ -496,7 +524,7 @@ namespace FPS.Systems.UI
             GunsmithWeaponComputedStats current = GunsmithProgression.ComputeWeaponStats(_selectedWeapon, null, includeSkillTree: true);
             GunsmithWeaponComputedStats preview = GunsmithProgression.ComputeWeaponStats(_selectedWeapon, _hoveredAttachmentId, includeSkillTree: true);
 
-            if (_selectedWeapon == GunsmithWeaponId.Bat)
+            if (_selectedWeapon == GunsmithWeaponId.Bat || _selectedWeapon == GunsmithWeaponId.Katana)
             {
                 string dmgLine = FormatStatLine("Obrażenia", current.damage, preview.damage, "0", higherIsBetter: true);
                 string spdLine = FormatStatLine("Szybkość zamachu", current.attackSpeedOrFireRate, preview.attackSpeedOrFireRate, "0.00", higherIsBetter: true, suffix: " /s");

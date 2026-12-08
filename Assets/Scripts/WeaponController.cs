@@ -1050,20 +1050,26 @@ public class WeaponController : MonoBehaviour
         _baseSpreadAngle = spreadAngle;
     }
 
+    private bool IsUsingKatana => hotbarController != null && hotbarController.IsKatanaSelected;
+
     private void ApplyGunsmithBatBonusesOnce()
     {
         if (_gunsmithMeleeApplied)
             return;
 
         _gunsmithMeleeApplied = true;
-        GunsmithWeaponComputedStats batStats = GunsmithProgression.ComputeWeaponStats(GunsmithWeaponId.Bat);
-        float dmgBonus = (batStats.damage - 32f) + PlayerProgression.GetMeleeDamageSkillBonus();
-        float speedMult = Mathf.Max(0.5f, (batStats.attackSpeedOrFireRate / 1.82f) * PlayerProgression.GetMeleeSpeedSkillMultiplier());
+        GunsmithWeaponId meleeId = IsUsingKatana ? GunsmithWeaponId.Katana : GunsmithWeaponId.Bat;
+        GunsmithWeaponComputedStats meleeStats = GunsmithProgression.ComputeWeaponStats(meleeId);
+        float baseDmgRef = 32f;
+        float dmgBonus = (meleeStats.damage - baseDmgRef) + PlayerProgression.GetMeleeDamageSkillBonus();
+        float speedMult = Mathf.Max(0.5f, (meleeStats.attackSpeedOrFireRate / 1.82f) * PlayerProgression.GetMeleeSpeedSkillMultiplier());
 
         meleeDamage += dmgBonus;
-        meleeSwingCooldown = Mathf.Max(0.22f, meleeSwingCooldown / speedMult);
-        meleeKnockback *= batStats.knockbackMultiplier;
-        meleeStunChance = Mathf.Clamp01(meleeStunChance + batStats.meleeStunBonus);
+        if (IsUsingKatana)
+            meleeRange += 0.35f;
+        meleeSwingCooldown = Mathf.Max(0.20f, meleeSwingCooldown / speedMult);
+        meleeKnockback *= meleeStats.knockbackMultiplier;
+        meleeStunChance = Mathf.Clamp01(meleeStunChance + meleeStats.meleeStunBonus);
     }
 
     private void PerformMeleeSwing()
@@ -1131,12 +1137,26 @@ public class WeaponController : MonoBehaviour
             weaponAudioSource.PlayOneShot(hitClip, 0.86f);
         }
 
+        bool katanaActive = IsUsingKatana;
+        bool allowMeleeBlood = katanaActive || GunsmithProgression.HasSharpBatAttachment();
+        bool allowMeleeDismember = katanaActive;
+        bool isBluntBat = !katanaActive;
+
         for (int i = 0; i < hitCount; i++)
         {
             ZombieEnemy zombie = candidates[i];
             Vector3 meleeHitPos = zombie.transform.position + Vector3.up * 1.15f;
             Vector3 meleeDir = (meleeHitPos - origin.position).normalized;
-            bool killed = zombie.TakeDamage(meleeDamage, meleeHitPos, meleeDir, isHeadshot: false, isMelee: true);
+            bool killed = zombie.TakeDamage(
+                meleeDamage,
+                meleeHitPos,
+                meleeDir,
+                isHeadshot: false,
+                isMelee: true,
+                allowBlood: allowMeleeBlood,
+                allowDismemberment: allowMeleeDismember,
+                isBluntImpact: isBluntBat
+            );
             DamageNumberPopup.Spawn(zombie.transform.position + Vector3.up * 1.5f, meleeDamage, meleeDamageColor, 1.1f);
             HitmarkerUI.ShowHit(isHeadshot: false, isKill: killed);
 

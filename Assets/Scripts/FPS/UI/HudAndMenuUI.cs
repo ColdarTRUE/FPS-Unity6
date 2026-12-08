@@ -506,7 +506,10 @@ namespace FPS.Systems.UI
             if (activeWeapon != null && !activeWeapon.usesAmmo)
             {
                 if (activeWeapon.slotType == HotbarSlotType.MeleeWeapon)
-                    ammoStatusText.text = $"{activeWeapon.displayName.ToUpperInvariant()}\n<size=65%>Walka wręcz (LPM)</size>";
+                {
+                    string meleeLabel = (hotbarController != null && hotbarController.IsKatanaSelected) ? "KATANA" : activeWeapon.displayName.ToUpperInvariant();
+                    ammoStatusText.text = $"{meleeLabel}\n<size=65%>Walka wręcz (LPM)</size>";
+                }
                 else
                     ammoStatusText.text = activeWeapon.displayName.ToUpperInvariant();
                 ammoStatusText.color = Color.white;
@@ -656,7 +659,8 @@ namespace FPS.Systems.UI
                 if (isUnlocked)
                 {
                     bool isActive = i == hotbarController.ActiveSlotIndex;
-                    slotUI.Bind(i, slotData, isActive, true);
+                    string nameOverride = (i == (int)HotbarSlotType.MeleeWeapon && hotbarController.IsKatanaSelected) ? "Katana" : null;
+                    slotUI.Bind(i, slotData, isActive, true, nameOverride);
                 }
             }
 

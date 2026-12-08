@@ -280,15 +280,20 @@ namespace FPS.Systems
             _fppStageRoot.transform.localPosition = Vector3.zero;
             _fppStageRoot.transform.localRotation = Quaternion.identity;
 
-            // 1. Model apteczki z wiekiem i rolką bandaża
+            // 1. Model zamkniętej apteczki z wiekiem i rolką bandaża (jednolita skala 1:1:1 dopasowana do kadru 16:9)
             _fppMedkitObj = CreateMedkitVisual(medkitModelPrefab, _fppStageRoot.transform, castShadows: false);
             _fppMedkitObj.name = "FPP_Medkit_Case";
-            _fppMedkitObj.transform.localPosition = new Vector3(-0.08f, -0.36f, 0.36f);
-            _fppMedkitObj.transform.localRotation = Quaternion.Euler(26f, 165f, 8f);
-            _fppMedkitObj.transform.localScale = Vector3.one * 1.15f;
+            _fppMedkitObj.transform.localPosition = new Vector3(-0.06f, -0.34f, 0.44f);
+            _fppMedkitObj.transform.localRotation = Quaternion.Euler(22f, 168f, 6f);
+            _fppMedkitObj.transform.localScale = Vector3.one;
 
-            _fppLidPivot = FindChildByName(_fppMedkitObj.transform, "Medkit_LidPivot");
-            if (_fppLidPivot != null) _fppLidBaseRot = _fppLidPivot.localRotation;
+            _fppLidPivot = FindChildByName(_fppMedkitObj.transform, "Medkit_Lid")
+                ?? FindChildByName(_fppMedkitObj.transform, "Medkit_LidPivot");
+            if (_fppLidPivot != null)
+            {
+                _fppLidBaseRot = _fppLidPivot.localRotation;
+                _fppLidPivot.localRotation = _fppLidBaseRot;
+            }
 
             _fppBandageObj = FindChildByName(_fppMedkitObj.transform, "Medkit_BandageRoll");
 
@@ -322,10 +327,14 @@ namespace FPS.Systems
 
         private void AnimateFppSequence(float t)
         {
-            Vector3 caseLowPos = new Vector3(-0.08f, -0.36f, 0.36f);
-            Vector3 caseReadyPos = new Vector3(-0.04f, -0.09f, 0.42f);
-            Quaternion caseLowRot = Quaternion.Euler(26f, 165f, 8f);
-            Quaternion caseReadyRot = Quaternion.Euler(18f, 174f, -4f);
+            // Kadrowanie dopasowane do proporcji 16:9 (bez przycinania i rozciągania)
+            float aspect = Camera.main != null ? Camera.main.aspect : (16f / 9f);
+            float xFit = Mathf.Clamp(aspect / (16f / 9f), 0.88f, 1.12f);
+
+            Vector3 caseLowPos = new Vector3(-0.06f * xFit, -0.34f, 0.44f);
+            Vector3 caseReadyPos = new Vector3(-0.03f * xFit, -0.09f, 0.46f);
+            Quaternion caseLowRot = Quaternion.Euler(22f, 168f, 6f);
+            Quaternion caseReadyRot = Quaternion.Euler(16f, 174f, -3f);
 
             // Faza 2 (0.12 - 0.30): Podniesienie apteczki i otwarcie wieka
             if (t < 0.30f)

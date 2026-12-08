@@ -32,9 +32,12 @@ namespace FPS.Systems
 
         private void Awake()
         {
-            _lidPivot = FindChildByName(transform, "Crate_LidPivot");
+            _lidPivot = FindChildByName(transform, "Crate_Lid") ?? FindChildByName(transform, "Crate_LidPivot");
             if (_lidPivot != null)
+            {
                 _lidClosedRot = _lidPivot.localRotation;
+                _lidPivot.localRotation = _lidClosedRot;
+            }
         }
 
         public string GetPromptText()

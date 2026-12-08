@@ -26,6 +26,7 @@ namespace FPS.Systems
 
         [Header("Modele broni TPP do prawej dłoni (widoczne w cieniu i TPP)")]
         [SerializeField] private GameObject tppBatPrefab;
+        public GameObject tppKatanaPrefab;
         [SerializeField] private GameObject tppPistolPrefab;
         [SerializeField] private GameObject tppRiflePrefab;
 
@@ -301,7 +302,8 @@ namespace FPS.Systems
             switch (slotType)
             {
                 case HotbarSlotType.MeleeWeapon:
-                    prefab = tppBatPrefab;
+                    bool useKatana = hotbarController != null && hotbarController.IsKatanaSelected && tppKatanaPrefab != null;
+                    prefab = useKatana ? tppKatanaPrefab : tppBatPrefab;
                     localOffset = Vector3.zero;
                     localEuler = new Vector3(16f, 0f, 0f);
                     break;
@@ -331,9 +333,12 @@ namespace FPS.Systems
             // Stosujemy zamontowane u Rusznikarza dodatki 3D również na modelu TPS i cieniu gracza
             WeaponAttachmentVisuals tppAtt = _currentTppWeaponObj.GetComponent<WeaponAttachmentVisuals>();
             if (tppAtt == null) tppAtt = _currentTppWeaponObj.AddComponent<WeaponAttachmentVisuals>();
+            bool isKatanaMelee = slotType == HotbarSlotType.MeleeWeapon && hotbarController != null && hotbarController.IsKatanaSelected && tppKatanaPrefab != null;
             tppAtt.weaponId = slotType == HotbarSlotType.PrimaryWeapon
                 ? GunsmithWeaponId.Rifle
-                : (slotType == HotbarSlotType.SecondaryWeapon ? GunsmithWeaponId.Pistol : GunsmithWeaponId.Bat);
+                : (slotType == HotbarSlotType.SecondaryWeapon
+                    ? GunsmithWeaponId.Pistol
+                    : (isKatanaMelee ? GunsmithWeaponId.Katana : GunsmithWeaponId.Bat));
             tppAtt.ApplyFromProgression();
 
             foreach (Collider col in _currentTppWeaponObj.GetComponentsInChildren<Collider>(true))
@@ -706,8 +711,13 @@ namespace FPS.Systems
                 _tppMedkitObj.transform.localScale = Vector3.one * 0.95f;
                 ApplyShadowMode(_tppMedkitObj);
 
-                _tppMedkitLidPivot = PlayerMedkitController.FindChildByName(_tppMedkitObj.transform, "Medkit_LidPivot");
-                if (_tppMedkitLidPivot != null) _tppMedkitLidBaseRot = _tppMedkitLidPivot.localRotation;
+                _tppMedkitLidPivot = PlayerMedkitController.FindChildByName(_tppMedkitObj.transform, "Medkit_Lid")
+                    ?? PlayerMedkitController.FindChildByName(_tppMedkitObj.transform, "Medkit_LidPivot");
+                if (_tppMedkitLidPivot != null)
+                {
+                    _tppMedkitLidBaseRot = _tppMedkitLidPivot.localRotation;
+                    _tppMedkitLidPivot.localRotation = _tppMedkitLidBaseRot;
+                }
 
                 _tppBandageRoll = PlayerMedkitController.FindChildByName(_tppMedkitObj.transform, "Medkit_BandageRoll");
             }

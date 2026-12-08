@@ -12,7 +12,7 @@ namespace FPS.Systems
     public class ZombieImpactAndGore : MonoBehaviour
     {
         [Header("Wgniecenia mesha")]
-        [SerializeField] private float maxCumulativeDent = 0.055f;
+        [SerializeField] private float maxCumulativeDent = 0.085f;
 
         [Header("Odrywanie kończyn")]
         [SerializeField] private float detachedLimbLifetime = 6.0f;
@@ -169,20 +169,39 @@ namespace FPS.Systems
             }
         }
 
-        public void OnZombieHit(Vector3 hitPoint, Vector3 hitDirection, bool isHeadshot, bool isMelee, bool isKill)
+        public void OnZombieHit(
+            Vector3 hitPoint,
+            Vector3 hitDirection,
+            bool isHeadshot,
+            bool isMelee,
+            bool isKill,
+            bool allowBlood = true,
+            bool allowDismemberment = true,
+            bool isBluntImpact = false)
         {
             Vector3 dir = hitDirection.sqrMagnitude > 0.001f ? hitDirection.normalized : transform.forward;
 
-            // 1. Krew (bryzg cząsteczkowy + plama ściśle przylegająca do podłoża lub ściany — zero lewitowania)
-            SpawnBloodSpray(hitPoint, dir, isMelee || isHeadshot ? 16 : 10);
-            SpawnBloodSurfaceDecal(hitPoint, dir);
+            // 1. Krew (wyłączona dla gołej pałki — aktywna tylko dla broni palnej, katany lub pałki z kolcami/kolczugą)
+            if (allowBlood)
+            {
+                SpawnBloodSpray(hitPoint, dir, isMelee || isHeadshot ? 16 : 10);
+                SpawnBloodSurfaceDecal(hitPoint, dir);
+            }
 
-            // 2. Lekkie wgniecenie mesha w miejscu trafienia (pałka i broń palna)
-            float dentRadius = isMelee ? 0.30f : 0.20f;
-            float dentStrength = isMelee ? 0.032f : 0.020f;
+            // 2. Wgniecenie mesha i efekt uderzenia tępego (dla pałki wyraźniejsze wgniecenie + ślad stłuczenia na trafionej części)
+            float dentRadius = isBluntImpact ? 0.38f : (isMelee ? 0.28f : 0.20f);
+            float dentStrength = isBluntImpact ? 0.055f : (isMelee ? 0.030f : 0.020f);
             ApplyMeshDent(hitPoint, dir, dentRadius, dentStrength);
 
-            // 3. Odrywanie kończyn przy mocnym ciosie, headshocie lub dobiciu
+            if (isBluntImpact)
+            {
+                SpawnBluntDentVisual(hitPoint, dir);
+            }
+
+            // 3. Odrywanie kończyn (wyłączone całkowicie dla pałki)
+            if (!allowDismemberment)
+                return;
+
             if (isKill)
             {
                 if (isHeadshot)
@@ -197,6 +216,64 @@ namespace FPS.Systems
             else if (isMelee && Random.value < 0.28f)
             {
                 TryDetachNearestLimb(hitPoint, dir, 4.4f, allowHead: false, allowLegs: false);
+            }
+        }
+
+        private void SpawnBluntDentVisual(Vector3 worldHitPoint, Vector3 worldHitDir)
+        {
+            Transform closestLimb = transform;
+            float bestDist = float.MaxValue;
+            foreach (Renderer r in GetComponentsInChildren<Renderer>())
+            {
+                if (r == null || r.gameObject.name.StartsWith("BluntDent_"))
+                    continue;
+                float d = Vector3.Distance(r.bounds.center, worldHitPoint);
+                if (d < bestDist)
+                {
+                    bestDist = d;
+                    closestLimb = r.transform;
+                }
+            }
+
+            // Delikatne miejscowe wgniecenie skali (tępe uderzenie) + ciemna nakładka stłuczenia przylegająca do trafionego segmentu
+            if (closestLimb != null && closestLimb != transform)
+            {
+                Vector3 localScale = closestLimb.localScale;
+                closestLimb.localScale = new Vector3(
+                    Mathf.Max(0.76f, localScale.x * 0.94f),
+                    localScale.y,
+                    Mathf.Max(0.76f, localScale.z * 0.92f)
+                );
+            }
+
+            // Limit maks. 4 nakładek wgnieceń na jednym zombie
+            int existingDents = 0;
+            foreach (Transform t in GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == "BluntDent_Mark") existingDents++;
+            }
+            if (existingDents >= 4)
+                return;
+
+            GameObject mark = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            mark.name = "BluntDent_Mark";
+            Destroy(mark.GetComponent<Collider>());
+            mark.transform.SetParent(closestLimb, true);
+            mark.transform.position = worldHitPoint - worldHitDir * 0.015f;
+            mark.transform.rotation = Quaternion.LookRotation(-worldHitDir);
+            mark.transform.localScale = new Vector3(0.14f, 0.14f, 0.035f);
+
+            Renderer mr = mark.GetComponent<Renderer>();
+            if (mr != null)
+            {
+                Shader urpLit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Universal Render Pipeline/Simple Lit");
+                if (urpLit != null)
+                {
+                    Material mat = new Material(urpLit);
+                    mat.color = new Color(0.14f, 0.16f, 0.11f, 1f);
+                    mr.sharedMaterial = mat;
+                }
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
         }
 

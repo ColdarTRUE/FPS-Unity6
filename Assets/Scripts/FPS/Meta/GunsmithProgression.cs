@@ -9,7 +9,8 @@ namespace FPS.Systems
     {
         Bat = 0,
         Pistol = 1,
-        Rifle = 2
+        Rifle = 2,
+        Katana = 3
     }
 
     public enum AttachmentSlotType
@@ -18,7 +19,9 @@ namespace FPS.Systems
         BatGrip = 1,
         Muzzle = 2,
         Magazine = 3,
-        Optic = 4
+        Optic = 4,
+        KatanaBlade = 5,
+        KatanaGrip = 6
     }
 
     [Serializable]
@@ -82,7 +85,32 @@ namespace FPS.Systems
         }
 
         private const string FallbackPrefsKey = "FPS_Gunsmith_SaveJson_v1";
+        private const string StartingWeaponPrefsKey = "FPS_Gunsmith_StartingWeapon_v1";
         private static string SaveFilePath => Path.Combine(Application.persistentDataPath, "gunsmith_loadout.json");
+
+        public static GunsmithWeaponId StartingWeapon
+        {
+            get
+            {
+                int val = PlayerPrefs.GetInt(StartingWeaponPrefsKey, (int)GunsmithWeaponId.Bat);
+                if (val < 0 || val > (int)GunsmithWeaponId.Katana)
+                    return GunsmithWeaponId.Bat;
+                return (GunsmithWeaponId)val;
+            }
+        }
+
+        public static void SetStartingWeapon(GunsmithWeaponId weapon)
+        {
+            PlayerPrefs.SetInt(StartingWeaponPrefsKey, (int)weapon);
+            PlayerPrefs.Save();
+            OnGunsmithChanged?.Invoke();
+        }
+
+        public static bool HasSharpBatAttachment()
+        {
+            string headId = GetEquippedAttachmentId(GunsmithWeaponId.Bat, AttachmentSlotType.BatHead);
+            return headId == "bat_head_spikes" || headId == "bat_head_barbed";
+        }
 
         private static readonly List<GunsmithAttachmentDef> s_catalog = new List<GunsmithAttachmentDef>();
         private static readonly HashSet<string> s_unlocked = new HashSet<string>();
@@ -267,12 +295,53 @@ namespace FPS.Systems
                 displayName = "Luneta 2x/4x", shortBonusText = "+12 DMG  |  -35% rozrzutu  |  -15% odrzutu",
                 skillPointCost = 3, damageBonus = 12f, spreadBonusPct = -35f, recoilBonusPct = -15f
             });
+
+            // ==================== KATANA ====================
+            s_catalog.Add(new GunsmithAttachmentDef
+            {
+                id = "katana_blade_none", weapon = GunsmithWeaponId.Katana, slot = AttachmentSlotType.KatanaBlade,
+                displayName = "Klasyczna stal (baza)", shortBonusText = "Ostre, wyważone ostrze katany",
+                skillPointCost = 0, isDefaultBase = true
+            });
+            s_catalog.Add(new GunsmithAttachmentDef
+            {
+                id = "katana_blade_serrated", weapon = GunsmithWeaponId.Katana, slot = AttachmentSlotType.KatanaBlade,
+                displayName = "Ząbkowany grzbiet", shortBonusText = "+10 DMG  |  +25% odrzutu",
+                skillPointCost = 2, damageBonus = 10f, knockbackBonusPct = 25f
+            });
+            s_catalog.Add(new GunsmithAttachmentDef
+            {
+                id = "katana_blade_crimson", weapon = GunsmithWeaponId.Katana, slot = AttachmentSlotType.KatanaBlade,
+                displayName = "Hartowane szkarłatne ostrze", shortBonusText = "+16 DMG  |  +12% ogłuszenia",
+                skillPointCost = 3, damageBonus = 16f, meleeStunBonus = 0.12f
+            });
+
+            s_catalog.Add(new GunsmithAttachmentDef
+            {
+                id = "katana_grip_none", weapon = GunsmithWeaponId.Katana, slot = AttachmentSlotType.KatanaGrip,
+                displayName = "Standardowa tsuka (baza)", shortBonusText = "Klasyczna rękojeść",
+                skillPointCost = 0, isDefaultBase = true
+            });
+            s_catalog.Add(new GunsmithAttachmentDef
+            {
+                id = "katana_grip_silk", weapon = GunsmithWeaponId.Katana, slot = AttachmentSlotType.KatanaGrip,
+                displayName = "Jedwabny oplot tsuka", shortBonusText = "+16% szybkości cięcia",
+                skillPointCost = 1, attackSpeedBonusPct = 16f
+            });
+            s_catalog.Add(new GunsmithAttachmentDef
+            {
+                id = "katana_grip_carbon", weapon = GunsmithWeaponId.Katana, slot = AttachmentSlotType.KatanaGrip,
+                displayName = "Karbonowy chwyt taktyczny", shortBonusText = "+26% szybkości cięcia  |  +6 DMG",
+                skillPointCost = 2, attackSpeedBonusPct = 26f, damageBonus = 6f
+            });
         }
 
         public static AttachmentSlotType[] GetSlotsForWeapon(GunsmithWeaponId weapon)
         {
             if (weapon == GunsmithWeaponId.Bat)
                 return new[] { AttachmentSlotType.BatHead, AttachmentSlotType.BatGrip };
+            if (weapon == GunsmithWeaponId.Katana)
+                return new[] { AttachmentSlotType.KatanaBlade, AttachmentSlotType.KatanaGrip };
 
             return new[] { AttachmentSlotType.Muzzle, AttachmentSlotType.Magazine, AttachmentSlotType.Optic };
         }
@@ -281,12 +350,14 @@ namespace FPS.Systems
         {
             switch (slot)
             {
-                case AttachmentSlotType.BatHead:  return "GŁOWICA / OBUCH";
-                case AttachmentSlotType.BatGrip:  return "UCHWYT";
-                case AttachmentSlotType.Muzzle:   return "LUFA / WYLOT";
-                case AttachmentSlotType.Magazine: return "MAGAZYNEK";
-                case AttachmentSlotType.Optic:    return "CELOWNIK";
-                default:                          return slot.ToString();
+                case AttachmentSlotType.BatHead:     return "GŁOWICA / OBUCH";
+                case AttachmentSlotType.BatGrip:     return "UCHWYT";
+                case AttachmentSlotType.KatanaBlade: return "OSTRZE";
+                case AttachmentSlotType.KatanaGrip:  return "RĘKOJEŚĆ (TSUKA)";
+                case AttachmentSlotType.Muzzle:      return "LUFA / WYLOT";
+                case AttachmentSlotType.Magazine:    return "MAGAZYNEK";
+                case AttachmentSlotType.Optic:       return "CELOWNIK";
+                default:                             return slot.ToString();
             }
         }
 
@@ -426,7 +497,7 @@ namespace FPS.Systems
 
             if (includeSkillTree)
             {
-                if (weapon == GunsmithWeaponId.Bat)
+                if (weapon == GunsmithWeaponId.Bat || weapon == GunsmithWeaponId.Katana)
                 {
                     stats.damage += PlayerProgression.GetMeleeDamageSkillBonus() + PlayerProgression.GetInfinityMeleeDamageBonus();
                     stats.attackSpeedOrFireRate *= PlayerProgression.GetMeleeSpeedSkillMultiplier();
@@ -470,6 +541,20 @@ namespace FPS.Systems
                         baseSpreadDegrees = 0f,
                         effectiveSpreadDegrees = 0f,
                         knockbackMultiplier = 1f
+                    };
+
+                case GunsmithWeaponId.Katana:
+                    return new GunsmithWeaponComputedStats
+                    {
+                        damage = 38f,
+                        attackSpeedOrFireRate = 2.05f,
+                        magazineCapacity = 0,
+                        reloadTime = 0f,
+                        recoilMultiplier = 1f,
+                        spreadMultiplier = 1f,
+                        baseSpreadDegrees = 0f,
+                        effectiveSpreadDegrees = 0f,
+                        knockbackMultiplier = 0.78f
                     };
 
                 case GunsmithWeaponId.Pistol:
@@ -614,6 +699,7 @@ namespace FPS.Systems
             }
 
             PlayerPrefs.DeleteKey(FallbackPrefsKey);
+            PlayerPrefs.DeleteKey(StartingWeaponPrefsKey);
             PlayerPrefs.Save();
 
             try

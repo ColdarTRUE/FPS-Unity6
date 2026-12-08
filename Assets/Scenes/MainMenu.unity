@@ -2973,6 +2973,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FPS.Systems.UI.GunsmithWorkshopUI
   batPreviewPrefab: {fileID: 919132149155446097, guid: c57b7c4ecaea3c34b9f9095ade03b0ba, type: 3}
+  katanaPreviewPrefab: {fileID: 919132149155446097, guid: d54a411c3299b8e42a61fc594f9ff1ea, type: 3}
   pistolPreviewPrefab: {fileID: 919132149155446097, guid: fcf13f185ad44014faf900861f251862, type: 3}
   riflePreviewPrefab: {fileID: 919132149155446097, guid: 52b0ed483ac26e345940c5413eec6364, type: 3}
   attachClip: {fileID: 8300000, guid: 1ceacd385ffb6ba489bde048f0de82a8, type: 3}

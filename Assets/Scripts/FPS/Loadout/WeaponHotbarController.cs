@@ -25,6 +25,8 @@ namespace FPS.Systems
         [SerializeField] private Transform weaponHolder;
         [Tooltip("Opcjonalny prefab dłoni / przedramienia FPP podpinany automatycznie do aktywnej broni i pałki.")]
         [SerializeField] private GameObject fppArmPrefab;
+        [Tooltip("Model FPP Katany (Weapon_Katana.fbx) używany gdy gracz wybierze Katanę jako broń początkową.")]
+        public GameObject katanaViewModelPrefab;
 
         [Header("Referencje (auto-wyszukiwane jeśli puste)")]
         [SerializeField] private PlayerStats playerStats;
@@ -43,6 +45,7 @@ namespace FPS.Systems
         public bool IsRifleUnlocked => IsSlotUnlocked((int)HotbarSlotType.PrimaryWeapon);
         public bool IsPistolUnlocked => IsSlotUnlocked((int)HotbarSlotType.SecondaryWeapon);
         public bool HasAnyFirearmUnlocked => IsRifleUnlocked || IsPistolUnlocked;
+        public bool IsKatanaSelected => GunsmithProgression.StartingWeapon == GunsmithWeaponId.Katana;
 
         public event Action<int, WeaponSlotData> OnActiveSlotChanged;
         public event Action<int> OnSlotUnlocked;
@@ -63,16 +66,49 @@ namespace FPS.Systems
                 _unlockedSlots[i] = slots[i] != null && slots[i].unlockedByDefault;
             }
 
-            // Gwarantujemy, że slot startowy (domyślnie pistolet na slocie 2) jest odblokowany
+            // Gwarantujemy, że slot broni białej (slot 3) jest zawsze dostępny,
+            // oraz stosujemy wybór broni początkowej z Rusznikarza (Pałka / Katana / Pistolet / Karabin)
             if (startingSlotIndex >= 0 && startingSlotIndex < HotbarSize && slots[startingSlotIndex] != null)
             {
                 _unlockedSlots[startingSlotIndex] = true;
+            }
+
+            GunsmithWeaponId startWep = GunsmithProgression.StartingWeapon;
+            if (startWep == GunsmithWeaponId.Pistol)
+            {
+                int pistolIdx = (int)HotbarSlotType.SecondaryWeapon;
+                if (slots[pistolIdx] != null) _unlockedSlots[pistolIdx] = true;
+            }
+            else if (startWep == GunsmithWeaponId.Rifle)
+            {
+                int rifleIdx = (int)HotbarSlotType.PrimaryWeapon;
+                if (slots[rifleIdx] != null) _unlockedSlots[rifleIdx] = true;
             }
         }
 
         private void Start()
         {
-            int initialSlot = IsSlotUnlocked(startingSlotIndex) ? startingSlotIndex : FindFirstUnlockedSlot();
+            GunsmithWeaponId startWep = GunsmithProgression.StartingWeapon;
+            int initialSlot = startingSlotIndex;
+            AmmoPool ammoPool = FindAnyObjectByType<AmmoPool>();
+
+            if (startWep == GunsmithWeaponId.Pistol && IsSlotUnlocked((int)HotbarSlotType.SecondaryWeapon))
+            {
+                initialSlot = (int)HotbarSlotType.SecondaryWeapon;
+                if (ammoPool != null && ammoPool.GetAmmo(AmmoType.Pistol) < 21)
+                    ammoPool.AddAmmo(AmmoType.Pistol, 21 - ammoPool.GetAmmo(AmmoType.Pistol));
+            }
+            else if (startWep == GunsmithWeaponId.Rifle && IsSlotUnlocked((int)HotbarSlotType.PrimaryWeapon))
+            {
+                initialSlot = (int)HotbarSlotType.PrimaryWeapon;
+                if (ammoPool != null && ammoPool.GetAmmo(AmmoType.Rifle) < 60)
+                    ammoPool.AddAmmo(AmmoType.Rifle, 60 - ammoPool.GetAmmo(AmmoType.Rifle));
+            }
+            else if (!IsSlotUnlocked(initialSlot))
+            {
+                initialSlot = FindFirstUnlockedSlot();
+            }
+
             if (initialSlot >= 0)
             {
                 SelectSlot(initialSlot);
@@ -198,9 +234,14 @@ namespace FPS.Systems
             }
             CurrentMuzzlePoint = null;
 
-            if (data != null && data.viewModelPrefab != null && weaponHolder != null)
+            GameObject prefabToSpawn = data != null ? data.viewModelPrefab : null;
+            bool spawnKatana = data != null && data.slotType == HotbarSlotType.MeleeWeapon && IsKatanaSelected && katanaViewModelPrefab != null;
+            if (spawnKatana)
+                prefabToSpawn = katanaViewModelPrefab;
+
+            if (data != null && prefabToSpawn != null && weaponHolder != null)
             {
-                _currentViewModel = Instantiate(data.viewModelPrefab, weaponHolder);
+                _currentViewModel = Instantiate(prefabToSpawn, weaponHolder);
                 _currentViewModel.transform.localPosition = Vector3.zero;
                 _currentViewModel.transform.localRotation = Quaternion.identity;
 
@@ -209,7 +250,9 @@ namespace FPS.Systems
                 if (attVis == null) attVis = _currentViewModel.AddComponent<WeaponAttachmentVisuals>();
                 attVis.weaponId = data.slotType == HotbarSlotType.PrimaryWeapon
                     ? GunsmithWeaponId.Rifle
-                    : (data.slotType == HotbarSlotType.SecondaryWeapon ? GunsmithWeaponId.Pistol : GunsmithWeaponId.Bat);
+                    : (data.slotType == HotbarSlotType.SecondaryWeapon
+                        ? GunsmithWeaponId.Pistol
+                        : (spawnKatana ? GunsmithWeaponId.Katana : GunsmithWeaponId.Bat));
                 attVis.ApplyFromProgression();
 
                 // Podpinamy widoczną dłoń i przedramię FPP zsynchronizowane z ruchem broni/pałki

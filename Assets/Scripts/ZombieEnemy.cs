@@ -319,7 +319,15 @@ public class ZombieEnemy : MonoBehaviour
     /// <summary>
     /// Zadaje obrażenia zombie (wersja z kierunkiem i punktem trafienia dla wgnieceń, krwi i odrywania kończyn).
     /// </summary>
-    public bool TakeDamage(float amount, Vector3 hitPoint, Vector3 hitDirection, bool isHeadshot, bool isMelee)
+    public bool TakeDamage(
+        float amount,
+        Vector3 hitPoint,
+        Vector3 hitDirection,
+        bool isHeadshot,
+        bool isMelee,
+        bool allowBlood = true,
+        bool allowDismemberment = true,
+        bool isBluntImpact = false)
     {
         if (IsDead || amount <= 0f)
             return false;
@@ -328,7 +336,7 @@ public class ZombieEnemy : MonoBehaviour
 
         if (_impactAndGore != null)
         {
-            _impactAndGore.OnZombieHit(hitPoint, hitDirection, isHeadshot, isMelee, willKill);
+            _impactAndGore.OnZombieHit(hitPoint, hitDirection, isHeadshot, isMelee, willKill, allowBlood, allowDismemberment, isBluntImpact);
         }
 
         return TakeDamage(amount);

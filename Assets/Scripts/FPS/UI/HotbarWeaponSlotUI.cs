@@ -22,7 +22,7 @@ namespace FPS.Systems.UI
         [SerializeField] private Color medkitNormalColor = new Color(0.12f, 0.36f, 0.22f, 0.88f);
         [SerializeField] private Color medkitActiveColor = new Color(0.22f, 0.72f, 0.38f, 0.96f);
 
-        public void Bind(int slotIndex, WeaponSlotData data, bool isActive, bool isUnlocked = true)
+        public void Bind(int slotIndex, WeaponSlotData data, bool isActive, bool isUnlocked = true, string displayNameOverride = null)
         {
             if (keyNumberText != null)
             {
@@ -32,12 +32,15 @@ namespace FPS.Systems.UI
 
             if (weaponNameText != null)
             {
-                if (data == null)
+                string label = !string.IsNullOrEmpty(displayNameOverride)
+                    ? displayNameOverride
+                    : (data != null ? data.displayName : "-");
+                if (data == null && string.IsNullOrEmpty(displayNameOverride))
                     weaponNameText.text = "-";
                 else if (!isUnlocked)
-                    weaponNameText.text = $"[{data.displayName}]";
+                    weaponNameText.text = $"[{label}]";
                 else
-                    weaponNameText.text = data.displayName;
+                    weaponNameText.text = label;
 
                 weaponNameText.color = isUnlocked ? Color.white : new Color(0.5f, 0.5f, 0.5f);
             }
