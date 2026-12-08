@@ -322,6 +322,10 @@ namespace FPS.Systems.UI
 
             _built = true;
 
+            // Wyłączamy raycastTarget na dekoracyjnym tle samego skillsSubPanel, aby nie blokował żadnych przycisków
+            Image subBg = GetComponent<Image>();
+            if (subBg != null) subBg.raycastTarget = false;
+
             // Wyłączamy wszelkie stare LayoutGroupy na skillsSubPanel, aby nie ściskały paska sektorów w wąską kolumnę
             foreach (LayoutGroup lg in GetComponents<LayoutGroup>())
                 lg.enabled = false;
@@ -429,6 +433,7 @@ namespace FPS.Systems.UI
 
                 Image rowBg = row.AddComponent<Image>();
                 rowBg.color = new Color(0.07f, 0.09f, 0.13f, 0.88f);
+                rowBg.raycastTarget = false;
                 Outline rowOl = row.AddComponent<Outline>();
                 rowOl.effectColor = new Color(0.32f, 0.62f, 0.90f, 0.26f);
                 rowOl.effectDistance = new Vector2(1.2f, -1.2f);
@@ -545,6 +550,7 @@ namespace FPS.Systems.UI
 
             Image bg = card.AddComponent<Image>();
             bg.color = bgCol;
+            bg.raycastTarget = false;
             Outline ol = card.AddComponent<Outline>();
             ol.effectColor = borderCol;
             ol.effectDistance = new Vector2(1.8f, -1.8f);
@@ -589,6 +595,9 @@ namespace FPS.Systems.UI
             else
                 btnImg.color = new Color(0.19f, 0.21f, 0.26f, 0.88f);
 
+            // Natychmiastowy reset koloru bez animacji przejścia (eliminuje rozbłysk przy zmianie zakładki)
+            btnImg.CrossFadeColor(Color.white, 0f, true, true);
+
             string btnLabel = isJustUpgraded
                 ? "ULEPSZONO!"
                 : (!reqMet ? "ZABLOKOWANE" : (isMax ? "MAKS. POZIOM" : (points >= 1 ? "ULEPSZ (1 PKT)" : "BRAK PKT (1 PKT)")));
@@ -617,14 +626,8 @@ namespace FPS.Systems.UI
         private static void ConfigureCleanButtonColors(Button btn)
         {
             if (btn == null) return;
-            ColorBlock cb = btn.colors;
-            cb.normalColor = Color.white;
-            cb.highlightedColor = new Color(1.14f, 1.14f, 1.14f, 1f);
-            cb.pressedColor = new Color(0.88f, 0.88f, 0.88f, 1f);
-            cb.selectedColor = Color.white; // Nie zostawia "świecącego" stanu selected po kliknięciu
-            cb.disabledColor = new Color(0.72f, 0.72f, 0.72f, 0.85f);
-            cb.fadeDuration = 0.08f;
-            btn.colors = cb;
+            // Wyłączamy ColorTint transition: eliminuje 100% rozbłysku / "świecenia" przycisków przy przełączaniu zakładek
+            btn.transition = Selectable.Transition.None;
 
             Navigation nav = btn.navigation;
             nav.mode = Navigation.Mode.None;

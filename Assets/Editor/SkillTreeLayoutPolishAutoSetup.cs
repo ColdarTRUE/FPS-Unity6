@@ -16,7 +16,7 @@ namespace FPS.EditorTools
     [InitializeOnLoad]
     public static class SkillTreeLayoutPolishAutoSetup
     {
-        private const string DonePrefKey = "FPS_SkillTreeLayoutPolish_v2_Done";
+        private const string DonePrefKey = "FPS_SkillTreeLayoutPolish_v3_Done";
         private const string MainMenuPath = "Assets/Scenes/MainMenu.unity";
 
         static SkillTreeLayoutPolishAutoSetup()
@@ -89,10 +89,10 @@ namespace FPS.EditorTools
                     ol.effectDistance = new Vector2(2f, -2f);
                 }
 
-                // 2. Wyraźna hierarchia pionowa (ZERO nachodzenia elementów):
-                //    - 0.91..0.98: Tytuł DRZEWKO UMIEJĘTNOŚCI (lewo) + Punkty Umiejętności (środek) + POWRÓT (prawo)
-                //    - 0.825..0.895: Przełącznik trybu UMIEJĘTNOŚCI / INFINITY (w pełni widoczny nad panelem gałęzi)
-                //    - 0.025..0.805: skillsSubPanel oraz infinitySubPanel
+                // 2. Wyraźny, w pełni odsłonięty górny pasek nagłówka (0.89..0.975, wysokość ~60 px):
+                //    [DRZEWKO UMIEJĘTNOŚCI]  [UMIEJĘTNOŚCI]  [INFINITY]  [Punkty]  [POWRÓT]
+                //    Wszystkie przyciski są bezpośrednimi dziećmi SkillTreePanel na wierzchu (SetAsLastSibling),
+                //    a panel gałęzi zaczyna się wyraźnie poniżej (0.025..0.855) z raycastTarget = false na tle!
                 if (skillTreePanel != null)
                 {
                     foreach (TMP_Text t in skillTreePanel.GetComponentsInChildren<TMP_Text>(true))
@@ -104,12 +104,12 @@ namespace FPS.EditorTools
                             RectTransform trt = t.GetComponent<RectTransform>();
                             if (trt != null)
                             {
-                                trt.anchorMin = new Vector2(0.025f, 0.91f);
-                                trt.anchorMax = new Vector2(0.42f, 0.98f);
+                                trt.anchorMin = new Vector2(0.02f, 0.895f);
+                                trt.anchorMax = new Vector2(0.28f, 0.975f);
                                 trt.offsetMin = Vector2.zero;
                                 trt.offsetMax = Vector2.zero;
                             }
-                            t.fontSize = 26;
+                            t.fontSize = 24;
                             t.alignment = TextAlignmentOptions.Left;
                             t.textWrappingMode = TextWrappingModes.NoWrap;
                             EditorUtility.SetDirty(t);
@@ -117,30 +117,41 @@ namespace FPS.EditorTools
                     }
                 }
 
+                // Przenosimy UMIEJĘTNOŚCI, INFINITY i POWRÓT bezpośrednio do górnego paska SkillTreePanel (pełna wysokość >= 50 px)
+                PlaceHeaderButton(skillsTabBtn, skillTreePanel != null ? skillTreePanel.transform : null, new Vector2(0.29f, 0.895f), new Vector2(0.46f, 0.975f), 19);
+                PlaceHeaderButton(infinityTabBtn, skillTreePanel != null ? skillTreePanel.transform : null, new Vector2(0.475f, 0.895f), new Vector2(0.655f, 0.975f), 19);
+
                 if (skillPointsTxt != null)
                 {
+                    if (skillTreePanel != null && skillPointsTxt.transform.parent != skillTreePanel.transform)
+                        skillPointsTxt.transform.SetParent(skillTreePanel.transform, false);
+
                     RectTransform rt = skillPointsTxt.GetComponent<RectTransform>();
                     if (rt != null)
                     {
-                        rt.anchorMin = new Vector2(0.43f, 0.91f);
-                        rt.anchorMax = new Vector2(0.81f, 0.98f);
+                        rt.anchorMin = new Vector2(0.665f, 0.895f);
+                        rt.anchorMax = new Vector2(0.855f, 0.975f);
                         rt.offsetMin = Vector2.zero;
                         rt.offsetMax = Vector2.zero;
                     }
-                    skillPointsTxt.fontSize = 23;
+                    skillPointsTxt.fontSize = 21;
                     skillPointsTxt.alignment = TextAlignmentOptions.Center;
                     skillPointsTxt.textWrappingMode = TextWrappingModes.NoWrap;
                     skillPointsTxt.color = new Color(1f, 0.86f, 0.30f);
+                    skillPointsTxt.transform.SetAsLastSibling();
                     EditorUtility.SetDirty(skillPointsTxt);
                 }
 
-                PlaceHeaderButton(backBtn, new Vector2(0.84f, 0.91f), new Vector2(0.975f, 0.98f), 19);
-                PlaceHeaderButton(skillsTabBtn, new Vector2(0.24f, 0.825f), new Vector2(0.49f, 0.892f), 19);
-                PlaceHeaderButton(infinityTabBtn, new Vector2(0.51f, 0.825f), new Vector2(0.76f, 0.892f), 19);
+                PlaceHeaderButton(backBtn, skillTreePanel != null ? skillTreePanel.transform : null, new Vector2(0.865f, 0.895f), new Vector2(0.98f, 0.975f), 19);
 
-                // 3. Obszar gałęzi (skillsSubPanel) i Infinity (infinitySubPanel) wyraźnie poniżej paska trybu
+                // 3. Obszar gałęzi (skillsSubPanel) i Infinity (infinitySubPanel) poniżej paska nagłówka (0.025..0.865)
                 ExpandSubPanel(skillsSub);
                 ExpandSubPanel(infinitySub);
+
+                // Upewniamy się, że przyciski górnego paska renderują się ZAWSZE nad subpanelami
+                if (skillsTabBtn != null) skillsTabBtn.transform.SetAsLastSibling();
+                if (infinityTabBtn != null) infinityTabBtn.transform.SetAsLastSibling();
+                if (backBtn != null) backBtn.transform.SetAsLastSibling();
             }
 
             EditorSceneManager.SaveScene(menuScene);
@@ -153,9 +164,17 @@ namespace FPS.EditorTools
             return true;
         }
 
-        private static void PlaceHeaderButton(Button btn, Vector2 anchorMin, Vector2 anchorMax, float fontSize)
+        private static void PlaceHeaderButton(Button btn, Transform targetParent, Vector2 anchorMin, Vector2 anchorMax, float fontSize)
         {
             if (btn == null) return;
+            if (targetParent != null && btn.transform.parent != targetParent)
+                btn.transform.SetParent(targetParent, false);
+
+            btn.transition = Selectable.Transition.None;
+            Navigation nav = btn.navigation;
+            nav.mode = Navigation.Mode.None;
+            btn.navigation = nav;
+
             RectTransform rt = btn.GetComponent<RectTransform>();
             if (rt != null)
             {
@@ -174,6 +193,7 @@ namespace FPS.EditorTools
                 txt.textWrappingMode = TextWrappingModes.NoWrap;
                 EditorUtility.SetDirty(txt);
             }
+            EditorUtility.SetDirty(btn);
         }
 
         private static void ExpandSubPanel(GameObject panel)
@@ -183,11 +203,18 @@ namespace FPS.EditorTools
             foreach (LayoutGroup lg in panel.GetComponents<LayoutGroup>())
                 lg.enabled = false;
 
+            Image bg = panel.GetComponent<Image>();
+            if (bg != null)
+            {
+                bg.raycastTarget = false;
+                EditorUtility.SetDirty(bg);
+            }
+
             RectTransform rt = panel.GetComponent<RectTransform>();
             if (rt != null)
             {
                 rt.anchorMin = new Vector2(0.015f, 0.025f);
-                rt.anchorMax = new Vector2(0.985f, 0.805f);
+                rt.anchorMax = new Vector2(0.985f, 0.865f);
                 rt.pivot = new Vector2(0.5f, 0.5f);
                 rt.offsetMin = Vector2.zero;
                 rt.offsetMax = Vector2.zero;
