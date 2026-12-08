@@ -265,10 +265,15 @@ namespace FPS.Systems
                 }
                 else
                 {
-                    // W trybie FPP widoczne są nogi gracza (LeftLeg / RightLeg), a góra ciała i broń TPP pozostają ShadowsOnly (zero podwójnych cieni)
-                    bool isLegRenderer = (_leftLeg != null && (r.transform == _leftLeg || r.transform.IsChildOf(_leftLeg)))
-                        || (_rightLeg != null && (r.transform == _rightLeg || r.transform.IsChildOf(_rightLeg)));
-                    r.shadowCastingMode = isLegRenderer ? ShadowCastingMode.On : ShadowCastingMode.ShadowsOnly;
+                    // W trybie FPP widoczne są nogi, miednica oraz tułów (klatka piersiowa),
+                    // a głowa, ręce TPP i broń TPP pozostają ShadowsOnly (zero zasłaniania kamery i zero podwójnych cieni)
+                    bool isUpperHiddenPart = (_head != null && (r.transform == _head || r.transform.IsChildOf(_head)))
+                        || (_leftArm != null && (r.transform == _leftArm || r.transform.IsChildOf(_leftArm)))
+                        || (_rightArm != null && (r.transform == _rightArm || r.transform.IsChildOf(_rightArm)))
+                        || (_currentTppWeaponObj != null && r.transform.IsChildOf(_currentTppWeaponObj.transform))
+                        || (_tppMedkitObj != null && r.transform.IsChildOf(_tppMedkitObj.transform))
+                        || (_tppBandageRoll != null && r.transform.IsChildOf(_tppBandageRoll));
+                    r.shadowCastingMode = isUpperHiddenPart ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
                 }
             }
         }
@@ -524,8 +529,8 @@ namespace FPS.Systems
             float pelvisSideSway = stride * Mathf.Lerp(0.018f, 0.032f, _sprintBlend) * moveFactor * groundWeight;
             float idleBreath = Mathf.Sin(_idlePhase) * 0.011f * (1f - moveFactor) * groundWeight;
 
-            // Lekkie cofnięcie miednicy w FPP, aby widoczne nogi nie kolidowały z kamerą przy patrzeniu pionowo w dół
-            float fppBackOffset = isLocalFirstPersonShadowOnly ? -0.14f : 0f;
+            // Lekkie cofnięcie miednicy i tułowia w FPP, aby widoczna klatka piersiowa i nogi nie kolidowały z kamerą przy patrzeniu w dół
+            float fppBackOffset = isLocalFirstPersonShadowOnly ? -0.18f : 0f;
             Vector3 targetPelvisPos = _pelvisBasePos + new Vector3(
                 pelvisSideSway,
                 stepBounceY + idleBreath + pelvisSpringY,

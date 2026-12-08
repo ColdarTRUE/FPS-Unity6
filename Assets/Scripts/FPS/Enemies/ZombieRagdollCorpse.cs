@@ -30,13 +30,19 @@ namespace FPS.Systems
                 r.SetPropertyBlock(null);
             }
 
-            // 2. Wyłączenie komponentów żywego zombie oraz głównego collidera (nie blokuje gracza ani NavMesh)
+            // 2. Wyłączenie komponentów żywego zombie, Animatora oraz głównego collidera (martwy ragdoll nie przyjmuje trafień i nie blokuje gry)
             ZombieEnemy ze = zombieRoot.GetComponent<ZombieEnemy>();
             if (ze != null) ze.enabled = false;
             ZombieProceduralAnimator anim = zombieRoot.GetComponent<ZombieProceduralAnimator>();
             if (anim != null) anim.enabled = false;
             ZombieImpactAndGore gore = zombieRoot.GetComponent<ZombieImpactAndGore>();
             if (gore != null) gore.enabled = false;
+            foreach (Animator a in zombieRoot.GetComponentsInChildren<Animator>(true))
+                a.enabled = false;
+
+            // Przeniesienie na warstwę Ignore Raycast (2), aby strzały i celownik ignorowały martwy ragdoll
+            foreach (Transform t in zombieRoot.GetComponentsInChildren<Transform>(true))
+                t.gameObject.layer = 2;
 
             foreach (Collider rootCol in zombieRoot.GetComponents<Collider>())
                 rootCol.enabled = false;
@@ -91,14 +97,14 @@ namespace FPS.Systems
                 }
             }
 
-            // 4. Impuls od śmiertelnego trafienia
+            // 4. Wyraźny impuls i moment obalający, aby ragdoll zawsze naturalnie się wywracał i padał na podłoże
             Vector3 flatDir = new Vector3(hitDirection.x, 0f, hitDirection.z);
             if (flatDir.sqrMagnitude < 0.001f) flatDir = -zombieRoot.transform.forward;
             else flatDir.Normalize();
 
-            float speed = Mathf.Clamp(impulseStrength, 1.8f, 4.8f);
-            coreRb.linearVelocity = flatDir * speed + Vector3.up * 0.85f;
-            coreRb.angularVelocity = Vector3.Cross(Vector3.up, flatDir) * 3.2f + Random.insideUnitSphere * 1.1f;
+            float speed = Mathf.Clamp(impulseStrength, 2.2f, 5.0f);
+            coreRb.linearVelocity = flatDir * speed + Vector3.up * 0.75f;
+            coreRb.angularVelocity = Vector3.Cross(Vector3.up, flatDir) * 5.8f + Random.insideUnitSphere * 1.4f;
 
             ZombieRagdollCorpse runner = zombieRoot.AddComponent<ZombieRagdollCorpse>();
             runner.StartCoroutine(runner.SettleAndSinkRoutine(bodies, ragdollCols, settleSeconds, sinkDuration));

@@ -690,14 +690,24 @@ public class ZombieEnemy : MonoBehaviour
         if (_agent != null && _agent.enabled)
             _agent.enabled = false;
 
+        // Natychmiastowe wyrejestrowanie martwego zombie z licznika fali (zanim odpalimy dropy i ragdoll)
+        if (_waveManager != null)
+            _waveManager.NotifyZombieDied();
+
         if (killedByPlayer && _playerStats != null)
             _playerStats.AddXP(xpReward);
 
         if (killedByPlayer)
-            TrySpawnLootDrop();
-
-        if (_waveManager != null)
-            _waveManager.NotifyZombieDied();
+        {
+            try
+            {
+                TrySpawnLootDrop();
+            }
+            catch (System.Exception ex)
+            {
+                Debug.LogWarning($"[ZombieEnemy] Błąd spawnu dropu: {ex.Message}");
+            }
+        }
 
         if (isExploder)
         {
@@ -705,7 +715,7 @@ public class ZombieEnemy : MonoBehaviour
         }
         else
         {
-            // Aktywujemy fizyczny ragdoll, który po 3 sekundach płynnie wsiąka w podłoże i znika
+            // Aktywujemy fizyczny ragdoll, który wywraca się z impulsem i po 3s płynnie wsiąka w podłoże
             ZombieRagdollCorpse.ConvertToRagdoll(gameObject, _lastHitDirection, _lastHitImpulse, 3.0f, 1.4f);
         }
     }
@@ -767,16 +777,20 @@ public class ZombieEnemy : MonoBehaviour
             return;
         }
 
-        // Fallback: tworzymy pickup amunicji karabinowej z modelem 3D (z WeaponSupplyCrate)
+        // Fallback: tworzymy pickup amunicji karabinowej z modelem 3D (NAJPIERW SphereCollider przed AmmoPickup!)
         GameObject obj = new GameObject("Pickup_RifleAmmo_Drop");
         obj.transform.position = new Vector3(dropPos.x, 0.04f, dropPos.z);
-        AmmoPickup ap = obj.AddComponent<AmmoPickup>();
-        ap.ammoType = AmmoType.Rifle;
-        ap.displayName = "Amunicja (Karabin)";
-        ap.baseAmount = 18;
         SphereCollider sc = obj.AddComponent<SphereCollider>();
         sc.isTrigger = true;
         sc.radius = 0.45f;
+
+        AmmoPickup ap = obj.AddComponent<AmmoPickup>();
+        if (ap != null)
+        {
+            ap.ammoType = AmmoType.Rifle;
+            ap.displayName = "Amunicja (Karabin)";
+            ap.baseAmount = 18;
+        }
 
         WaveManager wm = FindAnyObjectByType<WaveManager>();
         GameObject cratePref = wm != null ? wm.weaponCratePrefab : null;
