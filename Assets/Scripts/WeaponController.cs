@@ -119,6 +119,8 @@ public class WeaponController : MonoBehaviour
 
     public event Action<int, int, int, bool, float> OnAmmoStateChanged;
     public event Action OnDryFire;
+    public event Action<bool> OnMeleeSwingStarted;
+    public event Action OnFirearmShot;
 
     private Camera _cam;
     private float _nextFireTime;
@@ -582,6 +584,7 @@ public class WeaponController : MonoBehaviour
         if (_meleeSwingCoroutine != null)
             StopCoroutine(_meleeSwingCoroutine);
         _meleeSwingCoroutine = StartCoroutine(AnimateMeleeViewModelRoutine(swingFromLeft));
+        OnMeleeSwingStarted?.Invoke(swingFromLeft);
 
         AudioClip swingClip = PickRandomClip(meleeSwingClipVariants, meleeSwingClip);
         if (swingClip != null && weaponAudioSource != null)
@@ -713,32 +716,32 @@ public class WeaponController : MonoBehaviour
 
         if (fromLeft)
         {
-            // Zamach z lewej strony -> cięcie w prawo-dół-przód
-            windupPos = new Vector3(-0.175f, 0.055f, -0.045f);
-            windupRot = Quaternion.Euler(-22f, -44f, 34f);
+            // Zwarty zamach z lewej strony -> trzyma ramię FPP blisko ciała/kamery bez odlatywania na bok
+            windupPos = new Vector3(-0.085f, 0.028f, -0.025f);
+            windupRot = Quaternion.Euler(-14f, -22f, 18f);
 
-            strikePos = new Vector3(0.145f, -0.090f, 0.165f);
-            strikeRot = Quaternion.Euler(54f, 48f, -34f);
+            strikePos = new Vector3(0.055f, -0.048f, 0.088f);
+            strikeRot = Quaternion.Euler(34f, 24f, -18f);
 
-            followPos = new Vector3(0.175f, -0.115f, 0.120f);
-            followRot = Quaternion.Euler(62f, 56f, -40f);
+            followPos = new Vector3(0.068f, -0.058f, 0.064f);
+            followRot = Quaternion.Euler(38f, 28f, -20f);
         }
         else
         {
-            // Zamach z prawej strony -> cięcie w lewo-dół-przód
-            windupPos = new Vector3(0.095f, 0.065f, -0.065f);
-            windupRot = Quaternion.Euler(-28f, 24f, -26f);
+            // Zwarty zamach z prawej strony -> płynny łuk bez chaotycznego odlatywania ramienia
+            windupPos = new Vector3(0.042f, 0.032f, -0.030f);
+            windupRot = Quaternion.Euler(-16f, 14f, -14f);
 
-            strikePos = new Vector3(-0.185f, -0.095f, 0.165f);
-            strikeRot = Quaternion.Euler(58f, -54f, 38f);
+            strikePos = new Vector3(-0.078f, -0.050f, 0.088f);
+            strikeRot = Quaternion.Euler(36f, -28f, 20f);
 
-            followPos = new Vector3(-0.215f, -0.125f, 0.120f);
-            followRot = Quaternion.Euler(66f, -62f, 44f);
+            followPos = new Vector3(-0.090f, -0.060f, 0.064f);
+            followRot = Quaternion.Euler(40f, -32f, 22f);
         }
 
-        // Faza 1: Wind-up (0.075 s)
+        // Faza 1: Wind-up (0.07 s)
         float t = 0f;
-        const float windupTime = 0.075f;
+        const float windupTime = 0.070f;
         while (t < windupTime && vm != null)
         {
             t += Time.deltaTime;
@@ -748,25 +751,24 @@ public class WeaponController : MonoBehaviour
             yield return null;
         }
 
-        // Faza 2: Strike po łuku (0.105 s)
+        // Faza 2: Strike po łuku (0.095 s)
         t = 0f;
-        const float strikeTime = 0.105f;
+        const float strikeTime = 0.095f;
         while (t < strikeTime && vm != null)
         {
             t += Time.deltaTime;
             float raw = Mathf.Clamp01(t / strikeTime);
-            // Krzywa przyspieszenia na początku i mocnego uderzenia w 2. połowie
             float k = raw < 0.5f ? 2f * raw * raw : 1f - Mathf.Pow(-2f * raw + 2f, 2f) * 0.5f;
-            float arcForward = Mathf.Sin(raw * Mathf.PI) * 0.075f;
-            float arcUp = Mathf.Sin(raw * Mathf.PI) * 0.030f;
+            float arcForward = Mathf.Sin(raw * Mathf.PI) * 0.038f;
+            float arcUp = Mathf.Sin(raw * Mathf.PI) * 0.014f;
             vm.localPosition = Vector3.Lerp(windupPos, strikePos, k) + new Vector3(0f, arcUp, arcForward);
             vm.localRotation = Quaternion.Slerp(windupRot, strikeRot, k);
             yield return null;
         }
 
-        // Faza 3a: Krótkie wyhamowanie po ciosie (0.065 s)
+        // Faza 3a: Krótkie wyhamowanie po ciosie (0.055 s)
         t = 0f;
-        const float followTime = 0.065f;
+        const float followTime = 0.055f;
         while (t < followTime && vm != null)
         {
             t += Time.deltaTime;
@@ -776,15 +778,15 @@ public class WeaponController : MonoBehaviour
             yield return null;
         }
 
-        // Faza 3b: Płynny powrót do spoczynku (0.20 s)
+        // Faza 3b: Miękki powrót do spoczynku i bobbingu (0.18 s)
         t = 0f;
-        const float returnTime = 0.20f;
+        const float returnTime = 0.18f;
         while (t < returnTime && vm != null)
         {
             t += Time.deltaTime;
             float raw = Mathf.Clamp01(t / returnTime);
             float k = Mathf.SmoothStep(0f, 1f, raw);
-            float returnArcY = -Mathf.Sin(raw * Mathf.PI) * 0.020f;
+            float returnArcY = -Mathf.Sin(raw * Mathf.PI) * 0.010f;
             vm.localPosition = Vector3.Lerp(followPos, Vector3.zero, k) + new Vector3(0f, returnArcY, 0f);
             vm.localRotation = Quaternion.Slerp(followRot, startRot, k);
             yield return null;
@@ -826,6 +828,7 @@ public class WeaponController : MonoBehaviour
 
         ApplyRecoilKick();
         TriggerMuzzleFlash(visualStart, originTransform.rotation);
+        OnFirearmShot?.Invoke();
 
         AudioClip activeShotClip = currentAmmoType == AmmoType.Rifle
             ? PickRandomClip(rifleShootClipVariants, rifleShootClip != null ? rifleShootClip : shootClip)
