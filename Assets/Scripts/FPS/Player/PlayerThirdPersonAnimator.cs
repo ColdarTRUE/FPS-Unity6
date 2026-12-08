@@ -160,7 +160,11 @@ namespace FPS.Systems
         private float _smoothedAimYaw;
         private Camera _mainCam;
         private GameObject _tppMedkitObj;
+        private Transform _tppMedkitLidPivot;
+        private Quaternion _tppMedkitLidBaseRot;
+        private Transform _tppBandageRoll;
         private bool _wasTppUsingMedkit;
+        private bool _wasTppMedkitTossed;
 
         private void Awake()
         {
@@ -541,8 +545,10 @@ namespace FPS.Systems
 
             if (isUsingMedkit)
             {
+                float medProg = medkitController.UseProgress;
+                UpdateTppMedkitParts(medProg);
                 EvaluateTppMedkitPose(
-                    medkitController.UseProgress,
+                    medProg,
                     ref torsoPitch,
                     ref torsoYaw,
                     ref torsoRoll,
@@ -670,31 +676,71 @@ namespace FPS.Systems
                 return;
 
             _wasTppUsingMedkit = isUsingMedkit;
+            _wasTppMedkitTossed = false;
 
             if (_currentTppWeaponObj != null)
                 _currentTppWeaponObj.SetActive(!isUsingMedkit);
 
-            if (isUsingMedkit)
+            if (_tppMedkitObj != null)
             {
-                if (_tppMedkitObj == null && _rightHandSocket != null)
-                {
-                    GameObject prefab = medkitController != null ? medkitController.MedkitModelPrefab : null;
-                    _tppMedkitObj = PlayerMedkitController.CreateMedkitVisual(prefab, _rightHandSocket, castShadows: true);
-                    _tppMedkitObj.name = "TPP_Medkit_Visual";
-                    _tppMedkitObj.transform.localPosition = new Vector3(0.0f, -0.02f, 0.09f);
-                    _tppMedkitObj.transform.localRotation = Quaternion.Euler(0f, 90f, 12f);
-                    _tppMedkitObj.transform.localScale = Vector3.one * 0.95f;
-                    ApplyShadowMode(_tppMedkitObj);
-                }
-                else if (_tppMedkitObj != null)
-                {
-                    _tppMedkitObj.SetActive(true);
-                    ApplyShadowMode(_tppMedkitObj);
-                }
+                Destroy(_tppMedkitObj);
+                _tppMedkitObj = null;
             }
-            else if (_tppMedkitObj != null)
+            if (_tppBandageRoll != null)
             {
-                _tppMedkitObj.SetActive(false);
+                Destroy(_tppBandageRoll.gameObject);
+                _tppBandageRoll = null;
+            }
+            _tppMedkitLidPivot = null;
+
+            if (isUsingMedkit && _rightHandSocket != null)
+            {
+                Transform medkitParent = _leftArm != null ? _leftArm : _rightHandSocket;
+                GameObject prefab = medkitController != null ? medkitController.MedkitModelPrefab : null;
+                _tppMedkitObj = PlayerMedkitController.CreateMedkitVisual(prefab, medkitParent, castShadows: true);
+                _tppMedkitObj.name = "TPP_Medkit_Visual";
+                _tppMedkitObj.transform.localPosition = medkitParent == _leftArm
+                    ? new Vector3(0.02f, -0.34f, 0.12f)
+                    : new Vector3(0.0f, -0.02f, 0.09f);
+                _tppMedkitObj.transform.localRotation = Quaternion.Euler(0f, 90f, 12f);
+                _tppMedkitObj.transform.localScale = Vector3.one * 0.95f;
+                ApplyShadowMode(_tppMedkitObj);
+
+                _tppMedkitLidPivot = PlayerMedkitController.FindChildByName(_tppMedkitObj.transform, "Medkit_LidPivot");
+                if (_tppMedkitLidPivot != null) _tppMedkitLidBaseRot = _tppMedkitLidPivot.localRotation;
+
+                _tppBandageRoll = PlayerMedkitController.FindChildByName(_tppMedkitObj.transform, "Medkit_BandageRoll");
+            }
+        }
+
+        private void UpdateTppMedkitParts(float t)
+        {
+            // Faza 2 (0.17 - 0.30): Otwarcie wieka apteczki w dłoni TPP
+            if (_tppMedkitLidPivot != null)
+            {
+                float openK = EaseInOutCubic(Mathf.Clamp01((t - 0.17f) / 0.13f));
+                _tppMedkitLidPivot.localRotation = _tppMedkitLidBaseRot * Quaternion.Euler(-118f * openK, 0f, 0f);
+            }
+
+            // Faza 3 (0.30+): Przeniesienie rolki bandaża do prawej dłoni
+            if (t >= 0.30f && _tppBandageRoll != null && _rightHandSocket != null && _tppBandageRoll.parent != _rightHandSocket)
+            {
+                _tppBandageRoll.SetParent(_rightHandSocket, false);
+                _tppBandageRoll.localPosition = new Vector3(0f, -0.02f, 0.05f);
+                _tppBandageRoll.localRotation = Quaternion.identity;
+                ApplyShadowMode(_tppBandageRoll.gameObject);
+            }
+
+            // Faza 4 (0.44+): Wyrzucenie pustej apteczki na bok w TPS/cieniu
+            if (t >= 0.44f && !_wasTppMedkitTossed && _tppMedkitObj != null)
+            {
+                _wasTppMedkitTossed = true;
+                _tppMedkitObj.transform.SetParent(null, true);
+                TossedMedkitProp prop = _tppMedkitObj.AddComponent<TossedMedkitProp>();
+                Vector3 vel = (-transform.right * 1.4f) + (transform.forward * 0.55f) + (Vector3.up * 0.5f);
+                prop.Launch(vel, new Vector3(190f, -150f, 240f), 1.4f);
+                _tppMedkitObj = null;
+                _tppMedkitLidPivot = null;
             }
         }
 
@@ -708,37 +754,60 @@ namespace FPS.Systems
         {
             Vector3 restRight = new Vector3(-26f, -6f, -8f);
             Vector3 restLeft = new Vector3(-14f, 6f, 8f);
-            Vector3 reachRight = new Vector3(-10f, -22f, -18f);
-            Vector3 reachLeft = new Vector3(-24f, 16f, 12f);
-            Vector3 chestRight = new Vector3(-92f, -34f, -14f);
-            Vector3 chestLeft = new Vector3(-86f, 36f, 16f);
+            Vector3 openLeft = new Vector3(-76f, 34f, 14f);
+            Vector3 openRight = new Vector3(-82f, -26f, -12f);
+            Vector3 tossLeft = new Vector3(-26f, -16f, 44f);
+            Vector3 wrapLeft = new Vector3(-80f, 44f, 18f);
 
-            if (t < 0.22f)
+            // Faza 1-2 (0.00 - 0.30): Wyjęcie i otwarcie apteczki przed klatką
+            if (t < 0.30f)
             {
-                float k = EaseInOutCubic(t / 0.22f);
-                rightArmEuler = Vector3.Lerp(restRight, reachRight, k);
-                leftArmEuler = Vector3.Lerp(restLeft, reachLeft, k);
-                torsoPitch += 4f * k;
-                torsoYaw -= 6f * k;
+                float k = EaseInOutCubic(t / 0.30f);
+                leftArmEuler = Vector3.Lerp(restLeft, openLeft, k);
+                rightArmEuler = Vector3.Lerp(restRight, openRight, k);
+                torsoPitch += 6.5f * k;
             }
-            else if (t < 0.78f)
+            // Faza 3 (0.30 - 0.44): Wyjęcie rolki bandaża prawą ręką w górę
+            else if (t < 0.44f)
             {
-                float localT = (t - 0.22f) / 0.56f;
-                float liftK = EaseInOutCubic(Mathf.Clamp01(localT / 0.25f));
-                float pulse = Mathf.Sin(localT * Mathf.PI * 2f) * 0.5f + 0.5f;
-
-                rightArmEuler = Vector3.Lerp(reachRight, chestRight, liftK) + new Vector3(-6f * pulse, -5f * pulse, 0f);
-                leftArmEuler = Vector3.Lerp(reachLeft, chestLeft, liftK) + new Vector3(-5f * pulse, 6f * pulse, 0f);
-                torsoPitch += 8.5f * liftK + 2.5f * pulse;
-                torsoYaw += -4f * liftK;
-                torsoRoll += 2.0f * (pulse - 0.5f);
+                float k = EaseInOutCubic((t - 0.30f) / 0.14f);
+                leftArmEuler = openLeft;
+                rightArmEuler = Vector3.Lerp(openRight, new Vector3(-104f, -14f, -18f), k);
+                torsoPitch += 7.5f;
+                torsoYaw -= 4f * k;
             }
+            // Faza 4 (0.44 - 0.56): Odrzucenie pustej apteczki lewą ręką i ustawienie przedramienia
+            else if (t < 0.56f)
+            {
+                float k = EaseInOutCubic((t - 0.44f) / 0.12f);
+                leftArmEuler = k < 0.5f
+                    ? Vector3.Lerp(openLeft, tossLeft, k * 2f)
+                    : Vector3.Lerp(tossLeft, wrapLeft, (k - 0.5f) * 2f);
+                rightArmEuler = Vector3.Lerp(new Vector3(-104f, -14f, -18f), new Vector3(-86f, -34f, -14f), k);
+                torsoPitch += 8f;
+                torsoRoll -= 3.5f * Mathf.Sin(k * Mathf.PI);
+            }
+            // Faza 5 (0.56 - 0.86): Owijanie bandażem wokół lewego przedramienia (2 koliste pętle prawej ręki)
+            else if (t < 0.86f)
+            {
+                float wrapT = (t - 0.56f) / 0.30f;
+                float angle = wrapT * Mathf.PI * 4f;
+                leftArmEuler = wrapLeft + new Vector3(Mathf.Sin(angle) * 3f, 0f, 0f);
+                rightArmEuler = new Vector3(
+                    -84f + Mathf.Cos(angle) * 14f,
+                    -36f + Mathf.Sin(angle) * 16f,
+                    -14f + Mathf.Cos(angle) * 10f
+                );
+                torsoPitch += 9.5f + Mathf.Sin(angle) * 1.5f;
+                torsoYaw += Mathf.Sin(angle) * 3.5f;
+            }
+            // Faza 6 (0.86 - 1.00): Płynny powrót do postawy gotowości
             else
             {
-                float k = EaseInOutCubic((t - 0.78f) / 0.22f);
-                rightArmEuler = Vector3.Lerp(chestRight, restRight, k);
-                leftArmEuler = Vector3.Lerp(chestLeft, restLeft, k);
-                torsoPitch += 8.5f * (1f - k);
+                float k = EaseInOutCubic((t - 0.86f) / 0.14f);
+                leftArmEuler = Vector3.Lerp(wrapLeft, restLeft, k);
+                rightArmEuler = Vector3.Lerp(new Vector3(-84f, -36f, -14f), restRight, k);
+                torsoPitch += 9.5f * (1f - k);
             }
         }
 

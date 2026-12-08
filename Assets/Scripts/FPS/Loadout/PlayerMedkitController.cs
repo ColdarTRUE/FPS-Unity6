@@ -7,17 +7,18 @@ namespace FPS.Systems
 {
     /// <summary>
     /// Obsługuje dedykowany slot apteczki (klawisz 5 / H):
-    /// przechowywanie i limit apteczek, drop ze skrzynki, leczenie skalowane Drzewkiem Umiejętności i Infinity,
-    /// oraz płynną 3-fazową animację użycia w widoku FPP (zsynchronizowaną z animacją TPS w PlayerThirdPersonAnimator).
+    /// przechowywanie i limit apteczek, leczenie skalowane Drzewkiem Umiejętności i Infinity,
+    /// oraz pełną 6-fazową sekwencję animacji w FPP (otwarcie wieka -> wyjęcie bandaża -> wyrzucenie pustej apteczki -> owijanie ręki bandażem -> powrót do broni),
+    /// zsynchronizowaną czasowo z animacją TPS w PlayerThirdPersonAnimator.
     /// </summary>
     public class PlayerMedkitController : MonoBehaviour
     {
         [Header("Parametry bazowe apteczki")]
         [SerializeField] private int baseMaxMedkits = 3;
         [SerializeField] private float baseHealAmount = 35f;
-        [SerializeField] private float baseUseDuration = 1.65f;
+        [SerializeField] private float baseUseDuration = 2.35f;
 
-        [Header("Model 3D apteczki (Item_Medkit.fbx lub prefab)")]
+        [Header("Model 3D apteczki (Item_Medkit.fbx z Medkit_LidPivot i Medkit_BandageRoll)")]
         [SerializeField] private GameObject medkitModelPrefab;
 
         [Header("Referencje (auto-wyszukiwane jeśli puste)")]
@@ -30,11 +31,19 @@ namespace FPS.Systems
         private int _medkitCount;
         private bool _isUsingMedkit;
         private float _useElapsed;
-        private float _currentDuration = 1.65f;
+        private float _currentDuration = 2.35f;
         private bool _healAppliedThisUse;
         private bool _wasWeaponHidden;
+        private bool _wasMedkitTossed;
+        private bool _wasBandageDetached;
 
-        private GameObject _fppMedkitRoot;
+        private GameObject _fppStageRoot;
+        private GameObject _fppMedkitObj;
+        private Transform _fppLidPivot;
+        private Quaternion _fppLidBaseRot;
+        private Transform _fppBandageObj;
+        private Transform _fppLeftForearm;
+        private Transform[] _fppWrapRings;
         private Transform _hiddenWeaponTransform;
         private Vector3 _savedWeaponLocalPos;
         private Quaternion _savedWeaponLocalRot;
@@ -42,7 +51,7 @@ namespace FPS.Systems
         public int MedkitCount => _medkitCount;
         public int MaxMedkits => Mathf.Max(1, baseMaxMedkits + PlayerProgression.GetMedkitMaxCapacityBonus());
         public float HealAmount => baseHealAmount + PlayerProgression.GetTotalPermanentMedkitHealBonus();
-        public float UseDuration => Mathf.Max(0.45f, baseUseDuration * PlayerProgression.GetMedkitUseSpeedMultiplier());
+        public float UseDuration => Mathf.Max(0.75f, baseUseDuration * PlayerProgression.GetMedkitUseSpeedMultiplier());
         public bool IsUsingMedkit => _isUsingMedkit;
         public float UseProgress => _isUsingMedkit && _currentDuration > 0.001f ? Mathf.Clamp01(_useElapsed / _currentDuration) : 0f;
         public GameObject MedkitModelPrefab => medkitModelPrefab;
@@ -102,10 +111,6 @@ namespace FPS.Systems
             }
         }
 
-        /// <summary>
-        /// Dodaje apteczki do dedykowanego slotu (z poszanowaniem maksymalnego limitu).
-        /// Zwraca faktyczną liczbę dodanych sztuk.
-        /// </summary>
         public int AddMedkits(int amount)
         {
             if (amount <= 0)
@@ -122,13 +127,7 @@ namespace FPS.Systems
 
         public bool TryUseMedkit()
         {
-            if (_isUsingMedkit)
-                return false;
-
-            if (playerStats == null || playerStats.IsDead)
-                return false;
-
-            if (_medkitCount <= 0)
+            if (_isUsingMedkit || playerStats == null || playerStats.IsDead || _medkitCount <= 0)
                 return false;
 
             if (playerStats.currentHealth >= playerStats.maxHealth - 0.5f)
@@ -145,6 +144,8 @@ namespace FPS.Systems
             _currentDuration = UseDuration;
             _healAppliedThisUse = false;
             _wasWeaponHidden = false;
+            _wasMedkitTossed = false;
+            _wasBandageDetached = false;
 
             if (hotbarController != null && hotbarController.CurrentViewModel != null)
             {
@@ -168,15 +169,23 @@ namespace FPS.Systems
 
             _isUsingMedkit = false;
             _useElapsed = 0f;
-
-            if (_fppMedkitRoot != null)
-            {
-                Destroy(_fppMedkitRoot);
-                _fppMedkitRoot = null;
-            }
-
+            CleanupFppStage();
             RestoreWeaponViewModel();
             OnMedkitUseStateChanged?.Invoke(false, 0f);
+        }
+
+        private void CleanupFppStage()
+        {
+            if (_fppStageRoot != null)
+            {
+                Destroy(_fppStageRoot);
+                _fppStageRoot = null;
+            }
+            _fppMedkitObj = null;
+            _fppLidPivot = null;
+            _fppBandageObj = null;
+            _fppLeftForearm = null;
+            _fppWrapRings = null;
         }
 
         private void UpdateMedkitAnimation(float dt)
@@ -184,18 +193,18 @@ namespace FPS.Systems
             _useElapsed += dt;
             float t = Mathf.Clamp01(_useElapsed / Mathf.Max(0.05f, _currentDuration));
 
-            // Faza 1 (0.00 - 0.18): Płynne opuszczenie aktywnej broni
-            if (t < 0.18f)
+            // Faza 1 (0.00 - 0.12): Opuszczenie broni
+            if (t < 0.12f)
             {
-                float k = EaseInOutCubic(t / 0.18f);
+                float k = EaseInOutCubic(t / 0.12f);
                 if (_hiddenWeaponTransform != null)
                 {
-                    _hiddenWeaponTransform.localPosition = _savedWeaponLocalPos + new Vector3(0.04f * k, -0.32f * k, -0.06f * k);
-                    _hiddenWeaponTransform.localRotation = _savedWeaponLocalRot * Quaternion.Euler(28f * k, 8f * k, -10f * k);
+                    _hiddenWeaponTransform.localPosition = _savedWeaponLocalPos + new Vector3(0.04f * k, -0.34f * k, -0.06f * k);
+                    _hiddenWeaponTransform.localRotation = _savedWeaponLocalRot * Quaternion.Euler(30f * k, 8f * k, -10f * k);
                 }
             }
-            // Faza 2 (0.18 - 0.80): Podniesienie apteczki FPP, aplikacja z płynnym impulsem i uleczenie w 0.72
-            else if (t < 0.80f)
+            // Fazy 2-5 (0.12 - 0.88): Otwarcie apteczki -> wyjęcie bandaża -> wyrzucenie apteczki -> owijanie ręki
+            else if (t < 0.88f)
             {
                 if (!_wasWeaponHidden)
                 {
@@ -203,19 +212,18 @@ namespace FPS.Systems
                     if (_hiddenWeaponTransform != null)
                         _hiddenWeaponTransform.gameObject.SetActive(false);
 
-                    SpawnFppMedkit();
+                    SpawnFppMedkitStage();
                 }
 
-                float localT = (t - 0.18f) / 0.62f;
-                AnimateFppMedkit(localT);
+                AnimateFppSequence(t);
 
-                if (!_healAppliedThisUse && t >= 0.72f)
+                if (!_healAppliedThisUse && t >= 0.82f)
                 {
                     _healAppliedThisUse = true;
                     ApplyMedkitHeal();
                 }
             }
-            // Faza 3 (0.80 - 1.00): Schowanie apteczki i płynny powrót broni
+            // Faza 6 (0.88 - 1.00): Powrót broni do gotowości
             else
             {
                 if (!_healAppliedThisUse)
@@ -224,11 +232,7 @@ namespace FPS.Systems
                     ApplyMedkitHeal();
                 }
 
-                if (_fppMedkitRoot != null)
-                {
-                    Destroy(_fppMedkitRoot);
-                    _fppMedkitRoot = null;
-                }
+                CleanupFppStage();
 
                 if (_wasWeaponHidden)
                 {
@@ -237,16 +241,16 @@ namespace FPS.Systems
                         _hiddenWeaponTransform.gameObject.SetActive(true);
                 }
 
-                float k = EaseInOutCubic((t - 0.80f) / 0.20f);
+                float k = EaseInOutCubic((t - 0.88f) / 0.12f);
                 if (_hiddenWeaponTransform != null)
                 {
                     _hiddenWeaponTransform.localPosition = Vector3.Lerp(
-                        _savedWeaponLocalPos + new Vector3(0.03f, -0.28f, -0.05f),
+                        _savedWeaponLocalPos + new Vector3(0.03f, -0.30f, -0.05f),
                         _savedWeaponLocalPos,
                         k
                     );
                     _hiddenWeaponTransform.localRotation = Quaternion.Slerp(
-                        _savedWeaponLocalRot * Quaternion.Euler(24f, 6f, -8f),
+                        _savedWeaponLocalRot * Quaternion.Euler(26f, 6f, -8f),
                         _savedWeaponLocalRot,
                         k
                     );
@@ -261,6 +265,193 @@ namespace FPS.Systems
                 RestoreWeaponViewModel();
                 OnMedkitUseStateChanged?.Invoke(false, 0f);
             }
+        }
+
+        private void SpawnFppMedkitStage()
+        {
+            CleanupFppStage();
+
+            Transform parent = hotbarController != null && hotbarController.WeaponHolder != null
+                ? hotbarController.WeaponHolder
+                : (Camera.main != null ? Camera.main.transform : transform);
+
+            _fppStageRoot = new GameObject("FPP_Medkit_Stage");
+            _fppStageRoot.transform.SetParent(parent, false);
+            _fppStageRoot.transform.localPosition = Vector3.zero;
+            _fppStageRoot.transform.localRotation = Quaternion.identity;
+
+            // 1. Model apteczki z wiekiem i rolką bandaża
+            _fppMedkitObj = CreateMedkitVisual(medkitModelPrefab, _fppStageRoot.transform, castShadows: false);
+            _fppMedkitObj.name = "FPP_Medkit_Case";
+            _fppMedkitObj.transform.localPosition = new Vector3(-0.08f, -0.36f, 0.36f);
+            _fppMedkitObj.transform.localRotation = Quaternion.Euler(26f, 165f, 8f);
+            _fppMedkitObj.transform.localScale = Vector3.one * 1.15f;
+
+            _fppLidPivot = FindChildByName(_fppMedkitObj.transform, "Medkit_LidPivot");
+            if (_fppLidPivot != null) _fppLidBaseRot = _fppLidPivot.localRotation;
+
+            _fppBandageObj = FindChildByName(_fppMedkitObj.transform, "Medkit_BandageRoll");
+
+            // 2. Przedramię lewej ręki (wysuwane do owijania bandażem w fazie 4-5)
+            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Universal Render Pipeline/Simple Lit");
+            Material sleeveMat = new Material(urpLit) { color = new Color(0.16f, 0.20f, 0.24f, 1f) };
+            Material skinMat = new Material(urpLit) { color = new Color(0.84f, 0.68f, 0.56f, 1f) };
+            Material wrapMat = new Material(urpLit) { color = new Color(0.96f, 0.95f, 0.90f, 1f) };
+
+            GameObject forearmObj = new GameObject("FPP_LeftForearm_BandageTarget");
+            forearmObj.transform.SetParent(_fppStageRoot.transform, false);
+            forearmObj.transform.localPosition = new Vector3(-0.22f, -0.34f, 0.34f);
+            forearmObj.transform.localRotation = Quaternion.Euler(14f, 38f, -18f);
+            _fppLeftForearm = forearmObj.transform;
+
+            CreateNoShadowBox(_fppLeftForearm, "Sleeve", new Vector3(-0.14f, 0f, 0f), new Vector3(0.24f, 0.068f, 0.068f), sleeveMat);
+            CreateNoShadowBox(_fppLeftForearm, "WristSkin", new Vector3(0.05f, 0f, 0f), new Vector3(0.14f, 0.056f, 0.056f), skinMat);
+            CreateNoShadowBox(_fppLeftForearm, "Hand", new Vector3(0.145f, 0f, 0f), new Vector3(0.075f, 0.052f, 0.064f), skinMat);
+
+            // 4 pierścienie opatrunku pojawiające się progresywnie podczas owijania bandażem
+            _fppWrapRings = new Transform[4];
+            for (int i = 0; i < _fppWrapRings.Length; i++)
+            {
+                float rx = -0.015f + i * 0.026f;
+                GameObject ring = CreateNoShadowBox(_fppLeftForearm, $"BandageWrap_{i}", new Vector3(rx, 0f, 0f), new Vector3(0.024f, 0.063f, 0.063f), wrapMat);
+                ring.transform.localScale = Vector3.zero;
+                _fppWrapRings[i] = ring.transform;
+            }
+            _fppLeftForearm.gameObject.SetActive(false);
+        }
+
+        private void AnimateFppSequence(float t)
+        {
+            Vector3 caseLowPos = new Vector3(-0.08f, -0.36f, 0.36f);
+            Vector3 caseReadyPos = new Vector3(-0.04f, -0.09f, 0.42f);
+            Quaternion caseLowRot = Quaternion.Euler(26f, 165f, 8f);
+            Quaternion caseReadyRot = Quaternion.Euler(18f, 174f, -4f);
+
+            // Faza 2 (0.12 - 0.30): Podniesienie apteczki i otwarcie wieka
+            if (t < 0.30f)
+            {
+                float k = EaseInOutCubic((t - 0.12f) / 0.18f);
+                if (_fppMedkitObj != null)
+                {
+                    _fppMedkitObj.transform.localPosition = Vector3.Lerp(caseLowPos, caseReadyPos, k);
+                    _fppMedkitObj.transform.localRotation = Quaternion.Slerp(caseLowRot, caseReadyRot, k);
+                }
+
+                if (_fppLidPivot != null)
+                {
+                    float openK = EaseInOutCubic(Mathf.Clamp01((t - 0.17f) / 0.13f));
+                    _fppLidPivot.localRotation = _fppLidBaseRot * Quaternion.Euler(-118f * openK, 0f, 0f);
+                }
+            }
+            // Faza 3 (0.30 - 0.44): Wyjęcie rolki bandaża z otwartej apteczki
+            else if (t < 0.44f)
+            {
+                float k = EaseInOutCubic((t - 0.30f) / 0.14f);
+                if (_fppLidPivot != null)
+                    _fppLidPivot.localRotation = _fppLidBaseRot * Quaternion.Euler(-118f, 0f, 0f);
+
+                if (!_wasBandageDetached && _fppBandageObj != null && _fppStageRoot != null)
+                {
+                    _wasBandageDetached = true;
+                    _fppBandageObj.SetParent(_fppStageRoot.transform, true);
+                }
+
+                if (_fppBandageObj != null)
+                {
+                    Vector3 startB = caseReadyPos + new Vector3(0f, 0.01f, 0f);
+                    Vector3 liftedB = new Vector3(0.11f, 0.02f, 0.39f);
+                    _fppBandageObj.localPosition = Vector3.Lerp(startB, liftedB, k) + Vector3.up * (Mathf.Sin(k * Mathf.PI) * 0.055f);
+                    _fppBandageObj.localRotation = Quaternion.Slerp(Quaternion.Euler(0f, 174f, 0f), Quaternion.Euler(18f, 40f, -24f), k);
+                }
+
+                if (_fppMedkitObj != null)
+                {
+                    _fppMedkitObj.transform.localPosition = caseReadyPos + new Vector3(-0.04f * k, -0.02f * k, 0f);
+                    _fppMedkitObj.transform.localRotation = caseReadyRot * Quaternion.Euler(0f, 0f, 12f * k);
+                }
+            }
+            // Faza 4 (0.44 - 0.56): Wyrzucenie pustej otwartej apteczki na bok/w dół + wysunięcie lewego przedramienia
+            else if (t < 0.56f)
+            {
+                float k = EaseInOutCubic((t - 0.44f) / 0.12f);
+
+                if (!_wasMedkitTossed && _fppMedkitObj != null)
+                {
+                    _wasMedkitTossed = true;
+                    TossEmptyMedkitProp(_fppMedkitObj, Camera.main != null ? Camera.main.transform : transform);
+                    _fppMedkitObj = null;
+                    _fppLidPivot = null;
+                }
+
+                if (_fppLeftForearm != null)
+                {
+                    _fppLeftForearm.gameObject.SetActive(true);
+                    _fppLeftForearm.localPosition = Vector3.Lerp(new Vector3(-0.24f, -0.32f, 0.34f), new Vector3(-0.04f, -0.11f, 0.40f), k);
+                    _fppLeftForearm.localRotation = Quaternion.Slerp(Quaternion.Euler(24f, 52f, -26f), Quaternion.Euler(8f, 22f, -8f), k);
+                }
+
+                if (_fppBandageObj != null)
+                {
+                    _fppBandageObj.localPosition = Vector3.Lerp(new Vector3(0.11f, 0.02f, 0.39f), new Vector3(0.05f, -0.04f, 0.38f), k);
+                    _fppBandageObj.localRotation = Quaternion.Slerp(Quaternion.Euler(18f, 40f, -24f), Quaternion.Euler(0f, 90f, 0f), k);
+                }
+            }
+            // Faza 5 (0.56 - 0.88): Owijanie bandażem wokół przedramienia (2 płynne pełne pętle + narastający opatrunek)
+            else
+            {
+                float wrapT = Mathf.Clamp01((t - 0.56f) / 0.27f);
+                float exitT = Mathf.Clamp01((t - 0.83f) / 0.05f);
+
+                if (_fppLeftForearm != null)
+                {
+                    _fppLeftForearm.gameObject.SetActive(true);
+                    Vector3 baseArmPos = new Vector3(-0.04f, -0.11f, 0.40f);
+                    Vector3 dropArmPos = new Vector3(-0.22f, -0.36f, 0.32f);
+                    float sway = Mathf.Sin(wrapT * Mathf.PI * 4f) * 0.008f;
+                    _fppLeftForearm.localPosition = Vector3.Lerp(baseArmPos + new Vector3(0f, sway, 0f), dropArmPos, EaseInOutCubic(exitT));
+                    _fppLeftForearm.localRotation = Quaternion.Slerp(Quaternion.Euler(8f, 22f, -8f + sway * 180f), Quaternion.Euler(26f, 46f, -24f), EaseInOutCubic(exitT));
+
+                    // Progresywne pojawianie się kolejnych warstw bandaża na przedramieniu
+                    if (_fppWrapRings != null)
+                    {
+                        for (int i = 0; i < _fppWrapRings.Length; i++)
+                        {
+                            if (_fppWrapRings[i] == null) continue;
+                            float ringStart = i * 0.22f;
+                            float ringK = EaseInOutCubic(Mathf.Clamp01((wrapT - ringStart) / 0.20f));
+                            _fppWrapRings[i].localScale = new Vector3(0.024f, 0.063f, 0.063f) * ringK;
+                        }
+                    }
+                }
+
+                if (_fppBandageObj != null)
+                {
+                    // Ruch orbitalny rolki bandaża wokół przedramienia (2 pełne obroty)
+                    float angle = wrapT * Mathf.PI * 4f;
+                    float orbitR = 0.068f;
+                    float alongX = Mathf.Lerp(-0.02f, 0.065f, wrapT);
+                    Vector3 orbitLocal = new Vector3(alongX, Mathf.Cos(angle) * orbitR, Mathf.Sin(angle) * orbitR);
+                    Vector3 armCenter = _fppLeftForearm != null ? _fppLeftForearm.localPosition : new Vector3(-0.04f, -0.11f, 0.40f);
+                    Vector3 targetPos = armCenter + orbitLocal;
+
+                    _fppBandageObj.localPosition = Vector3.Lerp(targetPos, new Vector3(0.22f, -0.34f, 0.30f), EaseInOutCubic(exitT));
+                    _fppBandageObj.localRotation = Quaternion.Euler(angle * Mathf.Rad2Deg, 90f, 0f);
+                }
+            }
+        }
+
+        private static void TossEmptyMedkitProp(GameObject medkitObj, Transform referenceTransform)
+        {
+            if (medkitObj == null)
+                return;
+
+            medkitObj.transform.SetParent(null, true);
+            medkitObj.name = "Tossed_Empty_Medkit";
+
+            // Prosty fizyczny rzut w dół/na lewo z obrotem i automatycznym zniknięciem po 1.5s
+            TossedMedkitProp prop = medkitObj.AddComponent<TossedMedkitProp>();
+            Vector3 vel = (-referenceTransform.right * 1.45f) + (referenceTransform.forward * 0.75f) + (Vector3.up * 0.65f);
+            prop.Launch(vel, new Vector3(220f, -160f, 280f), 1.5f);
         }
 
         private void ApplyMedkitHeal()
@@ -281,84 +472,6 @@ namespace FPS.Systems
             OnMedkitMessage?.Invoke($"Użyto apteczki: +{Mathf.RoundToInt(gained)} HP");
         }
 
-        private void SpawnFppMedkit()
-        {
-            if (_fppMedkitRoot != null)
-                Destroy(_fppMedkitRoot);
-
-            Transform parent = hotbarController != null && hotbarController.WeaponHolder != null
-                ? hotbarController.WeaponHolder
-                : (Camera.main != null ? Camera.main.transform : transform);
-
-            _fppMedkitRoot = new GameObject("FPP_Medkit_ViewModel");
-            _fppMedkitRoot.transform.SetParent(parent, false);
-            _fppMedkitRoot.transform.localPosition = new Vector3(0.06f, -0.40f, 0.36f);
-            _fppMedkitRoot.transform.localRotation = Quaternion.Euler(22f, -18f, 10f);
-
-            GameObject visual = CreateMedkitVisual(medkitModelPrefab, _fppMedkitRoot.transform, castShadows: false);
-            visual.transform.localPosition = Vector3.zero;
-            visual.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
-            visual.transform.localScale = Vector3.one * 1.15f;
-
-            if (hotbarController != null && hotbarController.FppArmPrefab != null)
-            {
-                GameObject arm = Instantiate(hotbarController.FppArmPrefab, _fppMedkitRoot.transform);
-                arm.name = "FPP_Medkit_Arm";
-                arm.transform.localPosition = new Vector3(0.09f, -0.08f, -0.06f);
-                arm.transform.localRotation = Quaternion.Euler(8f, -12f, 12f);
-                arm.transform.localScale = Vector3.one;
-
-                foreach (Collider col in arm.GetComponentsInChildren<Collider>(true))
-                    Destroy(col);
-                foreach (Renderer r in arm.GetComponentsInChildren<Renderer>(true))
-                    r.shadowCastingMode = ShadowCastingMode.Off;
-            }
-        }
-
-        private void AnimateFppMedkit(float localT)
-        {
-            if (_fppMedkitRoot == null)
-                return;
-
-            Vector3 lowPos = new Vector3(0.08f, -0.36f, 0.34f);
-            Vector3 readyPos = new Vector3(0.0f, -0.08f, 0.44f);
-            Vector3 applyPos = new Vector3(-0.02f, -0.03f, 0.36f);
-
-            Quaternion lowRot = Quaternion.Euler(28f, -20f, 14f);
-            Quaternion readyRot = Quaternion.Euler(-8f, -10f, -4f);
-            Quaternion applyRot = Quaternion.Euler(-16f, 8f, -12f);
-
-            Vector3 pos;
-            Quaternion rot;
-
-            if (localT < 0.28f)
-            {
-                // Płynne podniesienie apteczki przed klatkę/kamerę
-                float k = EaseInOutCubic(localT / 0.28f);
-                pos = Vector3.Lerp(lowPos, readyPos, k);
-                rot = Quaternion.Slerp(lowRot, readyRot, k);
-            }
-            else if (localT < 0.80f)
-            {
-                // Aplikacja: wyraźny, naturalny podwójny ruch dociśnięcia i opatrzenia
-                float appT = (localT - 0.28f) / 0.52f;
-                float pulse = Mathf.Sin(appT * Mathf.PI * 2f) * 0.5f + 0.5f;
-                float arc = Mathf.Sin(appT * Mathf.PI);
-                pos = Vector3.Lerp(readyPos, applyPos, pulse * 0.75f) + new Vector3(0f, -0.018f * arc, -0.025f * pulse);
-                rot = Quaternion.Slerp(readyRot, applyRot, pulse * 0.85f);
-            }
-            else
-            {
-                // Płynne schowanie apteczki w dół
-                float k = EaseInOutCubic((localT - 0.80f) / 0.20f);
-                pos = Vector3.Lerp(readyPos, lowPos, k);
-                rot = Quaternion.Slerp(readyRot, lowRot, k);
-            }
-
-            _fppMedkitRoot.transform.localPosition = pos;
-            _fppMedkitRoot.transform.localRotation = rot;
-        }
-
         private void RestoreWeaponViewModel()
         {
             if (_hiddenWeaponTransform != null)
@@ -371,20 +484,19 @@ namespace FPS.Systems
             _wasWeaponHidden = false;
         }
 
-        /// <summary>
-        /// Tworzy instancję modelu 3D apteczki (z FBX/prefabu jeśli podpięty lub proceduralny low-poly fallback w URP).
-        /// </summary>
+        public static Transform FindChildByName(Transform root, string targetName)
+        {
+            if (root == null) return null;
+            foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == targetName) return t;
+            }
+            return null;
+        }
+
         public static GameObject CreateMedkitVisual(GameObject prefab, Transform parent, bool castShadows)
         {
-            GameObject instance;
-            if (prefab != null)
-            {
-                instance = Instantiate(prefab, parent);
-            }
-            else
-            {
-                instance = BuildProceduralUrpMedkit(parent);
-            }
+            GameObject instance = prefab != null ? Instantiate(prefab, parent) : BuildProceduralUrpMedkit(parent);
 
             foreach (Collider col in instance.GetComponentsInChildren<Collider>(true))
                 Destroy(col);
@@ -401,27 +513,25 @@ namespace FPS.Systems
             GameObject root = new GameObject("Medkit_Procedural");
             root.transform.SetParent(parent, false);
 
-            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
-            if (urpLit == null) urpLit = Shader.Find("Universal Render Pipeline/Simple Lit");
-
+            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Universal Render Pipeline/Simple Lit");
             Material bodyMat = new Material(urpLit) { color = new Color(0.93f, 0.94f, 0.96f, 1f) };
             Material crossMat = new Material(urpLit) { color = new Color(0.85f, 0.12f, 0.12f, 1f) };
-            Material trimMat = new Material(urpLit) { color = new Color(0.18f, 0.20f, 0.24f, 1f) };
+            Material bandageMat = new Material(urpLit) { color = new Color(0.96f, 0.95f, 0.90f, 1f) };
 
-            CreateBoxPart(root.transform, "Body", Vector3.zero, new Vector3(0.19f, 0.132f, 0.066f), bodyMat);
-            CreateBoxPart(root.transform, "Trim", Vector3.zero, new Vector3(0.196f, 0.138f, 0.016f), trimMat);
-            CreateBoxPart(root.transform, "CrossV_F", new Vector3(0f, 0f, 0.035f), new Vector3(0.024f, 0.072f, 0.006f), crossMat);
-            CreateBoxPart(root.transform, "CrossH_F", new Vector3(0f, 0f, 0.035f), new Vector3(0.072f, 0.024f, 0.006f), crossMat);
-            CreateBoxPart(root.transform, "CrossV_B", new Vector3(0f, 0f, -0.035f), new Vector3(0.024f, 0.072f, 0.006f), crossMat);
-            CreateBoxPart(root.transform, "CrossH_B", new Vector3(0f, 0f, -0.035f), new Vector3(0.072f, 0.024f, 0.006f), crossMat);
-            CreateBoxPart(root.transform, "HandleTop", new Vector3(0f, 0.086f, 0f), new Vector3(0.10f, 0.014f, 0.022f), trimMat);
-            CreateBoxPart(root.transform, "HandleL", new Vector3(-0.042f, 0.074f, 0f), new Vector3(0.016f, 0.022f, 0.020f), trimMat);
-            CreateBoxPart(root.transform, "HandleR", new Vector3(0.042f, 0.074f, 0f), new Vector3(0.016f, 0.022f, 0.020f), trimMat);
+            CreateNoShadowBox(root.transform, "Medkit_Base", new Vector3(0f, -0.01f, 0f), new Vector3(0.19f, 0.10f, 0.066f), bodyMat);
+            CreateNoShadowBox(root.transform, "CrossV", new Vector3(0f, -0.01f, 0.036f), new Vector3(0.022f, 0.062f, 0.005f), crossMat);
+            CreateNoShadowBox(root.transform, "CrossH", new Vector3(0f, -0.01f, 0.036f), new Vector3(0.062f, 0.022f, 0.005f), crossMat);
 
+            GameObject lidPivot = new GameObject("Medkit_LidPivot");
+            lidPivot.transform.SetParent(root.transform, false);
+            lidPivot.transform.localPosition = new Vector3(0f, 0.04f, -0.033f);
+            CreateNoShadowBox(lidPivot.transform, "Medkit_Lid", new Vector3(0f, 0.014f, 0.033f), new Vector3(0.194f, 0.028f, 0.070f), bodyMat);
+
+            CreateNoShadowBox(root.transform, "Medkit_BandageRoll", new Vector3(0f, 0.01f, 0f), new Vector3(0.06f, 0.045f, 0.045f), bandageMat);
             return root;
         }
 
-        private static void CreateBoxPart(Transform parent, string name, Vector3 pos, Vector3 scale, Material mat)
+        private static GameObject CreateNoShadowBox(Transform parent, string name, Vector3 pos, Vector3 scale, Material mat)
         {
             GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
             go.name = name;
@@ -430,13 +540,56 @@ namespace FPS.Systems
             go.transform.localScale = scale;
             Destroy(go.GetComponent<Collider>());
             Renderer r = go.GetComponent<Renderer>();
-            if (r != null) r.sharedMaterial = mat;
+            if (r != null)
+            {
+                r.sharedMaterial = mat;
+                r.shadowCastingMode = ShadowCastingMode.Off;
+            }
+            return go;
         }
 
         private static float EaseInOutCubic(float x)
         {
             x = Mathf.Clamp01(x);
             return x < 0.5f ? 4f * x * x * x : 1f - Mathf.Pow(-2f * x + 2f, 3f) * 0.5f;
+        }
+    }
+
+    /// <summary>
+    /// Krótkożyjący rekwizyt wyrzuconej pustej apteczki — spada łukiem z obrotem i znika po upływie czasu.
+    /// </summary>
+    public class TossedMedkitProp : MonoBehaviour
+    {
+        private Vector3 _velocity;
+        private Vector3 _angularVel;
+        private float _lifeRemaining = 1.5f;
+
+        public void Launch(Vector3 velocity, Vector3 angularVelocityDeg, float lifetime)
+        {
+            _velocity = velocity;
+            _angularVel = angularVelocityDeg;
+            _lifeRemaining = lifetime;
+        }
+
+        private void Update()
+        {
+            float dt = Time.deltaTime;
+            _lifeRemaining -= dt;
+            if (_lifeRemaining <= 0f)
+            {
+                Destroy(gameObject);
+                return;
+            }
+
+            _velocity += Physics.gravity * dt;
+            transform.position += _velocity * dt;
+            transform.Rotate(_angularVel * dt, Space.Self);
+
+            if (_lifeRemaining < 0.35f)
+            {
+                float s = Mathf.Clamp01(_lifeRemaining / 0.35f);
+                transform.localScale = Vector3.one * (1.15f * s);
+            }
         }
     }
 }

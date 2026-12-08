@@ -612,6 +612,20 @@ namespace FPS.Systems
                 if (col == null)
                     continue;
 
+                CrateLootPickup crateLoot = col.GetComponentInParent<CrateLootPickup>();
+                if (crateLoot != null && crateLoot.CanBePickedUp)
+                {
+                    if (PullOrCollect(crateLoot.transform, center))
+                    {
+                        if (CollectCrateLoot(crateLoot))
+                        {
+                            Destroy(crateLoot.gameObject);
+                            PlayPickupSound();
+                        }
+                    }
+                    continue;
+                }
+
                 AmmoPickup ammoPickup = col.GetComponentInParent<AmmoPickup>();
                 if (ammoPickup != null && ammoPool != null)
                 {
@@ -648,6 +662,50 @@ namespace FPS.Systems
                     }
                 }
             }
+        }
+
+        private bool CollectCrateLoot(CrateLootPickup loot)
+        {
+            if (loot == null)
+                return false;
+
+            switch (loot.lootKind)
+            {
+                case CrateLootKind.FirearmWeapon:
+                    if (hotbarController != null && loot.weaponSlotIndex >= 0)
+                    {
+                        hotbarController.UnlockSlot(loot.weaponSlotIndex, equipImmediately: true);
+                        ShowTransientPrompt($"ZDOBYTO BROŃ: {loot.displayName}! (Odblokowano ulepszenia broni palnej)", 3.2f);
+                        return true;
+                    }
+                    return false;
+
+                case CrateLootKind.Medkit:
+                    PlayerMedkitController medkitCtrl = FindAnyObjectByType<PlayerMedkitController>();
+                    if (medkitCtrl != null)
+                    {
+                        int added = medkitCtrl.AddMedkits(loot.amount);
+                        if (added > 0)
+                        {
+                            ShowTransientPrompt($"Zebrano: Apteczka x{added} ([5] lub [H] aby użyć)", 2.4f);
+                            return true;
+                        }
+                        ShowTransientPrompt("Limit apteczek jest pełny!", 1.5f);
+                        return false;
+                    }
+                    return false;
+
+                case CrateLootKind.Ammo:
+                    if (ammoPool != null)
+                    {
+                        ammoPool.AddAmmo(loot.ammoType, loot.amount);
+                        ShowTransientPrompt($"+{loot.amount} {loot.displayName}", 1.8f);
+                        return true;
+                    }
+                    return false;
+            }
+
+            return false;
         }
 
         private void PlayPickupSound()

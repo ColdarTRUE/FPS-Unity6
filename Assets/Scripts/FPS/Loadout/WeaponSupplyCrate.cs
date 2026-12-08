@@ -1,11 +1,15 @@
-using System;
+using System.Collections;
 using UnityEngine;
 
 namespace FPS.Systems
 {
     /// <summary>
     /// Skrzynka z bronią pojawiająca się na środku areny podczas 30-sekundowej przerwy przed 5. falą.
-    /// Po otwarciu (E) losuje 50/50 Pistolet (slot 2) lub Karabin (slot 1), odblokowuje broń i dodaje zapas amunicji.
+    /// Po otwarciu (E):
+    /// 1) Otwiera wieko z płynną animacją,
+    /// 2) Wypuszcza złote iskry URP ze środka,
+    /// 3) Wyrzuca fizycznie broń palną (50/50 Pistolet lub Karabin), amunicję oraz apteczkę na ziemię wokół skrzyni,
+    /// 4) Pozostaje otwarta na arenie przez kilka sekund, zanim łagodnie zniknie.
     /// </summary>
     [RequireComponent(typeof(Collider))]
     public class WeaponSupplyCrate : MonoBehaviour
@@ -14,10 +18,24 @@ namespace FPS.Systems
         [SerializeField] private int pistolStarterAmmo = 21;
         [SerializeField] private int rifleStarterAmmo = 60;
 
+        [Header("Animacja otwarcia i czas pozostania skrzyni")]
+        [SerializeField] private float lidOpenDuration = 0.55f;
+        [SerializeField] private float lidOpenAngle = -108f;
+        [SerializeField] private float remainOpenSeconds = 5.5f;
+
         [Header("Opcjonalny dźwięk otwarcia")]
         public AudioClip openClip;
 
         private bool _isOpened;
+        private Transform _lidPivot;
+        private Quaternion _lidClosedRot;
+
+        private void Awake()
+        {
+            _lidPivot = FindChildByName(transform, "Crate_LidPivot");
+            if (_lidPivot != null)
+                _lidClosedRot = _lidPivot.localRotation;
+        }
 
         public string GetPromptText()
         {
@@ -31,64 +49,294 @@ namespace FPS.Systems
 
             _isOpened = true;
 
-            int rifleSlot = (int)HotbarSlotType.PrimaryWeapon;
-            int pistolSlot = (int)HotbarSlotType.SecondaryWeapon;
-
-            bool rifleUnlocked = hotbar.IsSlotUnlocked(rifleSlot);
-            bool pistolUnlocked = hotbar.IsSlotUnlocked(pistolSlot);
-
-            int chosenSlot;
-            if (!rifleUnlocked && !pistolUnlocked)
-            {
-                // 50/50 między Pistoletem a Karabinem
-                chosenSlot = UnityEngine.Random.value < 0.5f ? pistolSlot : rifleSlot;
-            }
-            else if (!pistolUnlocked)
-            {
-                chosenSlot = pistolSlot;
-            }
-            else if (!rifleUnlocked)
-            {
-                chosenSlot = rifleSlot;
-            }
-            else
-            {
-                chosenSlot = UnityEngine.Random.value < 0.5f ? pistolSlot : rifleSlot;
-            }
-
-            hotbar.UnlockSlot(chosenSlot, equipImmediately: true);
-
-            string weaponName = chosenSlot == rifleSlot ? "KARABIN" : "PISTOLET";
-            if (ammoPool != null)
-            {
-                if (chosenSlot == rifleSlot)
-                    ammoPool.AddAmmo(AmmoType.Rifle, rifleStarterAmmo);
-                else
-                    ammoPool.AddAmmo(AmmoType.Pistol, pistolStarterAmmo);
-            }
-
-            // Drop apteczki razem z bronią palną (zawsze 1 + szansa na dodatkową z Drzewka Umiejętności)
-            PlayerMedkitController medkitCtrl = hotbar.GetComponent<PlayerMedkitController>();
-            if (medkitCtrl == null)
-                medkitCtrl = FindAnyObjectByType<PlayerMedkitController>();
-
-            int medkitsToDrop = 1;
-            float bonusChance = PlayerProgression.GetMedkitBonusDropChance();
-            if (bonusChance > 0f && UnityEngine.Random.value < bonusChance)
-                medkitsToDrop++;
-
-            int addedMedkits = medkitCtrl != null ? medkitCtrl.AddMedkits(medkitsToDrop) : 0;
+            WaveManager wm = FindAnyObjectByType<WaveManager>();
+            if (wm != null)
+                wm.NotifyWeaponCrateOpened();
 
             if (openClip != null)
             {
                 AudioSource.PlayClipAtPoint(openClip, transform.position, 0.9f);
             }
 
-            Destroy(gameObject);
+            StartCoroutine(OpenAndDropLootRoutine(hotbar));
+            return "Otwarto skrzynię! Zbierz broń, amunicję i apteczkę z ziemi.";
+        }
 
-            if (addedMedkits > 0)
-                return $"ZDOBYTO BROŃ: {weaponName} + APTECZKA x{addedMedkits}! ([5] lub [H] aby użyć)";
-            return $"ZDOBYTO BROŃ: {weaponName}! (Limit apteczek pełny)";
+        private IEnumerator OpenAndDropLootRoutine(WeaponHotbarController hotbar)
+        {
+            // 1. Złote iskry i ciepły złoty błysk ze skrzyni
+            ParticleSystem sparks = SpawnGoldenSparks();
+            Light glowLight = SpawnGoldenGlowLight();
+
+            // 2. Wybór broni (50/50 między Pistoletem a Karabinem)
+            int rifleSlot = (int)HotbarSlotType.PrimaryWeapon;
+            int pistolSlot = (int)HotbarSlotType.SecondaryWeapon;
+            bool rifleUnlocked = hotbar.IsSlotUnlocked(rifleSlot);
+            bool pistolUnlocked = hotbar.IsSlotUnlocked(pistolSlot);
+
+            int chosenSlot;
+            if (!rifleUnlocked && !pistolUnlocked)
+                chosenSlot = Random.value < 0.5f ? pistolSlot : rifleSlot;
+            else if (!pistolUnlocked)
+                chosenSlot = pistolSlot;
+            else if (!rifleUnlocked)
+                chosenSlot = rifleSlot;
+            else
+                chosenSlot = Random.value < 0.5f ? pistolSlot : rifleSlot;
+
+            bool isRifle = chosenSlot == rifleSlot;
+            string weaponName = isRifle ? "KARABIN" : "PISTOLET";
+            AmmoType ammoType = isRifle ? AmmoType.Rifle : AmmoType.Pistol;
+            int ammoAmount = isRifle ? rifleStarterAmmo : pistolStarterAmmo;
+
+            int medkitsToDrop = 1;
+            float bonusChance = PlayerProgression.GetMedkitBonusDropChance();
+            if (bonusChance > 0f && Random.value < bonusChance)
+                medkitsToDrop++;
+
+            // 3. Płynne otwarcie wieka skrzyni + wyrzut przedmiotów w połowie otwarcia
+            bool lootSpawned = false;
+            float elapsed = 0f;
+            while (elapsed < lidOpenDuration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / Mathf.Max(0.05f, lidOpenDuration));
+                // Lekkie przeregulowanie sprężyste dla ciężkiego wieka
+                float ease = 1f - Mathf.Pow(1f - t, 3f);
+                float overshoot = Mathf.Sin(t * Mathf.PI) * 0.06f;
+
+                if (_lidPivot != null)
+                {
+                    _lidPivot.localRotation = _lidClosedRot * Quaternion.Euler(lidOpenAngle * (ease + overshoot), 0f, 0f);
+                }
+
+                if (!lootSpawned && t >= 0.42f)
+                {
+                    lootSpawned = true;
+                    SpawnPhysicalCrateLoot(hotbar, chosenSlot, weaponName, ammoType, ammoAmount, medkitsToDrop);
+                }
+
+                yield return null;
+            }
+
+            if (_lidPivot != null)
+                _lidPivot.localRotation = _lidClosedRot * Quaternion.Euler(lidOpenAngle, 0f, 0f);
+
+            if (!lootSpawned)
+                SpawnPhysicalCrateLoot(hotbar, chosenSlot, weaponName, ammoType, ammoAmount, medkitsToDrop);
+
+            // 4. Skrzynia pozostaje otwarta na arenie przez kilka sekund ze złotymi iskrami
+            float stayElapsed = 0f;
+            while (stayElapsed < remainOpenSeconds)
+            {
+                stayElapsed += Time.deltaTime;
+                if (glowLight != null)
+                {
+                    float fade = 1f - Mathf.Clamp01(stayElapsed / remainOpenSeconds);
+                    glowLight.intensity = 3.2f * fade * (0.85f + 0.15f * Mathf.Sin(stayElapsed * 9f));
+                }
+                yield return null;
+            }
+
+            if (sparks != null)
+                sparks.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+
+            // 5. Płynne zniknięcie (skalowanie w dół) i usunięcie obiektu
+            Vector3 startScale = transform.localScale;
+            float fadeDur = 0.55f;
+            float fElapsed = 0f;
+            while (fElapsed < fadeDur)
+            {
+                fElapsed += Time.deltaTime;
+                float k = 1f - Mathf.Clamp01(fElapsed / fadeDur);
+                transform.localScale = startScale * (k * k);
+                yield return null;
+            }
+
+            Destroy(gameObject);
+        }
+
+        private void SpawnPhysicalCrateLoot(
+            WeaponHotbarController hotbar,
+            int chosenSlot,
+            string weaponName,
+            AmmoType ammoType,
+            int ammoAmount,
+            int medkitCount)
+        {
+            Vector3 spawnOrigin = transform.position + Vector3.up * 0.48f;
+            float groundY = transform.position.y + 0.22f;
+
+            // 1) Broń palna na ziemię (kierunek w przód-prawo)
+            WeaponSlotData slotData = hotbar != null ? hotbar.GetSlot(chosenSlot) : null;
+            GameObject weaponDrop = CreateLootObject(
+                $"Drop_{weaponName}",
+                spawnOrigin,
+                slotData != null ? slotData.viewModelPrefab : null,
+                new Color(1f, 0.80f, 0.24f, 1f),
+                new Vector3(0.38f, 0.14f, 0.10f),
+                1.15f
+            );
+            CrateLootPickup wPickup = weaponDrop.AddComponent<CrateLootPickup>();
+            Vector3 wDir = (transform.forward * 0.85f + transform.right * 0.55f).normalized;
+            wPickup.InitializeAndLaunch(
+                CrateLootKind.FirearmWeapon, weaponName, chosenSlot, ammoType, 1,
+                wDir * 2.35f + Vector3.up * 4.4f, groundY + 0.08f, 0.55f
+            );
+
+            // 2) Apteczka(i) na ziemię (kierunek w przód-lewo)
+            PlayerMedkitController medkitCtrl = FindAnyObjectByType<PlayerMedkitController>();
+            GameObject medkitPrefab = medkitCtrl != null ? medkitCtrl.MedkitModelPrefab : null;
+            for (int m = 0; m < medkitCount; m++)
+            {
+                GameObject medDrop = new GameObject($"Drop_Apteczka_{m + 1}");
+                medDrop.transform.position = spawnOrigin;
+                GameObject vis = PlayerMedkitController.CreateMedkitVisual(medkitPrefab, medDrop.transform, castShadows: true);
+                vis.transform.localPosition = Vector3.zero;
+                vis.transform.localScale = Vector3.one * 1.35f;
+
+                CrateLootPickup mPickup = medDrop.AddComponent<CrateLootPickup>();
+                float sideAngle = m == 0 ? -0.65f : -1.15f;
+                Vector3 mDir = (transform.forward * 0.78f + transform.right * sideAngle).normalized;
+                mPickup.InitializeAndLaunch(
+                    CrateLootKind.Medkit, "Apteczka", -1, AmmoType.Pistol, 1,
+                    mDir * (2.2f + m * 0.45f) + Vector3.up * (4.1f + m * 0.4f), groundY, 0.55f
+                );
+            }
+
+            // 3) Paczka amunicji do wylosowanej broni (kierunek w bok)
+            GameObject ammoDrop = CreateLootObject(
+                $"Drop_Ammo_{ammoType}",
+                spawnOrigin,
+                null,
+                new Color(0.86f, 0.68f, 0.22f, 1f),
+                new Vector3(0.24f, 0.15f, 0.16f),
+                1.0f
+            );
+            CrateLootPickup aPickup = ammoDrop.AddComponent<CrateLootPickup>();
+            Vector3 aDir = (-transform.forward * 0.55f + transform.right * 0.85f).normalized;
+            string ammoLabel = ammoType == AmmoType.Rifle ? "Amunicja (Karabin)" : "Amunicja (Pistolet)";
+            aPickup.InitializeAndLaunch(
+                CrateLootKind.Ammo, ammoLabel, -1, ammoType, ammoAmount,
+                aDir * 2.15f + Vector3.up * 3.8f, groundY - 0.04f, 0.55f
+            );
+        }
+
+        private static GameObject CreateLootObject(
+            string objName,
+            Vector3 position,
+            GameObject visualPrefab,
+            Color fallbackColor,
+            Vector3 fallbackSize,
+            float visualScale)
+        {
+            GameObject root = new GameObject(objName);
+            root.transform.position = position;
+
+            if (visualPrefab != null)
+            {
+                GameObject vis = Instantiate(visualPrefab, root.transform);
+                vis.transform.localPosition = Vector3.zero;
+                vis.transform.localRotation = Quaternion.identity;
+                vis.transform.localScale = Vector3.one * visualScale;
+                foreach (Collider c in vis.GetComponentsInChildren<Collider>(true))
+                    Destroy(c);
+            }
+            else
+            {
+                GameObject box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                box.transform.SetParent(root.transform, false);
+                box.transform.localScale = fallbackSize;
+                Destroy(box.GetComponent<Collider>());
+
+                Shader urpLit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Universal Render Pipeline/Simple Lit");
+                Renderer r = box.GetComponent<Renderer>();
+                if (r != null && urpLit != null)
+                    r.sharedMaterial = new Material(urpLit) { color = fallbackColor };
+            }
+
+            return root;
+        }
+
+        private ParticleSystem SpawnGoldenSparks()
+        {
+            GameObject psObj = new GameObject("Crate_GoldenSparks");
+            psObj.transform.SetParent(transform, false);
+            psObj.transform.localPosition = new Vector3(0f, 0.42f, 0f);
+
+            ParticleSystem ps = psObj.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+            var main = ps.main;
+            main.duration = remainOpenSeconds;
+            main.loop = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.65f, 1.45f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(1.6f, 4.2f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.13f);
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(1f, 0.90f, 0.35f, 1f),
+                new Color(1f, 0.62f, 0.12f, 1f)
+            );
+            main.gravityModifier = 0.25f;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = 140;
+
+            var emission = ps.emission;
+            emission.rateOverTime = 24f;
+            emission.SetBursts(new[]
+            {
+                new ParticleSystem.Burst(0.05f, 42),
+                new ParticleSystem.Burst(0.28f, 26)
+            });
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(0.85f, 0.08f, 0.45f);
+
+            var velOverLife = ps.velocityOverLifetime;
+            velOverLife.enabled = true;
+            velOverLife.y = new ParticleSystem.MinMaxCurve(0.8f, 1.6f);
+
+            var sizeOverLife = ps.sizeOverLifetime;
+            sizeOverLife.enabled = true;
+            sizeOverLife.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 1f, 1f, 0f));
+
+            ParticleSystemRenderer psr = psObj.GetComponent<ParticleSystemRenderer>();
+            if (psr != null)
+            {
+                Shader particleShader = Shader.Find("Universal Render Pipeline/Particles/Unlit")
+                    ?? Shader.Find("Sprites/Default");
+                Material sparkMat = new Material(particleShader);
+                sparkMat.color = new Color(1f, 0.85f, 0.25f, 1f);
+                psr.sharedMaterial = sparkMat;
+                psr.renderMode = ParticleSystemRenderMode.Billboard;
+            }
+
+            ps.Play();
+            return ps;
+        }
+
+        private Light SpawnGoldenGlowLight()
+        {
+            GameObject lightObj = new GameObject("Crate_GoldenGlowLight");
+            lightObj.transform.SetParent(transform, false);
+            lightObj.transform.localPosition = new Vector3(0f, 0.65f, 0f);
+            Light l = lightObj.AddComponent<Light>();
+            l.type = LightType.Point;
+            l.color = new Color(1f, 0.78f, 0.22f, 1f);
+            l.range = 5.5f;
+            l.intensity = 3.2f;
+            return l;
+        }
+
+        private static Transform FindChildByName(Transform root, string name)
+        {
+            foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == name)
+                    return t;
+            }
+            return null;
         }
     }
 }

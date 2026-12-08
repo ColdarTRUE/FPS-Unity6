@@ -60,6 +60,12 @@ public class WaveManager : MonoBehaviour
 
     public int CurrentRound { get; private set; } = 0;
     public int ZombiesRemaining { get; private set; } = 0;
+    private bool _crateOpenedThisBreak;
+
+    public void NotifyWeaponCrateOpened()
+    {
+        _crateOpenedThisBreak = true;
+    }
 
     private void Reset()
     {
@@ -92,15 +98,24 @@ public class WaveManager : MonoBehaviour
 
             if (isCrateBreak && weaponCratePrefab != null)
             {
+                _crateOpenedThisBreak = false;
                 SpawnWeaponCrateAtCenter();
             }
 
             // Przerwa przed rozpoczęciem kolejnej rundy (30s przed 5. falą, standardowo 3s)
             while (timer > 0f)
             {
-                string countdownMsg = isCrateBreak
-                    ? $"Następna fala za: {Mathf.CeilToInt(timer)}s\n<size=65%>Skrzynka z bronią pojawiła się na środku areny!</size>"
-                    : $"Runda {nextRound} za {timer:F1}s...";
+                string countdownMsg;
+                if (isCrateBreak)
+                {
+                    countdownMsg = _crateOpenedThisBreak
+                        ? $"Następna fala za: {Mathf.CeilToInt(timer)}s"
+                        : $"Następna fala za: {Mathf.CeilToInt(timer)}s\n<size=68%>Skrzynka z bronią pojawiła się na środku areny!</size>";
+                }
+                else
+                {
+                    countdownMsg = $"Runda {nextRound} za {timer:F1}s...";
+                }
 
                 if (waveAnnouncementText != null)
                 {
@@ -111,10 +126,9 @@ public class WaveManager : MonoBehaviour
                 if (roundText != null)
                     roundText.text = CurrentRound == 0 ? "Przygotuj się!" : $"Runda: {CurrentRound}";
 
+                // W prawym górnym rogu pokazujemy tylko zwięzły, jednoliniowy status (bez duplikowania pełnego komunikatu)
                 if (zombiesRemainingText != null)
-                    zombiesRemainingText.text = isCrateBreak
-                        ? $"Następna fala za: {Mathf.CeilToInt(timer)}s"
-                        : countdownMsg;
+                    zombiesRemainingText.text = $"Przerwa: {Mathf.CeilToInt(timer)}s";
 
                 timer -= Time.deltaTime;
                 yield return null;
