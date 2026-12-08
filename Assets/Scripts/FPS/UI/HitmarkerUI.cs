@@ -18,9 +18,10 @@ namespace FPS.Systems.UI
 
         [Header("Kolory i czasy")]
         [SerializeField] private Color normalHitColor = Color.white;
-        [SerializeField] private Color criticalHitColor = new Color(1f, 0.24f, 0.2f, 1f);
+        [SerializeField] private Color killHitColor = new Color(1f, 0.22f, 0.18f, 1f);
+        [SerializeField] private Color headshotHitColor = new Color(1f, 0.82f, 0.16f, 1f);
         [SerializeField] private float normalDuration = 0.12f;
-        [SerializeField] private float criticalDuration = 0.18f;
+        [SerializeField] private float criticalDuration = 0.20f;
 
         [Header("Dźwięk trafienia")]
         public AudioClip hitmarkerClip;
@@ -57,6 +58,8 @@ namespace FPS.Systems.UI
         {
             if (Instance != null)
                 Instance.Trigger(isHeadshot || isKill, isHeadshot);
+
+            DynamicCrosshairUI.NotifyHit(isHeadshot, isKill);
         }
 
         public void Trigger(bool isCritical, bool isHeadshot)
@@ -64,7 +67,8 @@ namespace FPS.Systems.UI
             _activeDuration = isCritical ? criticalDuration : normalDuration;
             _fadeTimer = _activeDuration;
 
-            Color c = isCritical ? criticalHitColor : normalHitColor;
+            // Złoty błysk dla trafienia w głowę (krytyk), czerwony dla zabójstwa, biały dla zwykłego trafienia
+            Color c = isHeadshot ? headshotHitColor : (isCritical ? killHitColor : normalHitColor);
             if (tickImages != null)
             {
                 for (int i = 0; i < tickImages.Length; i++)
@@ -75,15 +79,15 @@ namespace FPS.Systems.UI
             }
 
             if (markerRoot != null)
-                markerRoot.localScale = Vector3.one * (isCritical ? 1.32f : 1.0f);
+                markerRoot.localScale = Vector3.one * (isHeadshot ? 1.44f : (isCritical ? 1.28f : 1.0f));
 
             if (canvasGroup != null)
                 canvasGroup.alpha = 1f;
 
             if (hitmarkerClip != null && hitAudioSource != null)
             {
-                hitAudioSource.pitch = isHeadshot ? 1.25f : Random.Range(0.95f, 1.05f);
-                hitAudioSource.PlayOneShot(hitmarkerClip, isCritical ? 0.85f : 0.65f);
+                hitAudioSource.pitch = isHeadshot ? 1.32f : (isCritical ? 1.12f : Random.Range(0.95f, 1.05f));
+                hitAudioSource.PlayOneShot(hitmarkerClip, isCritical ? 0.88f : 0.65f);
             }
         }
 

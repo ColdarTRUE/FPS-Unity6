@@ -1280,10 +1280,10 @@ RectTransform:
   - {fileID: 117337285}
   m_Father: {fileID: 1090716980}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 172, y: -41}
+  m_SizeDelta: {x: 108, y: 82}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &191152691
 MonoBehaviour:
@@ -2635,7 +2635,8 @@ MonoBehaviour:
   markerRoot: {fileID: 0}
   tickImages: []
   normalHitColor: {r: 1, g: 1, b: 1, a: 1}
-  criticalHitColor: {r: 1, g: 0.24, b: 0.2, a: 1}
+  killHitColor: {r: 1, g: 0.22, b: 0.18, a: 1}
+  headshotHitColor: {r: 1, g: 0.82, b: 0.16, a: 1}
   normalDuration: 0.12
   criticalDuration: 0.18
   hitmarkerClip: {fileID: 8300000, guid: f3aaad2bd639a50458a0c7ba64736b12, type: 3}
@@ -2845,6 +2846,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 424666067}
+  - component: {fileID: 424666068}
   m_Layer: 5
   m_Name: Crosshair
   m_TagString: Untagged
@@ -2873,6 +2875,27 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 32, y: 32}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &424666068
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 424666066}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e595db3bb32433b4ea3db0c91e6197fa, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FPS.Systems.UI.DynamicCrosshairUI
+  defaultColor: {r: 1, g: 1, b: 1, a: 0.92}
+  enemyAimColor: {r: 1, g: 0.24, b: 0.22, a: 0.98}
+  meleeOutOfRangeEnemyColor: {r: 1, g: 0.56, b: 0.42, a: 0.95}
+  meleeInRangeBatColor: {r: 1, g: 0.78, b: 0.16, a: 1}
+  meleeInRangeKatanaColor: {r: 1, g: 0.36, b: 0.16, a: 1}
+  hitFlashNormalColor: {r: 1, g: 0.95, b: 0.65, a: 1}
+  hitFlashCritColor: {r: 1, g: 0.84, b: 0.15, a: 1}
+  firearmDetectRange: 65
+  colorBlendSpeed: 18
 --- !u!1 &426213058
 GameObject:
   m_ObjectHideFlags: 0
@@ -7836,10 +7859,10 @@ RectTransform:
   - {fileID: 1643486042}
   m_Father: {fileID: 1090716980}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 526, y: -41}
+  m_SizeDelta: {x: 108, y: 82}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1277234616
 MonoBehaviour:
@@ -11107,10 +11130,10 @@ RectTransform:
   - {fileID: 1784800448}
   m_Father: {fileID: 1090716980}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 290, y: -41}
+  m_SizeDelta: {x: 108, y: 82}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1675573278
 MonoBehaviour:
@@ -12103,10 +12126,10 @@ RectTransform:
   - {fileID: 29587513}
   m_Father: {fileID: 1090716980}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 408, y: -41}
+  m_SizeDelta: {x: 108, y: 82}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1895383074
 MonoBehaviour:
@@ -12325,10 +12348,10 @@ RectTransform:
   - {fileID: 2114525142}
   m_Father: {fileID: 1090716980}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 54, y: -41}
+  m_SizeDelta: {x: 108, y: 82}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1996624827
 MonoBehaviour:

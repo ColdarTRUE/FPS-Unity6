@@ -48,6 +48,7 @@ namespace FPS.Systems
         private WorldPickup _focusedPickup;
         private AmmoPickup _focusedAmmoPickup;
         private WeaponSupplyCrate _focusedCrate;
+        private CrateLootPickup _focusedCrateLoot;
         private string _lastTrapInspectText = string.Empty;
 
         private bool _isPlacementPreviewActive;
@@ -799,12 +800,40 @@ namespace FPS.Systems
                 }
             }
 
+            // 3. Gdy nie celujemy w skrzynię, sprawdzamy czy gracz patrzy na leżący na podłodze drop (etykieta bez zaśmiecania ekranu)
+            CrateLootPickup aimedLoot = null;
+            if (bestCrate == null && playerCamera != null)
+            {
+                float lootCheckDist = CameraViewModeController.IsThirdPersonActive ? 8.5f : 5.8f;
+                Ray lootRay = new Ray(playerCamera.transform.position, playerCamera.transform.forward);
+                RaycastHit[] lootHits = Physics.RaycastAll(lootRay, lootCheckDist, ~0, QueryTriggerInteraction.Collide);
+                Array.Sort(lootHits, (a, b) => a.distance.CompareTo(b.distance));
+                for (int i = 0; i < lootHits.Length; i++)
+                {
+                    Collider lc = lootHits[i].collider;
+                    if (lc == null || lc.CompareTag("Player") || lc.GetComponentInParent<PlayerStats>() != null)
+                        continue;
+
+                    CrateLootPickup lp = lc.GetComponentInParent<CrateLootPickup>();
+                    if (lp != null && lp.CanBePickedUp)
+                    {
+                        aimedLoot = lp;
+                        break;
+                    }
+
+                    if (!lc.isTrigger)
+                        break;
+                }
+            }
+
+            _focusedCrateLoot = aimedLoot;
             SetFocusedTarget(null, null, bestCrate);
         }
 
         private void SetFocusedTarget(WorldPickup pickup, AmmoPickup ammoPickup, WeaponSupplyCrate crate)
         {
-            if (_focusedPickup == pickup && _focusedAmmoPickup == ammoPickup && _focusedCrate == crate)
+            bool lootChanged = _focusedCrate == crate && _focusedPickup == pickup && _focusedAmmoPickup == ammoPickup;
+            if (lootChanged && _focusedCrateLoot == null && Time.time < _transientPromptUntil)
                 return;
 
             _focusedPickup = pickup;
@@ -813,6 +842,11 @@ namespace FPS.Systems
 
             if (_focusedCrate != null)
                 EmitPrompt(_focusedCrate.GetPromptText());
+            else if (_focusedCrateLoot != null)
+            {
+                string qty = _focusedCrateLoot.lootKind == CrateLootKind.Ammo ? $" x{_focusedCrateLoot.amount}" : string.Empty;
+                EmitPrompt($"{_focusedCrateLoot.displayName}{qty} — Podejdź, aby podnieść");
+            }
             else if (_focusedAmmoPickup != null)
                 EmitPrompt(_focusedAmmoPickup.GetPromptText(ammoPool));
             else if (_focusedPickup != null)

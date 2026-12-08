@@ -23,9 +23,10 @@ namespace FPS.Systems
         [SerializeField] private float lidOpenAngle = -108f;
         [SerializeField] private float remainOpenSeconds = 5.5f;
 
-        [Header("Opcjonalny dźwięk otwarcia i model 3D amunicji karabinowej")]
+        [Header("Opcjonalny dźwięk otwarcia i modele 3D paczek amunicji")]
         public AudioClip openClip;
         public GameObject rifleAmmoBoxPrefab;
+        public GameObject pistolAmmoBoxPrefab;
 
         private bool _isOpened;
         private Transform _lidPivot;
@@ -215,22 +216,23 @@ namespace FPS.Systems
                 );
             }
 
-            // 3) Paczka amunicji do wylosowanej broni (model 3D skrzynki dla amunicji karabinowej)
-            GameObject ammoVisualPrefab = ammoType == AmmoType.Rifle ? rifleAmmoBoxPrefab : null;
+            // 3) Paczka amunicji do wylosowanej broni (dedykowany model 3D dla karabinu i pistoletu, bez prymitywnego sześcianu)
+            GameObject ammoVisualPrefab = ammoType == AmmoType.Rifle ? rifleAmmoBoxPrefab : pistolAmmoBoxPrefab;
             GameObject ammoDrop = CreateLootObject(
                 $"Drop_Ammo_{ammoType}",
                 spawnOrigin,
                 ammoVisualPrefab,
                 new Color(0.86f, 0.68f, 0.22f, 1f),
                 new Vector3(0.24f, 0.15f, 0.16f),
-                ammoVisualPrefab != null ? 1.15f : 1.0f
+                ammoVisualPrefab != null ? 1.20f : 1.0f
             );
             CrateLootPickup aPickup = ammoDrop.AddComponent<CrateLootPickup>();
             Vector3 aDir = (-transform.forward * 0.55f + transform.right * 0.85f).normalized;
             string ammoLabel = ammoType == AmmoType.Rifle ? "Amunicja (Karabin)" : "Amunicja (Pistolet)";
+            float ammoRestY = ammoVisualPrefab != null ? (transform.position.y + 0.04f) : (groundY - 0.04f);
             aPickup.InitializeAndLaunch(
                 CrateLootKind.Ammo, ammoLabel, -1, ammoType, ammoAmount,
-                aDir * 2.15f + Vector3.up * 3.8f, groundY - 0.04f, 0.55f
+                aDir * 2.15f + Vector3.up * 3.8f, ammoRestY, 0.55f
             );
         }
 
