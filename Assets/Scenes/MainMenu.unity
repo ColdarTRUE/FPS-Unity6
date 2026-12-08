@@ -5061,6 +5061,7 @@ MonoBehaviour:
   optionsBackButton: {fileID: 46339414}
   skillUpgradeClip: {fileID: 8300000, guid: a529d8e20c73e114681133d928df7ea7, type: 3}
   menuAudioSource: {fileID: 0}
+  playerPreviewPrefab: {fileID: 919132149155446097, guid: 72cda3980ddda57468fc01c8ed50c2ae, type: 3}
 --- !u!114 &815265307
 MonoBehaviour:
   m_ObjectHideFlags: 0

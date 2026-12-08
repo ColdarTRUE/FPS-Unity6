@@ -59,7 +59,8 @@ namespace FPS.Systems
             if (baseAmount <= 0)
                 return 0;
 
-            return Mathf.Max(1, Mathf.RoundToInt(baseAmount * Mathf.Max(0.1f, pickupAmmoMultiplier)));
+            float customMult = CharacterCustomizationProgression.ComputeActiveBonuses().ammoFindMultiplier;
+            return Mathf.Max(1, Mathf.RoundToInt(baseAmount * Mathf.Max(0.1f, pickupAmmoMultiplier * customMult)));
         }
 
         public int GetAdjustedCraftAmount(int baseAmount)

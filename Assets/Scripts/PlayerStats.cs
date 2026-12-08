@@ -49,6 +49,8 @@ public class PlayerStats : MonoBehaviour
     public bool IsDead { get; private set; }
     public event Action OnPlayerDied;
     private float _healFlashUntil;
+    private float _customDamageReduction;
+    private float _customXpMultiplier = 1f;
 
     private void Awake()
     {
@@ -88,19 +90,24 @@ public class PlayerStats : MonoBehaviour
     {
         IsDead = false;
         isGodmode = PlayerProgression.CheatGodMode;
-        maxHealth += PlayerProgression.GetBonusMaxHealth();
+        CustomizationComputedBonuses customBonuses = CharacterCustomizationProgression.ComputeActiveBonuses();
+        _customDamageReduction = customBonuses.damageReductionPct;
+        _customXpMultiplier = customBonuses.xpMultiplier;
+
+        maxHealth += PlayerProgression.GetBonusMaxHealth() + customBonuses.bonusMaxHp;
         currentHealth = maxHealth;
 
         if (firstPersonController != null)
         {
-            float spdMult = PlayerProgression.GetMoveSpeedMultiplier();
+            float spdMult = PlayerProgression.GetMoveSpeedMultiplier() * customBonuses.moveSpeedMultiplier;
             firstPersonController.MoveSpeed *= spdMult;
             firstPersonController.SprintSpeed *= spdMult;
+            firstPersonController.JumpHeight *= customBonuses.jumpHeightMultiplier;
         }
 
         PlayerStaminaAndDodge staminaComp = GetComponent<PlayerStaminaAndDodge>();
         if (staminaComp != null)
-            staminaComp.MultiplyStaminaDrain(PlayerProgression.GetStaminaCostMultiplier());
+            staminaComp.MultiplyStaminaDrain(PlayerProgression.GetStaminaCostMultiplier() * customBonuses.staminaCostMultiplier);
 
         xpToNextLevel = PlayerProgression.CalculateXpForLevel(level, baseXpToNextLevel, xpGrowthMultiplier);
         PlayerProgression.RecordLevelReached(level);
@@ -168,7 +175,7 @@ public class PlayerStats : MonoBehaviour
         if (IsDead || amount <= 0f)
             return;
 
-        currentXP += amount;
+        currentXP += amount * _customXpMultiplier;
 
         while (currentXP >= xpToNextLevel)
         {
@@ -195,7 +202,8 @@ public class PlayerStats : MonoBehaviour
         if (IsDead || isGodmode || amount <= 0f)
             return;
 
-        currentHealth = Mathf.Max(0f, currentHealth - amount);
+        float reducedDamage = amount * (1f - Mathf.Clamp(_customDamageReduction, 0f, 0.50f));
+        currentHealth = Mathf.Max(0f, currentHealth - reducedDamage);
         UpdateUI();
 
         if (currentHealth <= 0f)

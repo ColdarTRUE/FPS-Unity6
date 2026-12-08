@@ -457,6 +457,7 @@ namespace FPS.Systems
                 PlayerPrefs.DeleteKey(keysToDelete[i]);
 
             PlayerPrefs.Save();
+            CharacterCustomizationProgression.ResetToDefaults();
             OnCheatsChanged?.Invoke();
             OnProgressionChanged?.Invoke();
         }

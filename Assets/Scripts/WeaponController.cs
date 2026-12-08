@@ -1120,10 +1120,11 @@ public class WeaponController : MonoBehaviour
         float skillReloadMult = isRifleWeapon ? PlayerProgression.GetRifleReloadSkillMultiplier() : PlayerProgression.GetPistolReloadSkillMultiplier();
         int skillMagBonus = isRifleWeapon ? PlayerProgression.GetRifleMagSkillBonus() : PlayerProgression.GetPistolMagSkillBonus();
 
+        CustomizationComputedBonuses customBonuses = CharacterCustomizationProgression.ComputeActiveBonuses();
         _gunsmithDamageDelta = (gStats.damage * skillDmgMult) - baseWeaponDmg;
         _gunsmithFireRateMult = Mathf.Max(0.5f, gStats.attackSpeedOrFireRate / baseWeaponRoF);
-        _gunsmithRecoilMult = Mathf.Clamp(gStats.recoilMultiplier * skillRecoilMult, 0.20f, 1.5f);
-        _gunsmithSpreadMult = Mathf.Clamp(gStats.spreadMultiplier * skillSpreadMult, 0.20f, 1.5f);
+        _gunsmithRecoilMult = Mathf.Clamp(gStats.recoilMultiplier * skillRecoilMult * customBonuses.recoilMultiplier, 0.20f, 1.5f);
+        _gunsmithSpreadMult = Mathf.Clamp(gStats.spreadMultiplier * skillSpreadMult * customBonuses.spreadMultiplier, 0.20f, 1.5f);
         _gunsmithIsSuppressed = gStats.isSuppressed;
 
         damage += _gunsmithDamageDelta;

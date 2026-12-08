@@ -113,6 +113,11 @@ namespace FPS.Systems.UI
         [Header("Dźwięki Menu")]
         public AudioClip skillUpgradeClip;
         [SerializeField] private AudioSource menuAudioSource;
+        [Header("Podgląd 3D postaci (Customizacja)")]
+        public GameObject playerPreviewPrefab;
+
+        private GameObject _customizationPanel;
+        private Button _customizationButton;
 
         private Button _resetProgressButton;
         private TMP_Text _resetStatusText;
@@ -195,6 +200,7 @@ namespace FPS.Systems.UI
 
             EnsureResetProgressUI();
             EnsureInfinityMedkitNodeUI();
+            EnsureCustomizationUI();
 
             RefreshSkillTreeUI();
             ShowSkillsSubTab();
@@ -221,6 +227,12 @@ namespace FPS.Systems.UI
         public void ShowGunsmithPanel()
         {
             SetPanels(main: false, playMode: false, skillTree: false, gunsmith: true, options: false);
+        }
+
+        public void ShowCustomizationPanel()
+        {
+            EnsureCustomizationUI();
+            SetPanels(main: false, playMode: false, skillTree: false, gunsmith: false, options: false, customization: true);
         }
 
         public void ShowSkillsSubTab()
@@ -529,14 +541,75 @@ namespace FPS.Systems.UI
                 btn.interactable = !isMax && points >= 1;
         }
 
-        private void SetPanels(bool main, bool playMode, bool skillTree, bool gunsmith, bool options)
+        private void SetPanels(bool main, bool playMode, bool skillTree, bool gunsmith, bool options, bool customization = false)
         {
             if (mainPanel != null) mainPanel.SetActive(main);
             if (playModePanel != null) playModePanel.SetActive(playMode);
             if (skillTreePanel != null) skillTreePanel.SetActive(skillTree);
             if (gunsmithPanel != null) gunsmithPanel.SetActive(gunsmith);
             if (optionsPanel != null) optionsPanel.SetActive(options);
+            if (_customizationPanel != null) _customizationPanel.SetActive(customization);
             if (!options && _resetConfirmModal != null) _resetConfirmModal.SetActive(false);
+        }
+
+        private void EnsureCustomizationUI()
+        {
+            if (mainPanel == null || _customizationPanel != null)
+                return;
+
+            // 1. Tworzymy przycisk CUSTOMIZACJA w MainPanel (klonując styl przycisku Rusznikarza lub Opcji)
+            Transform sourceBtnT = gunsmithButton != null ? gunsmithButton.transform : (optionsButton != null ? optionsButton.transform : null);
+            if (sourceBtnT != null && _customizationButton == null)
+            {
+                Transform existingBtn = sourceBtnT.parent.Find("CustomizationButton");
+                if (existingBtn != null)
+                {
+                    _customizationButton = existingBtn.GetComponent<Button>();
+                }
+                else
+                {
+                    GameObject cloned = Instantiate(sourceBtnT.gameObject, sourceBtnT.parent);
+                    cloned.name = "CustomizationButton";
+                    // Wstawiamy tuż po Rusznikarzu (przed Opcjami)
+                    cloned.transform.SetSiblingIndex(sourceBtnT.GetSiblingIndex() + 1);
+
+                    // Jeśli kontener nie ma LayoutGroup, przesuwamy lekko w dół pod przyciskiem źródłowym
+                    if (sourceBtnT.parent.GetComponent<LayoutGroup>() == null)
+                    {
+                        RectTransform srcRt = sourceBtnT as RectTransform;
+                        RectTransform dstRt = cloned.GetComponent<RectTransform>();
+                        if (srcRt != null && dstRt != null)
+                            dstRt.anchoredPosition = srcRt.anchoredPosition + new Vector2(0f, -(srcRt.sizeDelta.y + 14f));
+                    }
+
+                    _customizationButton = cloned.GetComponent<Button>();
+                    TMP_Text lbl = cloned.GetComponentInChildren<TMP_Text>(true);
+                    if (lbl != null) lbl.text = "CUSTOMIZACJA";
+                }
+
+                if (_customizationButton != null)
+                {
+                    _customizationButton.onClick.RemoveAllListeners();
+                    _customizationButton.onClick.AddListener(ShowCustomizationPanel);
+                }
+            }
+
+            // 2. Tworzymy pełnoekranowy panel CharacterCustomizationPanel na Canvasie
+            Transform canvasParent = mainPanel.transform.parent != null ? mainPanel.transform.parent : transform;
+            Transform existingPanel = canvasParent.Find("CharacterCustomizationPanel");
+            if (existingPanel != null)
+            {
+                _customizationPanel = existingPanel.gameObject;
+                _customizationPanel.SetActive(false);
+                return;
+            }
+
+            _customizationPanel = new GameObject("CharacterCustomizationPanel", typeof(RectTransform));
+            _customizationPanel.SetActive(false);
+            _customizationPanel.transform.SetParent(canvasParent, false);
+            CharacterCustomizationUI ui = _customizationPanel.AddComponent<CharacterCustomizationUI>();
+            ui.mainMenuUI = this;
+            ui.playerPreviewPrefab = playerPreviewPrefab;
         }
 
         private void EnsureResetProgressUI()

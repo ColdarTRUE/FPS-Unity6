@@ -49,7 +49,7 @@ namespace FPS.Systems
         private Quaternion _savedWeaponLocalRot;
 
         public int MedkitCount => _medkitCount;
-        public int MaxMedkits => Mathf.Max(1, baseMaxMedkits + PlayerProgression.GetMedkitMaxCapacityBonus());
+        public int MaxMedkits => Mathf.Max(1, baseMaxMedkits + PlayerProgression.GetMedkitMaxCapacityBonus() + CharacterCustomizationProgression.ComputeActiveBonuses().bonusMedkitCapacity);
         public float HealAmount => baseHealAmount + PlayerProgression.GetTotalPermanentMedkitHealBonus();
         public float UseDuration => Mathf.Max(0.75f, baseUseDuration * PlayerProgression.GetMedkitUseSpeedMultiplier());
         public bool IsUsingMedkit => _isUsingMedkit;

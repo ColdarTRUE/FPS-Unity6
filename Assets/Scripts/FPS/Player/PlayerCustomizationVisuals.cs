@@ -1,0 +1,250 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace FPS.Systems
+{
+    /// <summary>
+    /// Buduje i nakłada ściśle przylegające elementy 3D customizacji (Czapki, Tułów, Spodnie, Buty)
+    /// na kości modelu gracza (Head, Torso, Pelvis, LeftLeg, RightLeg) z użyciem materiałów URP/Lit.
+    /// Działa identycznie w podglądzie 3D w MainMenu oraz na arenie SampleScene (TPS, FPP i cień).
+    /// </summary>
+    public class PlayerCustomizationVisuals : MonoBehaviour
+    {
+        private const string CustomPrefix = "CustomVisual_";
+
+        private Transform _head;
+        private Transform _torso;
+        private Transform _pelvis;
+        private Transform _leftLeg;
+        private Transform _rightLeg;
+        private readonly List<GameObject> _spawnedParts = new List<GameObject>();
+
+        private void Awake()
+        {
+            CacheBones();
+        }
+
+        private void OnEnable()
+        {
+            CharacterCustomizationProgression.OnCustomizationChanged += ApplyFromProgression;
+        }
+
+        private void OnDisable()
+        {
+            CharacterCustomizationProgression.OnCustomizationChanged -= ApplyFromProgression;
+        }
+
+        private void CacheBones()
+        {
+            foreach (Transform t in GetComponentsInChildren<Transform>(true))
+            {
+                switch (t.name)
+                {
+                    case "Head":     _head = t; break;
+                    case "Torso":    _torso = t; break;
+                    case "Pelvis":   _pelvis = t; break;
+                    case "LeftLeg":  _leftLeg = t; break;
+                    case "RightLeg": _rightLeg = t; break;
+                }
+            }
+        }
+
+        public void ApplyFromProgression()
+        {
+            if (_head == null || _torso == null)
+                CacheBones();
+
+            ClearSpawned();
+
+            string hatId = CharacterCustomizationProgression.GetEquippedId(CustomizationSlot.Hat);
+            string torsoId = CharacterCustomizationProgression.GetEquippedId(CustomizationSlot.Torso);
+            string pantsId = CharacterCustomizationProgression.GetEquippedId(CustomizationSlot.Pants);
+            string bootsId = CharacterCustomizationProgression.GetEquippedId(CustomizationSlot.Boots);
+
+            BuildHat(hatId);
+            BuildTorso(torsoId);
+            BuildPants(pantsId);
+            BuildBoots(bootsId);
+
+            // Synchronizujemy tryb cieni FPP/TPS po przebudowie dodatków
+            PlayerThirdPersonAnimator tpp = GetComponent<PlayerThirdPersonAnimator>();
+            if (tpp != null)
+                tpp.SetLocalShadowOnly(tpp.isLocalFirstPersonShadowOnly);
+        }
+
+        private void ClearSpawned()
+        {
+            for (int i = 0; i < _spawnedParts.Count; i++)
+            {
+                if (_spawnedParts[i] != null)
+                    Destroy(_spawnedParts[i]);
+            }
+            _spawnedParts.Clear();
+        }
+
+        private void BuildHat(string hatId)
+        {
+            if (_head == null || hatId == "hat_default")
+                return;
+
+            if (hatId == "hat_cap")
+            {
+                Material capOlive = MakeUrpMat(new Color(0.22f, 0.28f, 0.19f, 1f), 0.75f);
+                Material capTrim = MakeUrpMat(new Color(0.14f, 0.16f, 0.14f, 1f), 0.65f);
+                // Czasza czapki ściśle osadzona na górze głowy (Head top ~ y=0.35)
+                AddPart(_head, "CapDome", new Vector3(0f, 0.305f, 0.035f), new Vector3(0.245f, 0.125f, 0.285f), Vector3.zero, capOlive);
+                AddPart(_head, "CapBand", new Vector3(0f, 0.255f, 0.035f), new Vector3(0.252f, 0.032f, 0.292f), Vector3.zero, capTrim);
+                // Daszek skierowany w +Z
+                AddPart(_head, "CapVisor", new Vector3(0f, 0.248f, 0.205f), new Vector3(0.230f, 0.020f, 0.140f), new Vector3(9f, 0f, 0f), capTrim);
+            }
+            else if (hatId == "hat_helmet")
+            {
+                Material steel = MakeUrpMat(new Color(0.20f, 0.24f, 0.28f, 1f), 0.38f, 0.65f);
+                Material rail = MakeUrpMat(new Color(0.11f, 0.12f, 0.14f, 1f), 0.45f, 0.75f);
+                Material goggle = MakeUrpMat(new Color(0.18f, 0.68f, 0.92f, 1f), 0.20f, 0.35f);
+                // Hełm bojowy ściśle obejmujący głowę
+                AddPart(_head, "HelmetTop", new Vector3(0f, 0.315f, 0.03f), new Vector3(0.275f, 0.155f, 0.335f), Vector3.zero, steel);
+                AddPart(_head, "HelmetRim", new Vector3(0f, 0.235f, 0.015f), new Vector3(0.285f, 0.055f, 0.345f), Vector3.zero, rail);
+                // Taktyczne gogle spoczywające na czole hełmu
+                AddPart(_head, "HelmetGoggles", new Vector3(0f, 0.275f, 0.195f), new Vector3(0.215f, 0.068f, 0.040f), Vector3.zero, goggle);
+            }
+        }
+
+        private void BuildTorso(string torsoId)
+        {
+            if (_torso == null || torsoId == "torso_default")
+                return;
+
+            if (torsoId == "torso_vest")
+            {
+                Material vestMat = MakeUrpMat(new Color(0.24f, 0.29f, 0.20f, 1f), 0.72f);
+                Material pouchMat = MakeUrpMat(new Color(0.16f, 0.18f, 0.15f, 1f), 0.65f);
+                // Kamizelka taktyczna ściśle przylegająca do klatki (Torso center=(0,0.27,-0.05), size=(0.45,0.53,0.37))
+                AddPart(_torso, "VestCore", new Vector3(0f, 0.26f, -0.02f), new Vector3(0.475f, 0.42f, 0.355f), Vector3.zero, vestMat);
+                // 3 ładownice z przodu klatki (+Z)
+                AddPart(_torso, "PouchL", new Vector3(-0.12f, 0.18f, 0.165f), new Vector3(0.095f, 0.14f, 0.055f), Vector3.zero, pouchMat);
+                AddPart(_torso, "PouchC", new Vector3(0.00f, 0.18f, 0.165f), new Vector3(0.095f, 0.14f, 0.055f), Vector3.zero, pouchMat);
+                AddPart(_torso, "PouchR", new Vector3(0.12f, 0.18f, 0.165f), new Vector3(0.095f, 0.14f, 0.055f), Vector3.zero, pouchMat);
+                // Szelki naramienne
+                AddPart(_torso, "StrapL", new Vector3(-0.14f, 0.48f, -0.02f), new Vector3(0.075f, 0.065f, 0.24f), Vector3.zero, pouchMat);
+                AddPart(_torso, "StrapR", new Vector3(0.14f, 0.48f, -0.02f), new Vector3(0.075f, 0.065f, 0.24f), Vector3.zero, pouchMat);
+            }
+            else if (torsoId == "torso_armor")
+            {
+                Material plateMat = MakeUrpMat(new Color(0.19f, 0.22f, 0.27f, 1f), 0.34f, 0.80f);
+                Material trimMat = MakeUrpMat(new Color(0.86f, 0.62f, 0.20f, 1f), 0.30f, 0.85f);
+                // Ciężki pancerz płytowy przylegający do tułowia
+                AddPart(_torso, "ArmorChest", new Vector3(0f, 0.28f, -0.01f), new Vector3(0.495f, 0.44f, 0.375f), Vector3.zero, plateMat);
+                AddPart(_torso, "ArmorTrim", new Vector3(0f, 0.36f, 0.182f), new Vector3(0.32f, 0.045f, 0.022f), Vector3.zero, trimMat);
+                // Naramienniki ochronne
+                AddPart(_torso, "PauldronL", new Vector3(-0.275f, 0.43f, -0.01f), new Vector3(0.12f, 0.14f, 0.24f), new Vector3(0f, 0f, 14f), plateMat);
+                AddPart(_torso, "PauldronR", new Vector3(0.275f, 0.43f, -0.01f), new Vector3(0.12f, 0.14f, 0.24f), new Vector3(0f, 0f, -14f), plateMat);
+            }
+        }
+
+        private void BuildPants(string pantsId)
+        {
+            if (pantsId == "pants_default")
+                return;
+
+            if (pantsId == "pants_cargo")
+            {
+                Material cargoMat = MakeUrpMat(new Color(0.34f, 0.31f, 0.21f, 1f), 0.78f);
+                Material beltMat = MakeUrpMat(new Color(0.16f, 0.14f, 0.12f, 1f), 0.60f);
+                if (_pelvis != null)
+                {
+                    AddPart(_pelvis, "CargoBelt", new Vector3(0f, 0.04f, 0f), new Vector3(0.435f, 0.075f, 0.275f), Vector3.zero, beltMat);
+                }
+                if (_leftLeg != null)
+                {
+                    AddPart(_leftLeg, "CargoThighL", new Vector3(0f, -0.22f, 0.01f), new Vector3(0.175f, 0.34f, 0.195f), Vector3.zero, cargoMat);
+                    AddPart(_leftLeg, "CargoPocketL", new Vector3(-0.095f, -0.24f, 0.01f), new Vector3(0.042f, 0.16f, 0.135f), Vector3.zero, beltMat);
+                }
+                if (_rightLeg != null)
+                {
+                    AddPart(_rightLeg, "CargoThighR", new Vector3(0f, -0.22f, 0.01f), new Vector3(0.175f, 0.34f, 0.195f), Vector3.zero, cargoMat);
+                    AddPart(_rightLeg, "CargoPocketR", new Vector3(0.095f, -0.24f, 0.01f), new Vector3(0.042f, 0.16f, 0.135f), Vector3.zero, beltMat);
+                }
+            }
+            else if (pantsId == "pants_runner")
+            {
+                Material darkMat = MakeUrpMat(new Color(0.12f, 0.15f, 0.22f, 1f), 0.62f);
+                Material stripeMat = MakeUrpMat(new Color(0.20f, 0.80f, 0.96f, 1f), 0.35f);
+                if (_pelvis != null)
+                    AddPart(_pelvis, "RunnerWaist", new Vector3(0f, 0.02f, 0f), new Vector3(0.425f, 0.12f, 0.265f), Vector3.zero, darkMat);
+                if (_leftLeg != null)
+                {
+                    AddPart(_leftLeg, "RunnerLegL", new Vector3(0f, -0.34f, 0.01f), new Vector3(0.168f, 0.60f, 0.185f), Vector3.zero, darkMat);
+                    AddPart(_leftLeg, "RunnerStripeL", new Vector3(-0.088f, -0.34f, 0.01f), new Vector3(0.016f, 0.56f, 0.048f), Vector3.zero, stripeMat);
+                }
+                if (_rightLeg != null)
+                {
+                    AddPart(_rightLeg, "RunnerLegR", new Vector3(0f, -0.34f, 0.01f), new Vector3(0.168f, 0.60f, 0.185f), Vector3.zero, darkMat);
+                    AddPart(_rightLeg, "RunnerStripeR", new Vector3(0.088f, -0.34f, 0.01f), new Vector3(0.016f, 0.56f, 0.048f), Vector3.zero, stripeMat);
+                }
+            }
+        }
+
+        private void BuildBoots(string bootsId)
+        {
+            if (bootsId == "boots_default")
+                return;
+
+            if (bootsId == "boots_tactical")
+            {
+                Material bootBlack = MakeUrpMat(new Color(0.11f, 0.11f, 0.13f, 1f), 0.52f, 0.25f);
+                Material buckle = MakeUrpMat(new Color(0.55f, 0.58f, 0.62f, 1f), 0.32f, 0.80f);
+                foreach (Transform leg in new[] { _leftLeg, _rightLeg })
+                {
+                    if (leg == null) continue;
+                    // Cholewka i wzmocniona podeszwa na dole nogi (y = -0.68 .. -0.88)
+                    AddPart(leg, "TacBootCuff", new Vector3(0f, -0.72f, 0.015f), new Vector3(0.178f, 0.22f, 0.195f), Vector3.zero, bootBlack);
+                    AddPart(leg, "TacBootFoot", new Vector3(0f, -0.835f, 0.055f), new Vector3(0.182f, 0.115f, 0.295f), Vector3.zero, bootBlack);
+                    AddPart(leg, "TacBootStrap", new Vector3(0f, -0.66f, 0.02f), new Vector3(0.186f, 0.028f, 0.205f), Vector3.zero, buckle);
+                }
+            }
+            else if (bootsId == "boots_spring")
+            {
+                Material frameMat = MakeUrpMat(new Color(0.22f, 0.24f, 0.28f, 1f), 0.36f, 0.72f);
+                Material springAccent = MakeUrpMat(new Color(0.98f, 0.52f, 0.12f, 1f), 0.28f, 0.45f);
+                foreach (Transform leg in new[] { _leftLeg, _rightLeg })
+                {
+                    if (leg == null) continue;
+                    AddPart(leg, "SpringBootCuff", new Vector3(0f, -0.71f, 0.015f), new Vector3(0.175f, 0.20f, 0.195f), Vector3.zero, frameMat);
+                    AddPart(leg, "SpringBootFoot", new Vector3(0f, -0.83f, 0.055f), new Vector3(0.180f, 0.105f, 0.290f), Vector3.zero, frameMat);
+                    // Pomarańczowy amortyzator sprężynowy przy pięcie i podeszwie
+                    AddPart(leg, "SpringCoilBack", new Vector3(0f, -0.77f, -0.095f), new Vector3(0.115f, 0.14f, 0.055f), Vector3.zero, springAccent);
+                    AddPart(leg, "SpringSole", new Vector3(0f, -0.872f, 0.055f), new Vector3(0.186f, 0.032f, 0.296f), Vector3.zero, springAccent);
+                }
+            }
+        }
+
+        private void AddPart(Transform parent, string partName, Vector3 localPos, Vector3 localScale, Vector3 localEuler, Material mat)
+        {
+            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = CustomPrefix + partName;
+            Destroy(go.GetComponent<Collider>());
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localRotation = Quaternion.Euler(localEuler);
+            go.transform.localScale = localScale;
+
+            Renderer r = go.GetComponent<Renderer>();
+            if (r != null && mat != null)
+                r.sharedMaterial = mat;
+
+            _spawnedParts.Add(go);
+        }
+
+        private static Material MakeUrpMat(Color color, float smoothnessOrRough = 0.5f, float metallic = 0f)
+        {
+            Shader sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Universal Render Pipeline/Simple Lit");
+            Material mat = new Material(sh);
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+            else mat.color = color;
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", Mathf.Clamp01(1f - smoothnessOrRough));
+            if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", Mathf.Clamp01(metallic));
+            return mat;
+        }
+    }
+}

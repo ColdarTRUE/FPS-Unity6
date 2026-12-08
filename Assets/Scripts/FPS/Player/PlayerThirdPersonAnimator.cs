@@ -169,6 +169,8 @@ namespace FPS.Systems
         private float _tppEquipTimer;
         private float _tppEquipDuration = 0.30f;
         private GunsmithWeaponId _tppEquipWeaponId = GunsmithWeaponId.Bat;
+        private bool _fppTorsoHiddenByDownLook;
+        private PlayerCustomizationVisuals _customizationVisuals;
 
         private void Awake()
         {
@@ -179,6 +181,10 @@ namespace FPS.Systems
             if (medkitController == null) medkitController = FindAnyObjectByType<PlayerMedkitController>();
 
             CacheRigBones();
+            _customizationVisuals = GetComponent<PlayerCustomizationVisuals>();
+            if (_customizationVisuals == null)
+                _customizationVisuals = gameObject.AddComponent<PlayerCustomizationVisuals>();
+            _customizationVisuals.ApplyFromProgression();
             ApplyShadowMode(gameObject);
         }
 
@@ -265,14 +271,21 @@ namespace FPS.Systems
                 }
                 else
                 {
-                    // W trybie FPP widoczne są nogi, miednica oraz tułów (klatka piersiowa),
-                    // a głowa, ręce TPP i broń TPP pozostają ShadowsOnly (zero zasłaniania kamery i zero podwójnych cieni)
+                    // W trybie FPP: głowa, ręce TPP i broń TPP są zawsze ShadowsOnly;
+                    // tułów (Torso) jest widoczny normalnie, ale płynnie przechodzi w ShadowsOnly przy ostrym patrzeniu w dół (> 38°),
+                    // aby NIGDY nie zasłaniał podłoża, pickupów ani pułapek (nogi i cień na podłodze pozostają w pełni widoczne!)
+                    bool isTorsoPart = _torso != null && (r.transform == _torso || r.transform.IsChildOf(_torso))
+                        && !(_head != null && (r.transform == _head || r.transform.IsChildOf(_head)))
+                        && !(_leftArm != null && (r.transform == _leftArm || r.transform.IsChildOf(_leftArm)))
+                        && !(_rightArm != null && (r.transform == _rightArm || r.transform.IsChildOf(_rightArm)));
+
                     bool isUpperHiddenPart = (_head != null && (r.transform == _head || r.transform.IsChildOf(_head)))
                         || (_leftArm != null && (r.transform == _leftArm || r.transform.IsChildOf(_leftArm)))
                         || (_rightArm != null && (r.transform == _rightArm || r.transform.IsChildOf(_rightArm)))
                         || (_currentTppWeaponObj != null && r.transform.IsChildOf(_currentTppWeaponObj.transform))
                         || (_tppMedkitObj != null && r.transform.IsChildOf(_tppMedkitObj.transform))
-                        || (_tppBandageRoll != null && r.transform.IsChildOf(_tppBandageRoll));
+                        || (_tppBandageRoll != null && r.transform.IsChildOf(_tppBandageRoll))
+                        || (_fppTorsoHiddenByDownLook && isTorsoPart);
                     r.shadowCastingMode = isUpperHiddenPart ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
                 }
             }
@@ -529,8 +542,32 @@ namespace FPS.Systems
             float pelvisSideSway = stride * Mathf.Lerp(0.018f, 0.032f, _sprintBlend) * moveFactor * groundWeight;
             float idleBreath = Mathf.Sin(_idlePhase) * 0.011f * (1f - moveFactor) * groundWeight;
 
-            // Lekkie cofnięcie miednicy i tułowia w FPP, aby widoczna klatka piersiowa i nogi nie kolidowały z kamerą przy patrzeniu w dół
-            float fppBackOffset = isLocalFirstPersonShadowOnly ? -0.18f : 0f;
+            // Dynamiczne cofnięcie miednicy oraz płynne ukrycie samego tułowia (ShadowsOnly) przy ostrym patrzeniu w dół w FPP,
+            // aby gracz zawsze miał 100% czysty widok na podłogę, pickupy, pułapki i swoje nogi bez wpływu na TPS/cień
+            float downLookPitch = 0f;
+            if (isLocalFirstPersonShadowOnly)
+            {
+                if (_mainCam == null) _mainCam = Camera.main;
+                if (_mainCam != null)
+                {
+                    float rawX = _mainCam.transform.eulerAngles.x;
+                    downLookPitch = rawX > 180f ? rawX - 360f : rawX;
+                }
+                bool shouldHideTorso = downLookPitch > 36f;
+                if (shouldHideTorso != _fppTorsoHiddenByDownLook)
+                {
+                    _fppTorsoHiddenByDownLook = shouldHideTorso;
+                    ApplyShadowMode(gameObject);
+                }
+            }
+            else if (_fppTorsoHiddenByDownLook)
+            {
+                _fppTorsoHiddenByDownLook = false;
+                ApplyShadowMode(gameObject);
+            }
+
+            float downFactor = isLocalFirstPersonShadowOnly ? Mathf.Clamp01((downLookPitch - 15f) / 45f) : 0f;
+            float fppBackOffset = isLocalFirstPersonShadowOnly ? Mathf.Lerp(-0.18f, -0.34f, downFactor) : 0f;
             Vector3 targetPelvisPos = _pelvisBasePos + new Vector3(
                 pelvisSideSway,
                 stepBounceY + idleBreath + pelvisSpringY,
