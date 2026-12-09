@@ -11252,6 +11252,13 @@ MonoBehaviour:
   hitFlashCritColor: {r: 1, g: 0.84, b: 0.15, a: 1}
   firearmDetectRange: 65
   colorBlendSpeed: 18
+  spreadSmoothSpeed: 18
+  armMinOffsetPx: 10
+  armSpreadScale: 0.75
+  maxArmOffsetPx: 85
+  shotgunSpreadScale: 0.42
+  minShotgunRadiusPx: 16
+  maxShotgunRadiusPx: 76
 --- !u!1 &425570480
 GameObject:
   m_ObjectHideFlags: 0
@@ -58491,6 +58498,7 @@ MonoBehaviour:
   katanaViewModelPrefab: {fileID: 919132149155446097, guid: d54a411c3299b8e42a61fc594f9ff1ea, type: 3}
   novaShotgunSlotData: {fileID: 11400000, guid: a4de736adad858147bd13695afb6db68, type: 2}
   sawedOffSlotData: {fileID: 11400000, guid: e39117060580ef643934ab4b5a18bc42, type: 2}
+  revolverSlotData: {fileID: 11400000, guid: b1eaf6e8f2e367a4a8db1ab4de5c0c0c, type: 2}
   playerStats: {fileID: 1890819708415207119}
 --- !u!114 &3538725720221362167
 MonoBehaviour:
@@ -58771,6 +58779,10 @@ MonoBehaviour:
     minDistance: 4.5
     maxDistance: 15
     minDamageMultiplier: 0.15
+  revolverFalloff:
+    minDistance: 20
+    maxDistance: 52
+    minDamageMultiplier: 0.58
   equipDrawDelay: 0.42
   sidearmEquipDrawDelay: 0.35
   primaryEquipDrawDelay: 0.48

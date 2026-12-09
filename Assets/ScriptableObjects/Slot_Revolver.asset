@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e5402cb9eaa8d41419e17aaf864f8471, type: 3}
+  m_Name: Slot_Revolver
+  m_EditorClassIdentifier: Assembly-CSharp::FPS.Systems.WeaponSlotData
+  displayName: Rewolwer
+  slotType: 1
+  icon: {fileID: 0}
+  viewModelPrefab: {fileID: 4015623003065355362, guid: ba6aeff57391dd94987cd30e25041512, type: 3}
+  unlockedByDefault: 0
+  usesAmmo: 1
+  ammoType: 1
+  magazineCapacity: 6
+  reloadTime: 2.4

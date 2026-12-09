@@ -23,6 +23,7 @@ namespace FPS.Systems.UI
         public GameObject riflePreviewPrefab;
         public GameObject novaPreviewPrefab;
         public GameObject sawedOffPreviewPrefab;
+        public GameObject revolverPreviewPrefab;
 
         [Header("Dźwięki mechaniczne Rusznikarza")]
         public AudioClip attachClip;
@@ -227,9 +228,9 @@ namespace FPS.Systems.UI
             // Zakładki broni w czystym pasku HorizontalLayoutGroup (zero nakładania między zakładkami a nagłówkiem)
             GameObject weaponTabsBar = CreateRect("WeaponTabsBar", topBar.transform,
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(-20f, 0f), new Vector2(780f, 48f));
+                new Vector2(-10f, 0f), new Vector2(860f, 48f));
             HorizontalLayoutGroup wtHlg = weaponTabsBar.AddComponent<HorizontalLayoutGroup>();
-            wtHlg.spacing = 8f;
+            wtHlg.spacing = 6f;
             wtHlg.childControlWidth = true;
             wtHlg.childControlHeight = true;
             wtHlg.childForceExpandWidth = true;
@@ -238,6 +239,7 @@ namespace FPS.Systems.UI
             CreateWeaponTab(weaponTabsBar.transform, GunsmithWeaponId.Bat, "PAŁKA");
             CreateWeaponTab(weaponTabsBar.transform, GunsmithWeaponId.Katana, "KATANA");
             CreateWeaponTab(weaponTabsBar.transform, GunsmithWeaponId.Pistol, "PISTOLET");
+            CreateWeaponTab(weaponTabsBar.transform, GunsmithWeaponId.Revolver, "REWOLWER");
             CreateWeaponTab(weaponTabsBar.transform, GunsmithWeaponId.Rifle, "KARABIN");
             CreateWeaponTab(weaponTabsBar.transform, GunsmithWeaponId.NovaShotgun, "NOVA");
             CreateWeaponTab(weaponTabsBar.transform, GunsmithWeaponId.SawedOff, "OBRZYN");
@@ -445,8 +447,9 @@ namespace FPS.Systems.UI
             GameObject prefab = weaponId == GunsmithWeaponId.Bat ? batPreviewPrefab
                 : (weaponId == GunsmithWeaponId.Katana ? katanaPreviewPrefab
                 : (weaponId == GunsmithWeaponId.Pistol ? pistolPreviewPrefab
+                : (weaponId == GunsmithWeaponId.Revolver ? revolverPreviewPrefab
                 : (weaponId == GunsmithWeaponId.NovaShotgun ? novaPreviewPrefab
-                : (weaponId == GunsmithWeaponId.SawedOff ? sawedOffPreviewPrefab : riflePreviewPrefab))));
+                : (weaponId == GunsmithWeaponId.SawedOff ? sawedOffPreviewPrefab : riflePreviewPrefab)))));
 
             if (prefab == null)
                 return;
@@ -460,11 +463,11 @@ namespace FPS.Systems.UI
                 _previewWeaponObj.transform.localRotation = Quaternion.Euler(0f, 35f, -35f);
                 _previewWeaponObj.transform.localScale = Vector3.one * (weaponId == GunsmithWeaponId.Katana ? 0.78f : 0.85f);
             }
-            else if (weaponId == GunsmithWeaponId.Pistol)
+            else if (weaponId == GunsmithWeaponId.Pistol || weaponId == GunsmithWeaponId.Revolver)
             {
-                _previewWeaponObj.transform.localPosition = new Vector3(0f, -0.02f, -0.10f);
+                _previewWeaponObj.transform.localPosition = new Vector3(-0.08f, -0.04f, 0f);
                 _previewWeaponObj.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
-                _previewWeaponObj.transform.localScale = Vector3.one * 1.45f;
+                _previewWeaponObj.transform.localScale = Vector3.one * (weaponId == GunsmithWeaponId.Revolver ? 1.65f : 1.45f);
             }
             else if (weaponId == GunsmithWeaponId.NovaShotgun)
             {
@@ -515,6 +518,7 @@ namespace FPS.Systems.UI
                     case GunsmithWeaponId.Bat:         _weaponTitleLabel.text = "PAŁKA (WALKA WRĘCZ)"; break;
                     case GunsmithWeaponId.Katana:      _weaponTitleLabel.text = "KATANA (BROŃ BIAŁA)"; break;
                     case GunsmithWeaponId.Pistol:      _weaponTitleLabel.text = "PISTOLET"; break;
+                    case GunsmithWeaponId.Revolver:    _weaponTitleLabel.text = "REWOLWER (.357 / 6 NAB.)"; break;
                     case GunsmithWeaponId.NovaShotgun: _weaponTitleLabel.text = "STRZELBA NOVA (POMPKA)"; break;
                     case GunsmithWeaponId.SawedOff:    _weaponTitleLabel.text = "OBRZYN (SAWED-OFF)"; break;
                     default:                           _weaponTitleLabel.text = "KARABIN SZTURMOWY"; break;

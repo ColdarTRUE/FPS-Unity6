@@ -24,6 +24,7 @@ namespace FPS.Systems
         [SerializeField] private float pistolDropWeight = 26f;
         [SerializeField] private float novaDropWeight = 24f;
         [SerializeField] private float sawedOffDropWeight = 22f;
+        [SerializeField] private float revolverDropWeight = 20f;
 
         [Header("Animacja otwarcia i czas pozostania skrzyni")]
         [SerializeField] private float lidOpenDuration = 0.55f;
@@ -112,6 +113,12 @@ namespace FPS.Systems
                     ammoType = AmmoType.Rifle;
                     ammoAmount = rifleStarterAmmo;
                     break;
+                case GunsmithWeaponId.Revolver:
+                    chosenSlot = (int)HotbarSlotType.SecondaryWeapon;
+                    weaponName = "REWOLWER";
+                    ammoType = AmmoType.Pistol;
+                    ammoAmount = 18;
+                    break;
                 default:
                     chosenSlot = (int)HotbarSlotType.SecondaryWeapon;
                     weaponName = "PISTOLET";
@@ -193,8 +200,9 @@ namespace FPS.Systems
             float wPistol = Mathf.Max(0f, pistolDropWeight);
             float wNova = (hotbar == null || hotbar.novaShotgunSlotData != null) ? Mathf.Max(0f, novaDropWeight) : 0f;
             float wSawed = (hotbar == null || hotbar.sawedOffSlotData != null) ? Mathf.Max(0f, sawedOffDropWeight) : 0f;
+            float wRev = (hotbar == null || hotbar.revolverSlotData != null) ? Mathf.Max(0f, revolverDropWeight) : 0f;
 
-            float total = wRifle + wPistol + wNova + wSawed;
+            float total = wRifle + wPistol + wNova + wSawed + wRev;
             if (total <= 0.001f)
                 return GunsmithWeaponId.Rifle;
 
@@ -204,7 +212,9 @@ namespace FPS.Systems
             if (roll < wPistol) return GunsmithWeaponId.Pistol;
             roll -= wPistol;
             if (roll < wNova) return GunsmithWeaponId.NovaShotgun;
-            return GunsmithWeaponId.SawedOff;
+            roll -= wNova;
+            if (roll < wSawed) return GunsmithWeaponId.SawedOff;
+            return GunsmithWeaponId.Revolver;
         }
 
         private void SpawnPhysicalCrateLoot(
@@ -227,6 +237,8 @@ namespace FPS.Systems
                     slotData = hotbar.novaShotgunSlotData;
                 else if (rolledWeapon == GunsmithWeaponId.SawedOff && hotbar.sawedOffSlotData != null)
                     slotData = hotbar.sawedOffSlotData;
+                else if (rolledWeapon == GunsmithWeaponId.Revolver && hotbar.revolverSlotData != null)
+                    slotData = hotbar.revolverSlotData;
                 else
                     slotData = hotbar.GetSlot(chosenSlot);
             }

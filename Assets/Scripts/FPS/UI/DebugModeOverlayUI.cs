@@ -359,6 +359,12 @@ namespace FPS.Systems.UI
                     SetStatus("Wyposażono: Obrzyn (+24 nab. strzelbowych)");
                     return true;
 
+                case GunsmithWeaponId.Revolver:
+                    _hotbarController.EquipShotgunWeapon(GunsmithWeaponId.Revolver, switchImmediately: true);
+                    if (_ammoPool != null) _ammoPool.AddAmmo(AmmoType.Pistol, 18);
+                    SetStatus("Wyposażono: Rewolwer 6-strzałowy (+18 nab. pistoletowych)");
+                    return true;
+
                 default:
                     _hotbarController.SelectSlot((int)HotbarSlotType.MeleeWeapon);
                     SetStatus("Wyposażono: Broń biała");

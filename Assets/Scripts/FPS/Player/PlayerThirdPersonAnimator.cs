@@ -32,6 +32,7 @@ namespace FPS.Systems
         [SerializeField] private GameObject tppRiflePrefab;
         public GameObject tppNovaPrefab;
         public GameObject tppSawedOffPrefab;
+        public GameObject tppRevolverPrefab;
 
         [Header("Parametry płynności animacji")]
         [SerializeField] private float blendSpeed = 12f;
@@ -353,6 +354,13 @@ namespace FPS.Systems
                     : GunsmithWeaponId.NovaShotgun;
             }
 
+            if (weaponData.usesAmmo && weaponData.ammoType == AmmoType.Pistol
+                && !string.IsNullOrEmpty(weaponData.displayName)
+                && weaponData.displayName.IndexOf("Rewolwer", System.StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return GunsmithWeaponId.Revolver;
+            }
+
             switch (weaponData.slotType)
             {
                 case HotbarSlotType.PrimaryWeapon:
@@ -413,6 +421,11 @@ namespace FPS.Systems
                     localEuler = new Vector3(86f, 0f, 0f);
                     break;
 
+                case GunsmithWeaponId.Revolver:
+                    prefab = tppRevolverPrefab != null ? tppRevolverPrefab : (weaponData != null ? weaponData.viewModelPrefab : null);
+                    localEuler = new Vector3(86f, 0f, 0f);
+                    break;
+
                 case GunsmithWeaponId.NovaShotgun:
                     prefab = tppNovaPrefab != null ? tppNovaPrefab : (weaponData != null ? weaponData.viewModelPrefab : null);
                     localOffset = new Vector3(0f, 0.01f, 0.02f);
@@ -466,7 +479,7 @@ namespace FPS.Systems
             _tppEquipWeaponId = weaponId;
             if (weaponId == GunsmithWeaponId.Rifle || weaponId == GunsmithWeaponId.NovaShotgun)
                 _tppEquipDuration = 0.42f;
-            else if (weaponId == GunsmithWeaponId.Pistol || weaponId == GunsmithWeaponId.SawedOff)
+            else if (weaponId == GunsmithWeaponId.Pistol || weaponId == GunsmithWeaponId.SawedOff || weaponId == GunsmithWeaponId.Revolver)
                 _tppEquipDuration = 0.30f;
             else
                 _tppEquipDuration = weaponId == GunsmithWeaponId.Katana ? 0.34f : 0.32f;
@@ -492,6 +505,7 @@ namespace FPS.Systems
 
                 case GunsmithWeaponId.Pistol:
                 case GunsmithWeaponId.SawedOff:
+                case GunsmithWeaponId.Revolver:
                     // Szybkie dobycie pistoletu lub obrzyna
                     rightArmEuler = Vector3.Lerp(rightArmEuler, new Vector3(-16f, -14f, -12f), invWeight);
                     leftArmEuler = Vector3.Lerp(leftArmEuler, new Vector3(-24f, 14f, 8f), invWeight);

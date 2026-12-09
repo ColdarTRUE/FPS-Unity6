@@ -51,6 +51,7 @@ namespace FPS.Systems.UI
         public GameObject riflePrefab;
         public GameObject novaPrefab;
         public GameObject sawedOffPrefab;
+        public GameObject revolverPrefab;
 
         [Header("Pora dnia w Lobby")]
         public LobbyTimeOfDay currentTimeOfDay = LobbyTimeOfDay.Afternoon;
@@ -476,6 +477,9 @@ namespace FPS.Systems.UI
                 case GunsmithWeaponId.Pistol:
                     prefab = pistolPrefab;
                     break;
+                case GunsmithWeaponId.Revolver:
+                    prefab = revolverPrefab != null ? revolverPrefab : pistolPrefab;
+                    break;
                 case GunsmithWeaponId.Rifle:
                     prefab = riflePrefab;
                     break;
@@ -585,7 +589,7 @@ namespace FPS.Systems.UI
                     }
                 }
             }
-            else if (_currentLobbyWeaponId == GunsmithWeaponId.Pistol)
+            else if (_currentLobbyWeaponId == GunsmithWeaponId.Pistol || _currentLobbyWeaponId == GunsmithWeaponId.Revolver)
             {
                 // Pewny, czysty chwyt pistoletu wysunięty przed tułów (zero kolizji z klatką)
                 if (_rightArm != null)

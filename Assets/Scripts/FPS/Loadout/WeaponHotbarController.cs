@@ -31,6 +31,8 @@ namespace FPS.Systems
         public WeaponSlotData novaShotgunSlotData;
         [Tooltip("Definicja slotu dla Obrzyna (Sawed-Off).")]
         public WeaponSlotData sawedOffSlotData;
+        [Tooltip("Definicja slotu dla 6-strzałowego Rewolweru.")]
+        public WeaponSlotData revolverSlotData;
 
         [Header("Referencje (auto-wyszukiwane jeśli puste)")]
         [SerializeField] private PlayerStats playerStats;
@@ -100,6 +102,12 @@ namespace FPS.Systems
                 slots[secIdx] = sawedOffSlotData;
                 _unlockedSlots[secIdx] = true;
             }
+            else if (startWep == GunsmithWeaponId.Revolver && revolverSlotData != null)
+            {
+                int secIdx = (int)HotbarSlotType.SecondaryWeapon;
+                slots[secIdx] = revolverSlotData;
+                _unlockedSlots[secIdx] = true;
+            }
         }
 
         private void Start()
@@ -131,6 +139,12 @@ namespace FPS.Systems
                 initialSlot = (int)HotbarSlotType.SecondaryWeapon;
                 if (ammoPool != null && ammoPool.GetAmmo(AmmoType.Shotgun) < 16)
                     ammoPool.AddAmmo(AmmoType.Shotgun, 16 - ammoPool.GetAmmo(AmmoType.Shotgun));
+            }
+            else if (startWep == GunsmithWeaponId.Revolver && IsSlotUnlocked((int)HotbarSlotType.SecondaryWeapon))
+            {
+                initialSlot = (int)HotbarSlotType.SecondaryWeapon;
+                if (ammoPool != null && ammoPool.GetAmmo(AmmoType.Pistol) < 18)
+                    ammoPool.AddAmmo(AmmoType.Pistol, 18 - ammoPool.GetAmmo(AmmoType.Pistol));
             }
             else if (!IsSlotUnlocked(initialSlot))
             {
@@ -194,6 +208,15 @@ namespace FPS.Systems
             {
                 int idx = (int)HotbarSlotType.SecondaryWeapon;
                 slots[idx] = sawedOffSlotData;
+                _unlockedSlots[idx] = true;
+                OnSlotUnlocked?.Invoke(idx);
+                if (switchImmediately) SelectSlot(idx);
+                return true;
+            }
+            if (shotgunId == GunsmithWeaponId.Revolver && revolverSlotData != null)
+            {
+                int idx = (int)HotbarSlotType.SecondaryWeapon;
+                slots[idx] = revolverSlotData;
                 _unlockedSlots[idx] = true;
                 OnSlotUnlocked?.Invoke(idx);
                 if (switchImmediately) SelectSlot(idx);
@@ -304,6 +327,12 @@ namespace FPS.Systems
                     attVis.weaponId = data.displayName.IndexOf("Obrzyn", StringComparison.OrdinalIgnoreCase) >= 0
                         ? GunsmithWeaponId.SawedOff
                         : GunsmithWeaponId.NovaShotgun;
+                }
+                else if (data.ammoType == AmmoType.Pistol
+                    && !string.IsNullOrEmpty(data.displayName)
+                    && data.displayName.IndexOf("Rewolwer", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    attVis.weaponId = GunsmithWeaponId.Revolver;
                 }
                 else
                 {

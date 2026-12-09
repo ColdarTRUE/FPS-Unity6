@@ -90,6 +90,8 @@ public class WeaponController : MonoBehaviour
     public WeaponFalloffProfile novaFalloff = new WeaponFalloffProfile { minDistance = 7f, maxDistance = 22f, minDamageMultiplier = 0.22f };
     [Tooltip("Obrzyn (Sawed-Off) — bardzo bliski zasięg, bardzo stromy spadek obrażeń.")]
     public WeaponFalloffProfile sawedOffFalloff = new WeaponFalloffProfile { minDistance = 4.5f, maxDistance = 15f, minDamageMultiplier = 0.15f };
+    [Tooltip("Rewolwer (.357 / 6 nab.) — precyzyjna broń boczna na średni/dalszy dystans.")]
+    public WeaponFalloffProfile revolverFalloff = new WeaponFalloffProfile { minDistance = 20f, maxDistance = 52f, minDamageMultiplier = 0.58f };
 
     [Header("Blokada ataku przy wyciąganiu broni (Equip / Draw Delay)")]
     [Min(0f)]
@@ -234,6 +236,7 @@ public class WeaponController : MonoBehaviour
     private Vector3 _reloadStartPos;
     private Quaternion _reloadStartRot = Quaternion.identity;
     private readonly Dictionary<int, int> _savedMagAmmoBySlot = new Dictionary<int, int>();
+    private readonly Dictionary<int, WeaponSlotData> _savedWeaponDataBySlot = new Dictionary<int, WeaponSlotData>();
     private int _lastFirearmSlotIndex = -1;
     private static readonly Vector3 RifleLeftArmRestPos = new Vector3(-0.075f, -0.028f, 0.245f);
     private static readonly Vector3 RifleLeftArmRestEuler = new Vector3(8f, 34f, 14f);
@@ -1250,7 +1253,8 @@ public class WeaponController : MonoBehaviour
         _nextMeleeTime = Mathf.Max(_nextMeleeTime, _equipLockUntil);
 
         bool isFirearm = weaponData != null && weaponData.usesAmmo;
-        bool isFirstPickup = isFirearm && !_savedMagAmmoBySlot.ContainsKey(slotIndex);
+        bool isNewWeaponInSlot = !_savedWeaponDataBySlot.TryGetValue(slotIndex, out WeaponSlotData prevData) || prevData != weaponData;
+        bool isFirstPickup = isFirearm && (isNewWeaponInSlot || !_savedMagAmmoBySlot.ContainsKey(slotIndex));
 
         ApplyWeaponSlotConfig(weaponData, refillMag: isFirstPickup);
 
@@ -1259,6 +1263,7 @@ public class WeaponController : MonoBehaviour
             if (!isFirstPickup && _savedMagAmmoBySlot.TryGetValue(slotIndex, out int savedAmmo))
                 CurrentAmmoInMag = Mathf.Clamp(savedAmmo, 0, magazineCapacity);
 
+            _savedWeaponDataBySlot[slotIndex] = weaponData;
             _savedMagAmmoBySlot[slotIndex] = CurrentAmmoInMag;
             _lastFirearmSlotIndex = slotIndex;
         }
@@ -1302,6 +1307,12 @@ public class WeaponController : MonoBehaviour
                 ? GunsmithWeaponId.SawedOff
                 : GunsmithWeaponId.NovaShotgun;
         }
+        else if (weaponData.ammoType == AmmoType.Pistol
+            && !string.IsNullOrEmpty(weaponData.displayName)
+            && weaponData.displayName.IndexOf("Rewolwer", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            gId = GunsmithWeaponId.Revolver;
+        }
         else
         {
             gId = weaponData.ammoType == AmmoType.Rifle ? GunsmithWeaponId.Rifle : GunsmithWeaponId.Pistol;
@@ -1311,10 +1322,11 @@ public class WeaponController : MonoBehaviour
         GunsmithWeaponComputedStats gStats = GunsmithProgression.ComputeWeaponStats(gId);
         bool isShotgunWeapon = weaponData.ammoType == AmmoType.Shotgun;
         bool isSawedOff = gId == GunsmithWeaponId.SawedOff;
-        float baseWeaponDmg = isShotgunWeapon ? (isSawedOff ? 21f : 16f) : (gId == GunsmithWeaponId.Rifle ? 30f : 25f);
-        float baseWeaponRoF = isShotgunWeapon ? (isSawedOff ? 1.35f : 1.15f) : (gId == GunsmithWeaponId.Rifle ? 8.6f : 3.3f);
-        int baseWeaponMag = isShotgunWeapon ? (isSawedOff ? 5 : 8) : (gId == GunsmithWeaponId.Rifle ? 24 : 7);
-        float baseWeaponReload = isShotgunWeapon ? 0.80f : (gId == GunsmithWeaponId.Rifle ? 3.00f : 2.50f);
+        bool isRevolver = gId == GunsmithWeaponId.Revolver;
+        float baseWeaponDmg = isShotgunWeapon ? (isSawedOff ? 21f : 16f) : (isRevolver ? 54f : (gId == GunsmithWeaponId.Rifle ? 30f : 25f));
+        float baseWeaponRoF = isShotgunWeapon ? (isSawedOff ? 1.35f : 1.15f) : (isRevolver ? 1.95f : (gId == GunsmithWeaponId.Rifle ? 8.6f : 3.3f));
+        int baseWeaponMag = isShotgunWeapon ? (isSawedOff ? 5 : 8) : (isRevolver ? 6 : (gId == GunsmithWeaponId.Rifle ? 24 : 7));
+        float baseWeaponReload = isShotgunWeapon ? 0.80f : (isRevolver ? 2.40f : (gId == GunsmithWeaponId.Rifle ? 3.00f : 2.50f));
 
         isShotgunShellReload = isShotgunWeapon;
         baseShotgunPellets = isShotgunWeapon ? (isSawedOff ? 7 : 6) : 1;
@@ -1349,7 +1361,10 @@ public class WeaponController : MonoBehaviour
         float gunsmithReloadScale = (gStats.reloadTime / baseWeaponReload) * skillReloadMult;
 
         currentAmmoType = weaponData.ammoType;
-        magazineCapacity = Mathf.Max(1, weaponData.magazineCapacity + _bonusMagazineCapacity + gunsmithMagBonus);
+        // Dla Rewolweru zachowujemy klasyczny 6-strzałowy bębenek (bez nieoczekiwanego powiększania przez pasywkę Pistoletu)
+        magazineCapacity = isRevolver
+            ? Mathf.Max(1, weaponData.magazineCapacity)
+            : Mathf.Max(1, weaponData.magazineCapacity + _bonusMagazineCapacity + gunsmithMagBonus);
         reloadDuration = Mathf.Max(0.25f, weaponData.reloadTime * _reloadTimeMultiplier * gunsmithReloadScale * customBonuses.reloadTimeMultiplier);
 
         if (refillMag)
@@ -1791,6 +1806,7 @@ public class WeaponController : MonoBehaviour
             case GunsmithWeaponId.Rifle:       return rifleFalloff;
             case GunsmithWeaponId.NovaShotgun: return novaFalloff;
             case GunsmithWeaponId.SawedOff:    return sawedOffFalloff;
+            case GunsmithWeaponId.Revolver:    return revolverFalloff;
             default:                           return pistolFalloff;
         }
     }

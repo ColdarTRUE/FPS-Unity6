@@ -12,7 +12,8 @@ namespace FPS.Systems
         Rifle = 2,
         Katana = 3,
         NovaShotgun = 4,
-        SawedOff = 5
+        SawedOff = 5,
+        Revolver = 6
     }
 
     public enum AttachmentSlotType
@@ -95,7 +96,7 @@ namespace FPS.Systems
             get
             {
                 int val = PlayerPrefs.GetInt(StartingWeaponPrefsKey, (int)GunsmithWeaponId.Bat);
-                if (val < 0 || val > (int)GunsmithWeaponId.SawedOff)
+                if (val < 0 || val > (int)GunsmithWeaponId.Revolver)
                     return GunsmithWeaponId.Bat;
                 return (GunsmithWeaponId)val;
             }
@@ -440,6 +441,58 @@ namespace FPS.Systems
                 displayName = "Chwyt taktyczny + muszka", shortBonusText = "-22% odrzutu  |  -14% rozrzutu",
                 skillPointCost = 2, recoilBonusPct = -22f, spreadBonusPct = -14f
             });
+
+            // ==================== REWOLWER (6 NABOJÓW) ====================
+            s_catalog.Add(new GunsmithAttachmentDef
+            {
+                id = "revolver_muzzle_none", weapon = GunsmithWeaponId.Revolver, slot = AttachmentSlotType.Muzzle,
+                displayName = "Standardowa lufa (baza)", shortBonusText = "Klasyczny rewolwer 6-strzałowy",
+                skillPointCost = 0, isDefaultBase = true
+            });
+            s_catalog.Add(new GunsmithAttachmentDef
+            {
+                id = "revolver_muzzle_longbarrel", weapon = GunsmithWeaponId.Revolver, slot = AttachmentSlotType.Muzzle,
+                displayName = "Długa lufa precyzyjna", shortBonusText = "+12 DMG  |  -24% rozrzutu",
+                skillPointCost = 2, damageBonus = 12f, spreadBonusPct = -24f
+            });
+            s_catalog.Add(new GunsmithAttachmentDef
+            {
+                id = "revolver_muzzle_comp", weapon = GunsmithWeaponId.Revolver, slot = AttachmentSlotType.Muzzle,
+                displayName = "Kompensator ciężki", shortBonusText = "-38% odrzutu  |  +6 DMG",
+                skillPointCost = 3, damageBonus = 6f, recoilBonusPct = -38f
+            });
+
+            s_catalog.Add(new GunsmithAttachmentDef
+            {
+                id = "revolver_mag_none", weapon = GunsmithWeaponId.Revolver, slot = AttachmentSlotType.Magazine,
+                displayName = "Bębenek 6-strzałowy (baza)", shortBonusText = "Dokładnie 6 nabojów w bębenku",
+                skillPointCost = 0, isDefaultBase = true
+            });
+            s_catalog.Add(new GunsmithAttachmentDef
+            {
+                id = "revolver_mag_speedloader", weapon = GunsmithWeaponId.Revolver, slot = AttachmentSlotType.Magazine,
+                displayName = "Szybkoładowacz (Speedloader)", shortBonusText = "-32% czasu przeładowania (6 nab.)",
+                skillPointCost = 2, reloadTimeBonusPct = -32f
+            });
+            s_catalog.Add(new GunsmithAttachmentDef
+            {
+                id = "revolver_mag_heavy", weapon = GunsmithWeaponId.Revolver, slot = AttachmentSlotType.Magazine,
+                displayName = "Wzmocnione komory .44", shortBonusText = "+10 DMG  |  -12% odrzutu (6 nab.)",
+                skillPointCost = 3, damageBonus = 10f, recoilBonusPct = -12f
+            });
+
+            s_catalog.Add(new GunsmithAttachmentDef
+            {
+                id = "revolver_optic_none", weapon = GunsmithWeaponId.Revolver, slot = AttachmentSlotType.Optic,
+                displayName = "Muszka rampowa (baza)", shortBonusText = "Klasyczne przyrządy mechaniczne",
+                skillPointCost = 0, isDefaultBase = true
+            });
+            s_catalog.Add(new GunsmithAttachmentDef
+            {
+                id = "revolver_optic_reflex", weapon = GunsmithWeaponId.Revolver, slot = AttachmentSlotType.Optic,
+                displayName = "Celownik refleksyjny", shortBonusText = "+8 DMG  |  -26% rozrzutu",
+                skillPointCost = 2, damageBonus = 8f, spreadBonusPct = -26f
+            });
         }
 
         public static AttachmentSlotType[] GetSlotsForWeapon(GunsmithWeaponId weapon)
@@ -704,6 +757,20 @@ namespace FPS.Systems
                         baseSpreadDegrees = 7.2f,
                         effectiveSpreadDegrees = 7.2f,
                         knockbackMultiplier = 1.55f
+                    };
+
+                case GunsmithWeaponId.Revolver:
+                    return new GunsmithWeaponComputedStats
+                    {
+                        damage = 54f,
+                        attackSpeedOrFireRate = 1.95f,
+                        magazineCapacity = 6, // klasyczny bębenek na 6 nabojów
+                        reloadTime = 2.40f,
+                        recoilMultiplier = 1.15f,
+                        spreadMultiplier = 1f,
+                        baseSpreadDegrees = 0.65f,
+                        effectiveSpreadDegrees = 0.65f,
+                        knockbackMultiplier = 1.35f
                     };
 
                 default: // Rifle

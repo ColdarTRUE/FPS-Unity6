@@ -58,6 +58,7 @@ MonoBehaviour:
   tppRiflePrefab: {fileID: 919132149155446097, guid: 52b0ed483ac26e345940c5413eec6364, type: 3}
   tppNovaPrefab: {fileID: 8715772225111104339, guid: 36e01ee0531919140afaddc8225a8333, type: 3}
   tppSawedOffPrefab: {fileID: 5696367876168667300, guid: 8e1ee0fd8e56e544b91a3e689b772fff, type: 3}
+  tppRevolverPrefab: {fileID: 4015623003065355362, guid: ba6aeff57391dd94987cd30e25041512, type: 3}
   blendSpeed: 12
 --- !u!1 &923629314761240165
 GameObject:

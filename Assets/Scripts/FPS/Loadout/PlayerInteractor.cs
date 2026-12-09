@@ -680,7 +680,9 @@ namespace FPS.Systems
                 case CrateLootKind.FirearmWeapon:
                     if (hotbarController != null)
                     {
-                        if (loot.gunsmithWeaponId == GunsmithWeaponId.NovaShotgun || loot.gunsmithWeaponId == GunsmithWeaponId.SawedOff)
+                        if (loot.gunsmithWeaponId == GunsmithWeaponId.NovaShotgun
+                            || loot.gunsmithWeaponId == GunsmithWeaponId.SawedOff
+                            || loot.gunsmithWeaponId == GunsmithWeaponId.Revolver)
                         {
                             hotbarController.EquipShotgunWeapon(loot.gunsmithWeaponId, switchImmediately: true);
                             ShowTransientPrompt($"ZDOBYTO BROŃ: {loot.displayName}! (Odblokowano ulepszenia broni palnej)", 3.2f);
