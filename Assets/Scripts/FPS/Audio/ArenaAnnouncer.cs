@@ -603,19 +603,6 @@ namespace FPS.Systems.Audio
             if (cfg == null || cfg.clips == null || cfg.clips.Count == 0)
                 return null;
 
-            // Przy pierwszym postawieniu pułapki ściennej w sesji priorytetowo odtwarzamy trap_wall_1
-            if (cfg.eventType == AnnouncerEventType.WallTrapPlaced && !cfg.playedThisSession)
-            {
-                for (int i = 0; i < cfg.clips.Count; i++)
-                {
-                    if (cfg.clips[i] != null && string.Equals(cfg.clips[i].name, "trap_wall_1", StringComparison.OrdinalIgnoreCase))
-                    {
-                        cfg.lastClipIndex = i;
-                        return cfg.clips[i];
-                    }
-                }
-            }
-
             return PickRandomClipNoImmediateRepeat(cfg);
         }
 
