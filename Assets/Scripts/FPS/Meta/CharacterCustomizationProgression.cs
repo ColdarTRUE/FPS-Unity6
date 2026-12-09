@@ -96,14 +96,14 @@ namespace FPS.Systems
             });
             s_catalog.Add(new CustomizationItemDef
             {
-                id = "hat_cap", slot = CustomizationSlot.Hat, skillPointCost = 1,
+                id = "hat_cap", slot = CustomizationSlot.Hat, skillPointCost = 5,
                 displayName = "Czapka taktyczna",
                 bonusDescription = "+8% zdobywanego XP  |  -8% rozrzutu broni palnej.",
                 xpBonusPct = 0.08f, spreadBonusPct = -0.08f
             });
             s_catalog.Add(new CustomizationItemDef
             {
-                id = "hat_helmet", slot = CustomizationSlot.Hat, skillPointCost = 2,
+                id = "hat_helmet", slot = CustomizationSlot.Hat, skillPointCost = 5,
                 displayName = "Hełm bojowy",
                 bonusDescription = "-12% otrzymywanych obrażeń  |  -10% odrzutu broni.",
                 damageReductionPct = 0.12f, recoilBonusPct = -0.10f
@@ -118,14 +118,14 @@ namespace FPS.Systems
             });
             s_catalog.Add(new CustomizationItemDef
             {
-                id = "torso_vest", slot = CustomizationSlot.Torso, skillPointCost = 2,
+                id = "torso_vest", slot = CustomizationSlot.Torso, skillPointCost = 5,
                 displayName = "Kamizelka taktyczna",
                 bonusDescription = "+25 Maksymalnego HP na start rundy.",
                 bonusMaxHp = 25f
             });
             s_catalog.Add(new CustomizationItemDef
             {
-                id = "torso_armor", slot = CustomizationSlot.Torso, skillPointCost = 3,
+                id = "torso_armor", slot = CustomizationSlot.Torso, skillPointCost = 5,
                 displayName = "Pancerz płytowy",
                 bonusDescription = "+15 Maksymalnego HP  |  -15% otrzymywanych obrażeń.",
                 bonusMaxHp = 15f, damageReductionPct = 0.15f
@@ -140,14 +140,14 @@ namespace FPS.Systems
             });
             s_catalog.Add(new CustomizationItemDef
             {
-                id = "pants_cargo", slot = CustomizationSlot.Pants, skillPointCost = 2,
+                id = "pants_cargo", slot = CustomizationSlot.Pants, skillPointCost = 5,
                 displayName = "Bojówki cargo",
                 bonusDescription = "+1 maks. apteczka w slocie  |  +15% znajdowanej amunicji.",
                 bonusMedkitCapacity = 1, ammoFindBonusPct = 0.15f
             });
             s_catalog.Add(new CustomizationItemDef
             {
-                id = "pants_runner", slot = CustomizationSlot.Pants, skillPointCost = 2,
+                id = "pants_runner", slot = CustomizationSlot.Pants, skillPointCost = 5,
                 displayName = "Spodnie sportowe",
                 bonusDescription = "+10% prędkości ruchu i sprintu  |  -12% kosztu kondycji.",
                 moveSpeedBonusPct = 0.10f, staminaCostBonusPct = -0.12f
@@ -162,14 +162,14 @@ namespace FPS.Systems
             });
             s_catalog.Add(new CustomizationItemDef
             {
-                id = "boots_tactical", slot = CustomizationSlot.Boots, skillPointCost = 1,
+                id = "boots_tactical", slot = CustomizationSlot.Boots, skillPointCost = 5,
                 displayName = "Buty taktyczne",
                 bonusDescription = "+8% prędkości ruchu  |  -15% kosztu kondycji.",
                 moveSpeedBonusPct = 0.08f, staminaCostBonusPct = -0.15f
             });
             s_catalog.Add(new CustomizationItemDef
             {
-                id = "boots_spring", slot = CustomizationSlot.Boots, skillPointCost = 2,
+                id = "boots_spring", slot = CustomizationSlot.Boots, skillPointCost = 5,
                 displayName = "Buty sprężynowe",
                 bonusDescription = "+22% wyższy skok  |  +6% prędkości ruchu.",
                 jumpHeightBonusPct = 0.22f, moveSpeedBonusPct = 0.06f
@@ -184,14 +184,14 @@ namespace FPS.Systems
             });
             s_catalog.Add(new CustomizationItemDef
             {
-                id = "gloves_tactical", slot = CustomizationSlot.Gloves, skillPointCost = 2,
+                id = "gloves_tactical", slot = CustomizationSlot.Gloves, skillPointCost = 5,
                 displayName = "Rękawice taktyczne",
                 bonusDescription = "-14% czasu przeładowania  |  -8% odrzutu broni (widoczne w FPP i TPS).",
                 reloadTimeBonusPct = -0.14f, recoilBonusPct = -0.08f
             });
             s_catalog.Add(new CustomizationItemDef
             {
-                id = "gloves_reinforced", slot = CustomizationSlot.Gloves, skillPointCost = 3,
+                id = "gloves_reinforced", slot = CustomizationSlot.Gloves, skillPointCost = 5,
                 displayName = "Rękawice bojowe",
                 bonusDescription = "+8 DMG broni białej (Pałka/Katana)  |  +12% szybkości zamachu (FPP i TPS).",
                 meleeDamageBonus = 8f, meleeSpeedBonusPct = 0.12f
