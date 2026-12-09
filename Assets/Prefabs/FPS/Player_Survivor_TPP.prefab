@@ -50,9 +50,14 @@ MonoBehaviour:
   starterInputs: {fileID: 0}
   weaponController: {fileID: 0}
   hotbarController: {fileID: 0}
+  medkitController: {fileID: 0}
+  staminaAndDodge: {fileID: 0}
   tppBatPrefab: {fileID: 919132149155446097, guid: c57b7c4ecaea3c34b9f9095ade03b0ba, type: 3}
+  tppKatanaPrefab: {fileID: 0}
   tppPistolPrefab: {fileID: 919132149155446097, guid: fcf13f185ad44014faf900861f251862, type: 3}
   tppRiflePrefab: {fileID: 919132149155446097, guid: 52b0ed483ac26e345940c5413eec6364, type: 3}
+  tppNovaPrefab: {fileID: 8715772225111104339, guid: 36e01ee0531919140afaddc8225a8333, type: 3}
+  tppSawedOffPrefab: {fileID: 5696367876168667300, guid: 8e1ee0fd8e56e544b91a3e689b772fff, type: 3}
   blendSpeed: 12
 --- !u!1 &923629314761240165
 GameObject:

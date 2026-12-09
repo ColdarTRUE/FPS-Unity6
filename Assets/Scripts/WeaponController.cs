@@ -91,6 +91,20 @@ public class WeaponController : MonoBehaviour
     [Tooltip("Obrzyn (Sawed-Off) — bardzo bliski zasięg, bardzo stromy spadek obrażeń.")]
     public WeaponFalloffProfile sawedOffFalloff = new WeaponFalloffProfile { minDistance = 4.5f, maxDistance = 15f, minDamageMultiplier = 0.15f };
 
+    [Header("Blokada ataku przy wyciąganiu broni (Equip / Draw Delay)")]
+    [Min(0f)]
+    [Tooltip("Domyślny czas blokady strzału/ataku po zmianie broni (sekundy).")]
+    public float equipDrawDelay = 0.42f;
+    [Min(0f)]
+    [Tooltip("Czas dobycia broni bocznej (Pistolet, Obrzyn) przed pierwszym strzałem.")]
+    public float sidearmEquipDrawDelay = 0.35f;
+    [Min(0f)]
+    [Tooltip("Czas dobycia broni głównej (Karabin, Strzelba Nova) przed pierwszym strzałem.")]
+    public float primaryEquipDrawDelay = 0.48f;
+    [Min(0f)]
+    [Tooltip("Czas dobycia broni białej (Pałka, Katana) przed pierwszym zamachem.")]
+    public float meleeEquipDrawDelay = 0.36f;
+
     [Header("Magazynek i Przeładowanie (Pistolet / Broń aktywna)")]
     public AmmoType currentAmmoType = AmmoType.Pistol;
     [Min(1)]
@@ -189,6 +203,8 @@ public class WeaponController : MonoBehaviour
 
     public int CurrentAmmoInMag { get; private set; }
     public bool IsReloading { get; private set; }
+    public bool IsEquippingWeapon => Time.time < _equipLockUntil;
+    public float RemainingEquipDelay => Mathf.Max(0f, _equipLockUntil - Time.time);
     public bool IsMeleeSwinging => _meleeSwingCoroutine != null;
     public float ReloadProgress { get; private set; }
     public int ReserveAmmo => ammoPool != null ? ammoPool.GetAmmo(currentAmmoType) : 0;
@@ -208,6 +224,7 @@ public class WeaponController : MonoBehaviour
     private Camera _cam;
     private float _nextFireTime;
     private float _nextMeleeTime;
+    private float _equipLockUntil;
     private float _lastMeleeSwingTime;
     private bool _nextMeleeFromLeft;
     private float _resumeInputGuardUntil;
@@ -397,6 +414,10 @@ public class WeaponController : MonoBehaviour
         if (Time.unscaledTime < _resumeInputGuardUntil)
             return;
 
+        // Blokada strzału, ataku wręcz i przeładowania w trakcie fazy wyciągania/dobycia broni
+        if (IsEquippingWeapon)
+            return;
+
         // Sprawdzamy czy aktywny slot na pasku to walka wręcz (Pałka) czy broń palna
         WeaponSlotData activeSlot = hotbarController != null ? hotbarController.ActiveWeapon : null;
         if (activeSlot != null && !activeSlot.usesAmmo)
@@ -468,7 +489,7 @@ public class WeaponController : MonoBehaviour
 
     public bool TryStartReload()
     {
-        if (IsReloading)
+        if (IsReloading || IsEquippingWeapon)
             return false;
 
         if (hotbarController != null)
@@ -1195,6 +1216,24 @@ public class WeaponController : MonoBehaviour
         }
     }
 
+    private float GetEquipDrawDelayForSlot(WeaponSlotData weaponData)
+    {
+        if (weaponData == null)
+            return Mathf.Max(0f, equipDrawDelay);
+
+        switch (weaponData.slotType)
+        {
+            case HotbarSlotType.MeleeWeapon:
+                return Mathf.Max(0f, meleeEquipDrawDelay);
+            case HotbarSlotType.PrimaryWeapon:
+                return Mathf.Max(0f, primaryEquipDrawDelay);
+            case HotbarSlotType.SecondaryWeapon:
+                return Mathf.Max(0f, sidearmEquipDrawDelay);
+            default:
+                return Mathf.Max(0f, equipDrawDelay);
+        }
+    }
+
     private void HandleActiveWeaponChanged(int slotIndex, WeaponSlotData weaponData)
     {
         if (_lastFirearmSlotIndex >= 0)
@@ -1202,6 +1241,12 @@ public class WeaponController : MonoBehaviour
 
         CancelReload();
         _currentBloomSpread = 0f;
+
+        // Blokada ataku / strzału na czas fazy wyciągania (dobycia) broni po każdej zmianie slotu lub podniesieniu nowej broni
+        float drawDelay = GetEquipDrawDelayForSlot(weaponData);
+        _equipLockUntil = Time.time + drawDelay;
+        _nextFireTime = Mathf.Max(_nextFireTime, _equipLockUntil);
+        _nextMeleeTime = Mathf.Max(_nextMeleeTime, _equipLockUntil);
 
         bool isFirearm = weaponData != null && weaponData.usesAmmo;
         bool isFirstPickup = isFirearm && !_savedMagAmmoBySlot.ContainsKey(slotIndex);

@@ -30,6 +30,8 @@ namespace FPS.Systems
         public GameObject tppKatanaPrefab;
         [SerializeField] private GameObject tppPistolPrefab;
         [SerializeField] private GameObject tppRiflePrefab;
+        public GameObject tppNovaPrefab;
+        public GameObject tppSawedOffPrefab;
 
         [Header("Parametry płynności animacji")]
         [SerializeField] private float blendSpeed = 12f;
@@ -137,6 +139,8 @@ namespace FPS.Systems
         private HotbarSlotType _currentSlotType = HotbarSlotType.MeleeWeapon;
 
         public Transform CurrentTppMuzzleOrSocket => _currentTppMuzzlePoint != null ? _currentTppMuzzlePoint : _rightHandSocket;
+        public GameObject CurrentTppWeaponObject => _currentTppWeaponObj;
+        public GunsmithWeaponId CurrentTppWeaponId => _tppEquipWeaponId;
 
         private float _gaitPhase;
         private float _idlePhase;
@@ -235,7 +239,7 @@ namespace FPS.Systems
             if (hotbarController != null && hotbarController.ActiveWeapon != null)
                 HandleActiveSlotChanged(hotbarController.ActiveSlotIndex, hotbarController.ActiveWeapon);
             else
-                SpawnTppWeaponVisual(HotbarSlotType.MeleeWeapon);
+                SpawnTppWeaponVisual(null);
         }
 
         private void CacheRigBones()
@@ -270,6 +274,13 @@ namespace FPS.Systems
         public void SetLocalShadowOnly(bool shadowOnly)
         {
             isLocalFirstPersonShadowOnly = shadowOnly;
+            // Odświeżamy aktywny model broni TPS przy przełączaniu FPP <-> TPS, aby zawsze odpowiadał bieżącej broni gracza
+            if (hotbarController != null && hotbarController.ActiveWeapon != null)
+            {
+                GunsmithWeaponId expectedId = ResolveGunsmithWeaponId(hotbarController.ActiveWeapon);
+                if (_currentTppWeaponObj == null || _tppEquipWeaponId != expectedId)
+                    SpawnTppWeaponVisual(hotbarController.ActiveWeapon);
+            }
             ApplyShadowMode(gameObject);
         }
 
@@ -323,10 +334,38 @@ namespace FPS.Systems
         private void HandleActiveSlotChanged(int _, WeaponSlotData weaponData)
         {
             _currentSlotType = weaponData != null ? weaponData.slotType : HotbarSlotType.MeleeWeapon;
-            SpawnTppWeaponVisual(_currentSlotType);
+            SpawnTppWeaponVisual(weaponData);
         }
 
-        private void SpawnTppWeaponVisual(HotbarSlotType slotType)
+        private GunsmithWeaponId ResolveGunsmithWeaponId(WeaponSlotData weaponData)
+        {
+            if (weaponData == null)
+            {
+                bool useKatana = hotbarController != null && hotbarController.IsKatanaSelected && tppKatanaPrefab != null;
+                return useKatana ? GunsmithWeaponId.Katana : GunsmithWeaponId.Bat;
+            }
+
+            if (weaponData.usesAmmo && weaponData.ammoType == AmmoType.Shotgun)
+            {
+                return !string.IsNullOrEmpty(weaponData.displayName)
+                    && weaponData.displayName.IndexOf("Obrzyn", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    ? GunsmithWeaponId.SawedOff
+                    : GunsmithWeaponId.NovaShotgun;
+            }
+
+            switch (weaponData.slotType)
+            {
+                case HotbarSlotType.PrimaryWeapon:
+                    return GunsmithWeaponId.Rifle;
+                case HotbarSlotType.SecondaryWeapon:
+                    return GunsmithWeaponId.Pistol;
+                default:
+                    bool isKatana = hotbarController != null && hotbarController.IsKatanaSelected && tppKatanaPrefab != null;
+                    return isKatana ? GunsmithWeaponId.Katana : GunsmithWeaponId.Bat;
+            }
+        }
+
+        private void SpawnTppWeaponVisual(WeaponSlotData weaponData)
         {
             if (_currentTppWeaponObj != null)
             {
@@ -339,28 +378,57 @@ namespace FPS.Systems
             if (socket == null)
                 return;
 
+            // Sprzątamy ewentualne pozostałe stare instancje broni w gnieździe dłoni TPS
+            for (int i = socket.childCount - 1; i >= 0; i--)
+            {
+                Transform child = socket.GetChild(i);
+                if (child != null && child.name.StartsWith("TPP_Weapon_"))
+                    Destroy(child.gameObject);
+            }
+
+            HotbarSlotType slotType = weaponData != null ? weaponData.slotType : HotbarSlotType.MeleeWeapon;
+            if (slotType != HotbarSlotType.MeleeWeapon && slotType != HotbarSlotType.PrimaryWeapon && slotType != HotbarSlotType.SecondaryWeapon)
+                return;
+
+            GunsmithWeaponId weaponId = ResolveGunsmithWeaponId(weaponData);
             GameObject prefab = null;
             Vector3 localOffset = Vector3.zero;
             Vector3 localEuler = Vector3.zero;
+            float localScale = 1f;
 
-            switch (slotType)
+            switch (weaponId)
             {
-                case HotbarSlotType.MeleeWeapon:
-                    bool useKatana = hotbarController != null && hotbarController.IsKatanaSelected && tppKatanaPrefab != null;
-                    prefab = useKatana ? tppKatanaPrefab : tppBatPrefab;
-                    localOffset = Vector3.zero;
+                case GunsmithWeaponId.Katana:
+                    prefab = tppKatanaPrefab != null ? tppKatanaPrefab : tppBatPrefab;
                     localEuler = new Vector3(16f, 0f, 0f);
                     break;
 
-                case HotbarSlotType.SecondaryWeapon:
-                    prefab = tppPistolPrefab;
-                    localOffset = Vector3.zero;
+                case GunsmithWeaponId.Bat:
+                    prefab = tppBatPrefab;
+                    localEuler = new Vector3(16f, 0f, 0f);
+                    break;
+
+                case GunsmithWeaponId.Pistol:
+                    prefab = tppPistolPrefab != null ? tppPistolPrefab : (weaponData != null ? weaponData.viewModelPrefab : null);
                     localEuler = new Vector3(86f, 0f, 0f);
                     break;
 
-                case HotbarSlotType.PrimaryWeapon:
-                    prefab = tppRiflePrefab;
-                    localOffset = Vector3.zero;
+                case GunsmithWeaponId.NovaShotgun:
+                    prefab = tppNovaPrefab != null ? tppNovaPrefab : (weaponData != null ? weaponData.viewModelPrefab : null);
+                    localOffset = new Vector3(0f, 0.01f, 0.02f);
+                    localEuler = new Vector3(84f, -4f, 0f);
+                    localScale = 0.92f;
+                    break;
+
+                case GunsmithWeaponId.SawedOff:
+                    prefab = tppSawedOffPrefab != null ? tppSawedOffPrefab : (weaponData != null ? weaponData.viewModelPrefab : null);
+                    localOffset = new Vector3(0f, 0.005f, 0.01f);
+                    localEuler = new Vector3(86f, 0f, 0f);
+                    localScale = 0.92f;
+                    break;
+
+                default: // Rifle
+                    prefab = tppRiflePrefab != null ? tppRiflePrefab : (weaponData != null ? weaponData.viewModelPrefab : null);
                     localEuler = new Vector3(84f, -4f, 0f);
                     break;
             }
@@ -369,20 +437,15 @@ namespace FPS.Systems
                 return;
 
             _currentTppWeaponObj = Instantiate(prefab, socket);
-            _currentTppWeaponObj.name = "TPP_Weapon_Instance";
+            _currentTppWeaponObj.name = "TPP_Weapon_" + weaponId;
             _currentTppWeaponObj.transform.localPosition = localOffset;
             _currentTppWeaponObj.transform.localRotation = Quaternion.Euler(localEuler);
-            _currentTppWeaponObj.transform.localScale = Vector3.one;
+            _currentTppWeaponObj.transform.localScale = Vector3.one * localScale;
 
             // Stosujemy zamontowane u Rusznikarza dodatki 3D również na modelu TPS i cieniu gracza
             WeaponAttachmentVisuals tppAtt = _currentTppWeaponObj.GetComponent<WeaponAttachmentVisuals>();
             if (tppAtt == null) tppAtt = _currentTppWeaponObj.AddComponent<WeaponAttachmentVisuals>();
-            bool isKatanaMelee = slotType == HotbarSlotType.MeleeWeapon && hotbarController != null && hotbarController.IsKatanaSelected && tppKatanaPrefab != null;
-            tppAtt.weaponId = slotType == HotbarSlotType.PrimaryWeapon
-                ? GunsmithWeaponId.Rifle
-                : (slotType == HotbarSlotType.SecondaryWeapon
-                    ? GunsmithWeaponId.Pistol
-                    : (isKatanaMelee ? GunsmithWeaponId.Katana : GunsmithWeaponId.Bat));
+            tppAtt.weaponId = weaponId;
             tppAtt.ApplyFromProgression();
 
             foreach (Collider col in _currentTppWeaponObj.GetComponentsInChildren<Collider>(true))
@@ -400,24 +463,14 @@ namespace FPS.Systems
             ApplyShadowMode(_currentTppWeaponObj);
 
             // Uruchamiamy zróżnicowaną animację wyciągania broni w TPS (i cieniu)
-            if (slotType == HotbarSlotType.PrimaryWeapon)
-            {
-                _tppEquipWeaponId = GunsmithWeaponId.Rifle;
-                _tppEquipDuration = 0.38f;
-                _tppEquipTimer = _tppEquipDuration;
-            }
-            else if (slotType == HotbarSlotType.SecondaryWeapon)
-            {
-                _tppEquipWeaponId = GunsmithWeaponId.Pistol;
-                _tppEquipDuration = 0.26f;
-                _tppEquipTimer = _tppEquipDuration;
-            }
-            else if (slotType == HotbarSlotType.MeleeWeapon)
-            {
-                _tppEquipWeaponId = isKatanaMelee ? GunsmithWeaponId.Katana : GunsmithWeaponId.Bat;
-                _tppEquipDuration = isKatanaMelee ? 0.32f : 0.30f;
-                _tppEquipTimer = _tppEquipDuration;
-            }
+            _tppEquipWeaponId = weaponId;
+            if (weaponId == GunsmithWeaponId.Rifle || weaponId == GunsmithWeaponId.NovaShotgun)
+                _tppEquipDuration = 0.42f;
+            else if (weaponId == GunsmithWeaponId.Pistol || weaponId == GunsmithWeaponId.SawedOff)
+                _tppEquipDuration = 0.30f;
+            else
+                _tppEquipDuration = weaponId == GunsmithWeaponId.Katana ? 0.34f : 0.32f;
+            _tppEquipTimer = _tppEquipDuration;
         }
 
         private static void ApplyTppEquipPose(
@@ -438,13 +491,15 @@ namespace FPS.Systems
                     break;
 
                 case GunsmithWeaponId.Pistol:
-                    // Szybkie dobycie pistoletu z prawej kabury
+                case GunsmithWeaponId.SawedOff:
+                    // Szybkie dobycie pistoletu lub obrzyna
                     rightArmEuler = Vector3.Lerp(rightArmEuler, new Vector3(-16f, -14f, -12f), invWeight);
                     leftArmEuler = Vector3.Lerp(leftArmEuler, new Vector3(-24f, 14f, 8f), invWeight);
                     break;
 
                 case GunsmithWeaponId.Rifle:
-                    // Uniesienie ciężkiego karabinu do barku obiema rękami
+                case GunsmithWeaponId.NovaShotgun:
+                    // Uniesienie ciężkiego karabinu lub strzelby Nova do barku obiema rękami
                     rightArmEuler = Vector3.Lerp(rightArmEuler, new Vector3(-28f, -26f, -14f), invWeight);
                     leftArmEuler = Vector3.Lerp(leftArmEuler, new Vector3(-32f, 32f, 16f), invWeight);
                     torsoPitch += 5.5f * invWeight;

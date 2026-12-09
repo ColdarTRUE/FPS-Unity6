@@ -14502,6 +14502,26 @@ MonoBehaviour:
   spreadAngle: 4.5
   piercingCount: 0
   lifesteal: 0
+  rifleFalloff:
+    minDistance: 32
+    maxDistance: 75
+    minDamageMultiplier: 0.72
+  pistolFalloff:
+    minDistance: 14
+    maxDistance: 38
+    minDamageMultiplier: 0.42
+  novaFalloff:
+    minDistance: 7
+    maxDistance: 22
+    minDamageMultiplier: 0.22
+  sawedOffFalloff:
+    minDistance: 4.5
+    maxDistance: 15
+    minDamageMultiplier: 0.15
+  equipDrawDelay: 0.42
+  sidearmEquipDrawDelay: 0.35
+  primaryEquipDrawDelay: 0.48
+  meleeEquipDrawDelay: 0.36
   currentAmmoType: 1
   magazineCapacity: 7
   reloadDuration: 1.5
