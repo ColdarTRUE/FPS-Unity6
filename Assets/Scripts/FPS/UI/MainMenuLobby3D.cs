@@ -529,30 +529,12 @@ namespace FPS.Systems.UI
 
         private void UpdateCampfireAnimation(float t)
         {
-            CacheFlameBaseTransforms();
-            if (flameLayers != null && _flameBaseScales != null)
-            {
-                for (int i = 0; i < flameLayers.Length; i++)
-                {
-                    Transform fl = flameLayers[i];
-                    if (fl == null) continue;
-
-                    float phase = t * (5.2f + i * 1.45f) + i * 1.7f;
-                    float waveY = 1f + 0.22f * Mathf.Sin(phase) + 0.10f * Mathf.Sin(phase * 2.3f);
-                    float waveXZ = 1f + 0.12f * Mathf.Cos(phase * 1.3f);
-                    float swayX = Mathf.Sin(phase * 0.9f) * (0.025f + i * 0.004f);
-                    float swayZ = Mathf.Cos(phase * 1.1f) * (0.025f + i * 0.004f);
-
-                    Vector3 bScale = _flameBaseScales[i];
-                    fl.localScale = new Vector3(bScale.x * waveXZ, bScale.y * waveY, bScale.z * waveXZ);
-                    fl.localPosition = _flameBasePositions[i] + new Vector3(swayX, (waveY - 1f) * bScale.y * 0.35f, swayZ);
-                    fl.localRotation = Quaternion.Euler(swayZ * 260f, t * (32f + i * 18f) * (i % 2 == 0 ? 1f : -1f), -swayX * 260f);
-                }
-            }
-
             if (campfireLight != null)
             {
-                float flicker = 0.86f + 0.11f * Mathf.Sin(t * 7.8f) + 0.07f * Mathf.Sin(t * 14.1f);
+                // Płynne, organiczne migotanie światła ogniska (PerlinNoise) działające w Edit Mode i Play Mode
+                float noiseA = Mathf.PerlinNoise(t * 2.8f, 1.37f);
+                float noiseB = Mathf.PerlinNoise(t * 6.4f, 7.91f);
+                float flicker = 0.80f + 0.28f * noiseA + 0.14f * (noiseB - 0.5f);
                 campfireLight.intensity = _campfireBaseIntensity * flicker;
             }
         }
