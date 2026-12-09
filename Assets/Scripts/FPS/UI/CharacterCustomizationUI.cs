@@ -39,12 +39,19 @@ namespace FPS.Systems.UI
         private Transform _prevRightArm;
         private Quaternion _prevRightArmBaseRot;
 
+        private static readonly Color ActiveTabColor = new Color(0.15f, 0.62f, 0.32f, 1f);
+        private static readonly Color ActiveTabOutline = new Color(0.38f, 0.96f, 0.56f, 0.95f);
+        private static readonly Color InactiveTabColor = new Color(0.14f, 0.18f, 0.24f, 1f);
+        private static readonly Color InactiveTabOutline = new Color(1f, 1f, 1f, 0.18f);
+
         private readonly Dictionary<CustomizationSlot, Button> _slotButtons = new Dictionary<CustomizationSlot, Button>();
         private readonly List<GameObject> _itemCards = new List<GameObject>();
         private Transform _cardsContainer;
         private TMP_Text _skillPointsLabel;
         private TMP_Text _activeBonusesText;
         private TMP_Text _categoryHeaderText;
+        private float _displayedSkillPoints;
+        private bool _skillPointsInitialized;
 
         private void OnEnable()
         {
@@ -52,6 +59,8 @@ namespace FPS.Systems.UI
             if (_previewStageRoot != null) _previewStageRoot.SetActive(true);
             CharacterCustomizationProgression.OnCustomizationChanged += RefreshAll;
             PlayerProgression.OnProgressionChanged += RefreshAll;
+            _displayedSkillPoints = PlayerProgression.SkillPoints;
+            _skillPointsInitialized = true;
             RefreshAll();
         }
 
@@ -74,13 +83,37 @@ namespace FPS.Systems.UI
 
         private void Update()
         {
-            if (_previewPivot == null) return;
             float dt = Time.unscaledDeltaTime;
-            if (!_isDragging)
-                _previewYaw += dt * 14f;
-            _previewPivot.localRotation = Quaternion.Euler(0f, _previewYaw, 0f);
+            if (_previewPivot != null)
+            {
+                if (!_isDragging)
+                    _previewYaw += dt * 14f;
+                _previewPivot.localRotation = Quaternion.Euler(0f, _previewYaw, 0f);
 
-            UpdatePreviewIdleAnimation(dt);
+                UpdatePreviewIdleAnimation(dt);
+            }
+
+            if (_uiBuilt && _skillPointsLabel != null)
+            {
+                float targetPts = PlayerProgression.SkillPoints;
+                if (!_skillPointsInitialized)
+                {
+                    _displayedSkillPoints = targetPts;
+                    _skillPointsInitialized = true;
+                }
+                else if (Mathf.Abs(_displayedSkillPoints - targetPts) > 0.01f)
+                {
+                    _displayedSkillPoints = Mathf.MoveTowards(
+                        Mathf.Lerp(_displayedSkillPoints, targetPts, 1f - Mathf.Exp(-10f * dt)),
+                        targetPts,
+                        12f * dt);
+                }
+                else
+                {
+                    _displayedSkillPoints = targetPts;
+                }
+                _skillPointsLabel.text = $"PKT UMIEJĘTNOŚCI: <b>{Mathf.RoundToInt(_displayedSkillPoints)}</b>";
+            }
         }
 
         private void UpdatePreviewIdleAnimation(float dt)
@@ -309,28 +342,59 @@ namespace FPS.Systems.UI
 
         public void SelectSlot(CustomizationSlot slot)
         {
-            _selectedSlot = slot;
             if (EventSystem.current != null)
                 EventSystem.current.SetSelectedGameObject(null);
+
+            // Ponowne kliknięcie aktywnej zakładki kategorii: bezpiecznie utrzymujemy widok i odświeżamy podświetlenie
+            if (_selectedSlot == slot && _itemCards.Count > 0)
+            {
+                RefreshCategoryTabColors();
+                RefreshActiveBonusesSummary();
+                return;
+            }
+
+            _selectedSlot = slot;
             RefreshAll();
+        }
+
+        private static void ApplyTabButtonState(Button btn, bool active)
+        {
+            if (btn == null) return;
+            Image img = btn.GetComponent<Image>();
+            if (img != null) img.color = active ? ActiveTabColor : InactiveTabColor;
+
+            Outline ol = btn.GetComponent<Outline>();
+            if (ol != null) ol.effectColor = active ? ActiveTabOutline : InactiveTabOutline;
+
+            ColorBlock cb = btn.colors;
+            cb.normalColor = Color.white;
+            cb.highlightedColor = active ? new Color(1.08f, 1.08f, 1.08f, 1f) : new Color(1.16f, 1.16f, 1.16f, 1f);
+            cb.pressedColor = new Color(0.88f, 0.88f, 0.88f, 1f);
+            cb.selectedColor = Color.white;
+            btn.colors = cb;
+        }
+
+        private void RefreshCategoryTabColors()
+        {
+            foreach (var kv in _slotButtons)
+                ApplyTabButtonState(kv.Value, kv.Key == _selectedSlot);
         }
 
         private void RefreshAll()
         {
             if (!_uiBuilt) return;
 
-            if (_skillPointsLabel != null)
-                _skillPointsLabel.text = $"PKT UMIEJĘTNOŚCI: <b>{PlayerProgression.SkillPoints}</b>";
+            if (_skillPointsLabel != null && !_skillPointsInitialized)
+            {
+                _displayedSkillPoints = PlayerProgression.SkillPoints;
+                _skillPointsInitialized = true;
+                _skillPointsLabel.text = $"PKT UMIEJĘTNOŚCI: <b>{Mathf.RoundToInt(_displayedSkillPoints)}</b>";
+            }
 
             if (_previewVisuals != null)
                 _previewVisuals.ApplyFromProgression();
 
-            foreach (var kv in _slotButtons)
-            {
-                Image img = kv.Value.GetComponent<Image>();
-                if (img != null)
-                    img.color = kv.Key == _selectedSlot ? new Color(0.86f, 0.56f, 0.14f, 1f) : new Color(0.14f, 0.18f, 0.25f, 1f);
-            }
+            RefreshCategoryTabColors();
 
             if (_categoryHeaderText != null)
                 _categoryHeaderText.text = $"<b>KATEGORIA: {CharacterCustomizationProgression.GetSlotDisplayName(_selectedSlot)}</b>";

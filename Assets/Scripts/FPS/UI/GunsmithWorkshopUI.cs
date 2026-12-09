@@ -51,7 +51,13 @@ namespace FPS.Systems.UI
         private RawImage _previewRawImage;
         private Transform _slotTabsContainer;
         private Transform _attachmentCardsContainer;
+        private static readonly Color ActiveTabColor = new Color(0.15f, 0.62f, 0.32f, 1f);
+        private static readonly Color ActiveTabOutline = new Color(0.38f, 0.96f, 0.56f, 0.95f);
+        private static readonly Color InactiveTabColor = new Color(0.14f, 0.18f, 0.24f, 1f);
+        private static readonly Color InactiveTabOutline = new Color(1f, 1f, 1f, 0.18f);
+
         private readonly Dictionary<GunsmithWeaponId, Button> _weaponTabButtons = new Dictionary<GunsmithWeaponId, Button>();
+        private readonly Dictionary<AttachmentSlotType, Button> _slotTabButtons = new Dictionary<AttachmentSlotType, Button>();
         private readonly List<GameObject> _dynamicSlotButtons = new List<GameObject>();
         private readonly List<GameObject> _dynamicAttachmentCards = new List<GameObject>();
 
@@ -59,6 +65,8 @@ namespace FPS.Systems.UI
         private bool _isDraggingPreview;
         private float _previewYaw = -32f;
         private float _previewPitch = 10f;
+        private float _displayedSkillPoints;
+        private bool _skillPointsInitialized;
 
         private void Awake()
         {
@@ -73,7 +81,9 @@ namespace FPS.Systems.UI
             if (_previewStageRoot != null) _previewStageRoot.SetActive(true);
             PlayerProgression.OnProgressionChanged += RefreshAll;
             GunsmithProgression.OnGunsmithChanged += RefreshAll;
-            SelectWeapon(_selectedWeapon);
+            _displayedSkillPoints = PlayerProgression.SkillPoints;
+            _skillPointsInitialized = true;
+            SelectWeapon(_selectedWeapon, forceRebuild: true);
         }
 
         private void OnDisable()
@@ -97,13 +107,36 @@ namespace FPS.Systems.UI
 
         private void Update()
         {
-            if (_previewPivot == null)
-                return;
+            float dt = Time.unscaledDeltaTime;
+            if (_previewPivot != null)
+            {
+                if (!_isDraggingPreview)
+                    _previewYaw += dt * 16f;
 
-            if (!_isDraggingPreview)
-                _previewYaw += Time.unscaledDeltaTime * 16f;
+                _previewPivot.localRotation = Quaternion.Euler(_previewPitch, _previewYaw, 0f);
+            }
 
-            _previewPivot.localRotation = Quaternion.Euler(_previewPitch, _previewYaw, 0f);
+            if (_uiBuilt && _skillPointsLabel != null)
+            {
+                float targetPts = PlayerProgression.SkillPoints;
+                if (!_skillPointsInitialized)
+                {
+                    _displayedSkillPoints = targetPts;
+                    _skillPointsInitialized = true;
+                }
+                else if (Mathf.Abs(_displayedSkillPoints - targetPts) > 0.01f)
+                {
+                    _displayedSkillPoints = Mathf.MoveTowards(
+                        Mathf.Lerp(_displayedSkillPoints, targetPts, 1f - Mathf.Exp(-10f * dt)),
+                        targetPts,
+                        12f * dt);
+                }
+                else
+                {
+                    _displayedSkillPoints = targetPts;
+                }
+                _skillPointsLabel.text = $"PKT UMIEJĘTNOŚCI: <b>{Mathf.RoundToInt(_displayedSkillPoints)}</b>";
+            }
         }
 
         public void OnPreviewDrag(Vector2 delta)
@@ -316,6 +349,22 @@ namespace FPS.Systems.UI
 
         public void SelectWeapon(GunsmithWeaponId weaponId)
         {
+            SelectWeapon(weaponId, forceRebuild: false);
+        }
+
+        private void SelectWeapon(GunsmithWeaponId weaponId, bool forceRebuild)
+        {
+            ClearUiSelection();
+
+            // Ponowne kliknięcie aktywnej zakładki broni: bezpiecznie utrzymujemy bieżący stan, podzakładkę i odświeżamy podświetlenie
+            if (!forceRebuild && _selectedWeapon == weaponId && _previewWeaponObj != null && _dynamicSlotButtons.Count > 0)
+            {
+                _hoveredAttachmentId = null;
+                RefreshTabVisuals();
+                RefreshPreviewAndStats();
+                return;
+            }
+
             _selectedWeapon = weaponId;
             _hoveredAttachmentId = null;
 
@@ -328,9 +377,57 @@ namespace FPS.Systems.UI
 
         private void SelectSlot(AttachmentSlotType slot)
         {
+            ClearUiSelection();
+
+            // Ponowne kliknięcie aktywnej podzakładki: bezpieczne utrzymanie widoku bez niszczenia/duplikowania przycisków
+            if (_selectedSlot == slot && _dynamicAttachmentCards.Count > 0)
+            {
+                _hoveredAttachmentId = null;
+                RefreshTabVisuals();
+                RefreshPreviewAndStats();
+                return;
+            }
+
             _selectedSlot = slot;
             _hoveredAttachmentId = null;
-            RefreshAll();
+            RefreshTabVisuals();
+            RebuildAttachmentCards();
+            RefreshPreviewAndStats();
+        }
+
+        private static void ClearUiSelection()
+        {
+            if (EventSystem.current != null)
+                EventSystem.current.SetSelectedGameObject(null);
+        }
+
+        private static void ApplyTabButtonState(Button btn, bool active)
+        {
+            if (btn == null) return;
+            Color baseCol = active ? ActiveTabColor : InactiveTabColor;
+            Image img = btn.GetComponent<Image>();
+            if (img != null) img.color = baseCol;
+
+            Outline ol = btn.GetComponent<Outline>();
+            if (ol != null) ol.effectColor = active ? ActiveTabOutline : InactiveTabOutline;
+
+            // Reset ColorBlock, aby nieaktywny przycisk nigdy nie zostawał w stanie Selected/Highlighted po kliknięciu
+            ColorBlock cb = btn.colors;
+            cb.normalColor = Color.white;
+            cb.highlightedColor = active ? new Color(1.08f, 1.08f, 1.08f, 1f) : new Color(1.16f, 1.16f, 1.16f, 1f);
+            cb.pressedColor = new Color(0.88f, 0.88f, 0.88f, 1f);
+            cb.selectedColor = Color.white;
+            cb.disabledColor = new Color(0.6f, 0.6f, 0.6f, 0.7f);
+            btn.colors = cb;
+        }
+
+        private void RefreshTabVisuals()
+        {
+            foreach (var kv in _weaponTabButtons)
+                ApplyTabButtonState(kv.Value, kv.Key == _selectedWeapon);
+
+            foreach (var kv in _slotTabButtons)
+                ApplyTabButtonState(kv.Value, kv.Key == _selectedSlot);
         }
 
         private void SpawnPreviewModel(GunsmithWeaponId weaponId)
@@ -404,8 +501,12 @@ namespace FPS.Systems.UI
             if (!_uiBuilt)
                 return;
 
-            if (_skillPointsLabel != null)
-                _skillPointsLabel.text = $"PKT UMIEJĘTNOŚCI: <b>{PlayerProgression.SkillPoints}</b>";
+            if (_skillPointsLabel != null && !_skillPointsInitialized)
+            {
+                _displayedSkillPoints = PlayerProgression.SkillPoints;
+                _skillPointsInitialized = true;
+                _skillPointsLabel.text = $"PKT UMIEJĘTNOŚCI: <b>{Mathf.RoundToInt(_displayedSkillPoints)}</b>";
+            }
 
             if (_weaponTitleLabel != null)
             {
@@ -425,19 +526,13 @@ namespace FPS.Systems.UI
                 bool isStart = GunsmithProgression.StartingWeapon == _selectedWeapon;
                 Image sbImg = _setStartingWeaponButton.GetComponent<Image>();
                 if (sbImg != null)
-                    sbImg.color = isStart ? new Color(0.16f, 0.56f, 0.30f, 1f) : new Color(0.18f, 0.42f, 0.68f, 1f);
+                    sbImg.color = isStart ? ActiveTabColor : new Color(0.18f, 0.42f, 0.68f, 1f);
                 if (_setStartingWeaponLabel != null)
                     _setStartingWeaponLabel.text = isStart ? "<b>[X] BROŃ POCZĄTKOWA</b>" : "<b>USTAW JAKO STARTOWĄ</b>";
             }
 
-            foreach (var kv in _weaponTabButtons)
-            {
-                Image img = kv.Value.GetComponent<Image>();
-                if (img != null)
-                    img.color = kv.Key == _selectedWeapon ? new Color(0.86f, 0.56f, 0.14f, 1f) : new Color(0.15f, 0.19f, 0.25f, 1f);
-            }
-
             RebuildSlotButtons();
+            RefreshTabVisuals();
             RebuildAttachmentCards();
             RefreshPreviewAndStats();
         }
@@ -447,18 +542,21 @@ namespace FPS.Systems.UI
             for (int i = 0; i < _dynamicSlotButtons.Count; i++)
                 Destroy(_dynamicSlotButtons[i]);
             _dynamicSlotButtons.Clear();
+            _slotTabButtons.Clear();
 
             AttachmentSlotType[] slots = GunsmithProgression.GetSlotsForWeapon(_selectedWeapon);
             for (int i = 0; i < slots.Length; i++)
             {
                 AttachmentSlotType slot = slots[i];
                 bool isSel = slot == _selectedSlot;
-                Color col = isSel ? new Color(0.20f, 0.48f, 0.72f, 1f) : new Color(0.13f, 0.16f, 0.22f, 1f);
+                Color col = isSel ? ActiveTabColor : InactiveTabColor;
 
                 Button btn = CreateStyledButton("Slot_" + slot, _slotTabsContainer, GunsmithProgression.GetSlotDisplayName(slot), col,
                     Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+                ApplyTabButtonState(btn, isSel);
                 btn.onClick.AddListener(() => SelectSlot(slot));
                 _dynamicSlotButtons.Add(btn.gameObject);
+                _slotTabButtons[slot] = btn;
             }
         }
 

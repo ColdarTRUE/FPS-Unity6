@@ -117,6 +117,11 @@ public class PlayerStats : MonoBehaviour
         Time.timeScale = 1f;
         SetPlayerControlState(true);
 
+        _displayedHealth = currentHealth;
+        _displayedXP = currentXP;
+        _displayedSkillPoints = PlayerProgression.SkillPoints;
+        _hudDisplayInitialized = true;
+
         if (gameOverPanel != null)
             gameOverPanel.SetActive(false);
 
@@ -135,8 +140,19 @@ public class PlayerStats : MonoBehaviour
         UpdateUI();
     }
 
+    private float _displayedHealth;
+    private float _displayedXP;
+    private float _displayedSkillPoints;
+    private bool _hudDisplayInitialized;
+
+    public float DisplayedHealth => _displayedHealth;
+    public float DisplayedXP => _displayedXP;
+    public float DisplayedSkillPoints => _displayedSkillPoints;
+
     private void Update()
     {
+        UpdateSmoothHudVisuals();
+
         if (IsDead)
             return;
 
@@ -151,6 +167,55 @@ public class PlayerStats : MonoBehaviour
             _healFlashUntil = 0f;
             hpText.color = Color.white;
         }
+    }
+
+    private void UpdateSmoothHudVisuals()
+    {
+        if (!_hudDisplayInitialized)
+            return;
+
+        float dt = Time.unscaledDeltaTime;
+        if (dt <= 0f)
+            return;
+
+        float factor = 1f - Mathf.Exp(-9f * dt);
+
+        if (Mathf.Abs(_displayedHealth - currentHealth) > 0.02f)
+            _displayedHealth = Mathf.MoveTowards(Mathf.Lerp(_displayedHealth, currentHealth, factor), currentHealth, 28f * dt);
+        else
+            _displayedHealth = currentHealth;
+
+        if (Mathf.Abs(_displayedXP - currentXP) > 0.02f)
+            _displayedXP = Mathf.MoveTowards(Mathf.Lerp(_displayedXP, currentXP, factor), currentXP, Mathf.Max(25f, xpToNextLevel * 0.5f) * dt);
+        else
+            _displayedXP = currentXP;
+
+        float targetSkillPts = PlayerProgression.SkillPoints;
+        if (Mathf.Abs(_displayedSkillPoints - targetSkillPts) > 0.01f)
+            _displayedSkillPoints = Mathf.MoveTowards(Mathf.Lerp(_displayedSkillPoints, targetSkillPts, 1f - Mathf.Exp(-10f * dt)), targetSkillPts, 10f * dt);
+        else
+            _displayedSkillPoints = targetSkillPts;
+
+        if (hpSlider != null)
+        {
+            hpSlider.maxValue = maxHealth;
+            hpSlider.value = _displayedHealth;
+        }
+
+        if (hpText != null)
+            hpText.text = $"HP: {Mathf.CeilToInt(_displayedHealth)} / {Mathf.CeilToInt(maxHealth)}";
+
+        if (xpSlider != null)
+        {
+            xpSlider.maxValue = xpToNextLevel;
+            xpSlider.value = _displayedXP;
+        }
+
+        if (xpText != null)
+            xpText.text = $"PD: {Mathf.FloorToInt(_displayedXP)} / {Mathf.CeilToInt(xpToNextLevel)}";
+
+        if (levelText != null)
+            levelText.text = $"POZIOM {level}  |  PKT UM.: {Mathf.RoundToInt(_displayedSkillPoints)}";
     }
 
     public void ToggleGodmode()
@@ -335,26 +400,34 @@ public class PlayerStats : MonoBehaviour
 
     public void UpdateUI()
     {
+        if (!_hudDisplayInitialized)
+        {
+            _displayedHealth = currentHealth;
+            _displayedXP = currentXP;
+            _displayedSkillPoints = PlayerProgression.SkillPoints;
+            _hudDisplayInitialized = true;
+        }
+
         if (hpSlider != null)
         {
             hpSlider.maxValue = maxHealth;
-            hpSlider.value = currentHealth;
+            hpSlider.value = _displayedHealth;
         }
 
         if (hpText != null)
-            hpText.text = $"HP: {Mathf.CeilToInt(currentHealth)} / {Mathf.CeilToInt(maxHealth)}";
+            hpText.text = $"HP: {Mathf.CeilToInt(_displayedHealth)} / {Mathf.CeilToInt(maxHealth)}";
 
         if (xpSlider != null)
         {
             xpSlider.maxValue = xpToNextLevel;
-            xpSlider.value = currentXP;
+            xpSlider.value = _displayedXP;
         }
 
         if (xpText != null)
-            xpText.text = $"PD: {Mathf.FloorToInt(currentXP)} / {Mathf.CeilToInt(xpToNextLevel)}";
+            xpText.text = $"PD: {Mathf.FloorToInt(_displayedXP)} / {Mathf.CeilToInt(xpToNextLevel)}";
 
         if (levelText != null)
-            levelText.text = $"POZIOM {level}  |  PKT UM.: {PlayerProgression.SkillPoints}";
+            levelText.text = $"POZIOM {level}  |  PKT UM.: {Mathf.RoundToInt(_displayedSkillPoints)}";
 
         if (godmodeIndicatorText != null)
         {

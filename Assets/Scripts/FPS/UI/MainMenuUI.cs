@@ -189,6 +189,35 @@ namespace FPS.Systems.UI
             PlayerProgression.OnProgressionChanged -= RefreshSkillTreeUI;
         }
 
+        private float _displayedSkillPoints;
+        private bool _skillPointsInitialized;
+
+        private void Update()
+        {
+            if (skillPointsText == null || skillTreePanel == null || !skillTreePanel.activeInHierarchy)
+                return;
+
+            float targetPts = PlayerProgression.SkillPoints;
+            if (!_skillPointsInitialized)
+            {
+                _displayedSkillPoints = targetPts;
+                _skillPointsInitialized = true;
+            }
+            else if (Mathf.Abs(_displayedSkillPoints - targetPts) > 0.01f)
+            {
+                float dt = Time.unscaledDeltaTime;
+                _displayedSkillPoints = Mathf.MoveTowards(
+                    Mathf.Lerp(_displayedSkillPoints, targetPts, 1f - Mathf.Exp(-10f * dt)),
+                    targetPts,
+                    12f * dt);
+                skillPointsText.text = $"Punkty umiejętności: {Mathf.RoundToInt(_displayedSkillPoints)}  |  Najwyższy poziom: {PlayerProgression.HighestLevelReached}";
+            }
+            else
+            {
+                _displayedSkillPoints = targetPts;
+            }
+        }
+
         private void Start()
         {
             Time.timeScale = 1f;
@@ -370,7 +399,14 @@ namespace FPS.Systems.UI
             bool infinityUnlocked = PlayerProgression.IsInfinityUnlocked;
 
             if (skillPointsText != null)
-                skillPointsText.text = $"Punkty umiejętności: {points}  |  Najwyższy poziom: {highestLevel}";
+            {
+                if (!_skillPointsInitialized)
+                {
+                    _displayedSkillPoints = points;
+                    _skillPointsInitialized = true;
+                }
+                skillPointsText.text = $"Punkty umiejętności: {Mathf.RoundToInt(_displayedSkillPoints)}  |  Najwyższy poziom: {highestLevel}";
+            }
 
             if (infinitySubTabButton != null)
                 infinitySubTabButton.interactable = infinityUnlocked;
@@ -617,6 +653,10 @@ namespace FPS.Systems.UI
             if (_customizationPanel != null) _customizationPanel.SetActive(customization);
             if (_singleplayerModePanel != null) _singleplayerModePanel.SetActive(singleplayerMode);
             if (!options && _resetConfirmModal != null) _resetConfirmModal.SetActive(false);
+
+            // Lobby 3D w lesie jest widoczne za ekranem głównym / wyborem trybu / opcjami i ukryte pod pełnoekranowym Rusznikarzem/Customizacją/Drzewkiem
+            bool showLobby = main || playMode || options || singleplayerMode;
+            MainMenuLobby3D.SetLobbyVisible(showLobby);
         }
 
         private void EnsureSingleplayerModeUI()
