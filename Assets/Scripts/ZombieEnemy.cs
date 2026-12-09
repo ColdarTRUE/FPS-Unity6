@@ -64,6 +64,17 @@ public class ZombieEnemy : MonoBehaviour
     public bool IsSkillSlowed => Time.time < _skillSlowUntilTime;
 
     private float _currentHealth;
+    private float _currentArmor;
+    private float _maxArmor;
+    private bool _hasHelmet;
+    private bool _hasHealingDeathNova;
+    private GameObject _armorVestVisual;
+    private GameObject _armorHelmetVisual;
+
+    public float CurrentHealth => _currentHealth;
+    public float CurrentArmor => _currentArmor;
+    public bool IsHeadshotBlockedByHelmet => _hasHelmet && _currentArmor > 0f;
+    public bool HasHealingDeathNova => _hasHealingDeathNova;
     private float _nextAttackTime;
     private float _nextPathUpdateTime;
     private float _slowUntilTime;
@@ -208,8 +219,120 @@ public class ZombieEnemy : MonoBehaviour
         _currentHealth = maxHealth;
         damage *= damageMultiplier;
 
+        ApplyActiveRoundModifiers();
+
         ConfigureAgent();
         IgnorePlayerCharacterCollision();
+    }
+
+    public void ApplyActiveRoundModifiers()
+    {
+        var mgr = FPS.Systems.Waves.RoundModifierManager.Instance;
+        if (mgr == null)
+            return;
+
+        if (FPS.Systems.Waves.RoundModifierManager.IsModifierActive(FPS.Systems.Waves.RoundModifierType.AdrenalineRush))
+            moveSpeed *= mgr.adrenalineSpeedMultiplier;
+
+        if (FPS.Systems.Waves.RoundModifierManager.IsModifierActive(FPS.Systems.Waves.RoundModifierType.SavageClaws))
+            damage *= mgr.savageClawsDamageMultiplier;
+
+        if (FPS.Systems.Waves.RoundModifierManager.IsModifierActive(FPS.Systems.Waves.RoundModifierType.ArmoredVestsAndHelmets))
+            EquipRoundArmorAndHelmet(maxHealth * mgr.armorPoolRatio);
+
+        if (FPS.Systems.Waves.RoundModifierManager.IsModifierActive(FPS.Systems.Waves.RoundModifierType.HealingDeathNova))
+            _hasHealingDeathNova = true;
+    }
+
+    public void EquipRoundArmorAndHelmet(float armorPool)
+    {
+        _maxArmor = Mathf.Max(10f, armorPool);
+        _currentArmor = _maxArmor;
+        _hasHelmet = true;
+        AttachArmorVisuals();
+    }
+
+    private void AttachArmorVisuals()
+    {
+        if (_armorVestVisual != null || _armorHelmetVisual != null)
+            return;
+
+        Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
+        if (urpLit == null) urpLit = Shader.Find("Universal Render Pipeline/Simple Lit");
+        Material armorMat = new Material(urpLit);
+        armorMat.SetColor("_BaseColor", new Color(0.18f, 0.24f, 0.34f, 1f));
+        armorMat.SetFloat("_Metallic", 0.55f);
+        armorMat.SetFloat("_Smoothness", 0.42f);
+
+        Transform headT = null;
+        Transform torsoT = null;
+        foreach (Transform t in GetComponentsInChildren<Transform>(true))
+        {
+            string n = t.name.ToLowerInvariant();
+            if (headT == null && n.Contains("head")) headT = t;
+            if (torsoT == null && (n.Contains("torso") || n.Contains("chest") || n.Contains("spine"))) torsoT = t;
+        }
+
+        _armorVestVisual = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        _armorVestVisual.name = "Mod_ArmorVest";
+        Destroy(_armorVestVisual.GetComponent<Collider>());
+        _armorVestVisual.GetComponent<MeshRenderer>().sharedMaterial = armorMat;
+        if (torsoT != null)
+        {
+            _armorVestVisual.transform.SetParent(torsoT, false);
+            _armorVestVisual.transform.localPosition = new Vector3(0f, 0.08f, 0f);
+            _armorVestVisual.transform.localScale = new Vector3(0.56f, 0.56f, 0.36f);
+        }
+        else
+        {
+            _armorVestVisual.transform.SetParent(transform, false);
+            _armorVestVisual.transform.localPosition = new Vector3(0f, 1.15f, 0f);
+            _armorVestVisual.transform.localScale = new Vector3(0.56f, 0.56f, 0.36f);
+        }
+
+        _armorHelmetVisual = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        _armorHelmetVisual.name = "Mod_ArmorHelmet";
+        Destroy(_armorHelmetVisual.GetComponent<Collider>());
+        _armorHelmetVisual.GetComponent<MeshRenderer>().sharedMaterial = armorMat;
+        if (headT != null)
+        {
+            _armorHelmetVisual.transform.SetParent(headT, false);
+            _armorHelmetVisual.transform.localPosition = new Vector3(0f, 0.10f, 0f);
+            _armorHelmetVisual.transform.localScale = new Vector3(0.46f, 0.34f, 0.48f);
+        }
+        else
+        {
+            _armorHelmetVisual.transform.SetParent(transform, false);
+            _armorHelmetVisual.transform.localPosition = new Vector3(0f, 1.72f, 0f);
+            _armorHelmetVisual.transform.localScale = new Vector3(0.46f, 0.34f, 0.48f);
+        }
+    }
+
+    public void OnArmorOrHelmetHit(Vector3 hitPoint, Vector3 hitNormal, bool isHelmet)
+    {
+        Color sparkCol = isHelmet ? new Color(0.55f, 0.85f, 1.0f, 1f) : new Color(1.0f, 0.82f, 0.38f, 1f);
+        FPS.Systems.Enemies.ZombieShieldBlock.SpawnMetallicSparks(hitPoint, hitNormal, sparkCol);
+        FPS.Systems.Enemies.ZombieShieldBlock.PlayMetallicRicochet(hitPoint, 0.5f);
+    }
+
+    public void HealFromNova(float healAmount)
+    {
+        if (IsDead || healAmount <= 0f)
+            return;
+
+        float before = _currentHealth;
+        _currentHealth = Mathf.Min(maxHealth, _currentHealth + healAmount);
+        float gained = _currentHealth - before;
+        if (gained > 0.5f)
+        {
+            FPS.Systems.UI.DamageNumberPopup.SpawnLabel(
+                transform.position + Vector3.up * 1.9f,
+                $"+{Mathf.RoundToInt(gained)} HP",
+                new Color(0.28f, 1.0f, 0.48f, 1f),
+                1.05f
+            );
+            SpawnSingleHealPulseVfx(transform.position + Vector3.up * 1.1f);
+        }
     }
 
     private void IgnorePlayerCharacterCollision()
@@ -336,7 +459,27 @@ public class ZombieEnemy : MonoBehaviour
         if (IsDead || amount <= 0f)
             return false;
 
-        bool willKill = (_currentHealth - amount) <= 0f;
+        // Pancerz / kamizelka pochłania część obrażeń zanim przebiją się do HP
+        float effectiveDamage = amount;
+        if (_currentArmor > 0f)
+        {
+            float absorbRatio = FPS.Systems.Waves.RoundModifierManager.Instance != null
+                ? FPS.Systems.Waves.RoundModifierManager.Instance.armorAbsorption
+                : 0.65f;
+            float absorbed = Mathf.Min(_currentArmor, amount * absorbRatio);
+            _currentArmor = Mathf.Max(0f, _currentArmor - absorbed);
+            effectiveDamage = Mathf.Max(1f, amount - absorbed);
+
+            OnArmorOrHelmetHit(hitPoint, -hitDirection, isHeadshot);
+            if (_currentArmor <= 0f)
+            {
+                _hasHelmet = false;
+                if (_armorVestVisual != null) _armorVestVisual.SetActive(false);
+                if (_armorHelmetVisual != null) _armorHelmetVisual.SetActive(false);
+            }
+        }
+
+        bool willKill = (_currentHealth - effectiveDamage) <= 0f;
         _lastHitDirection = hitDirection.sqrMagnitude > 0.001f ? hitDirection.normalized : -transform.forward;
         _lastHitImpulse = isMelee ? 3.8f : (isHeadshot ? 4.4f : 3.0f);
 
@@ -345,7 +488,7 @@ public class ZombieEnemy : MonoBehaviour
             _impactAndGore.OnZombieHit(hitPoint, hitDirection, isHeadshot, isMelee, willKill, allowBlood, allowDismemberment, isBluntImpact);
         }
 
-        return TakeDamage(amount);
+        return TakeDamage(effectiveDamage);
     }
 
     /// <summary>
@@ -694,6 +837,9 @@ public class ZombieEnemy : MonoBehaviour
         if (_waveManager != null)
             _waveManager.NotifyZombieDied();
 
+        if (_hasHealingDeathNova)
+            TriggerHealingDeathNova();
+
         if (killedByPlayer && _playerStats != null)
             _playerStats.AddXP(xpReward);
 
@@ -717,6 +863,148 @@ public class ZombieEnemy : MonoBehaviour
         {
             // Aktywujemy fizyczny ragdoll, który wywraca się z impulsem i po 3s płynnie wsiąka w podłoże
             ZombieRagdollCorpse.ConvertToRagdoll(gameObject, _lastHitDirection, _lastHitImpulse, 3.0f, 1.4f);
+        }
+    }
+
+    private void TriggerHealingDeathNova()
+    {
+        float radius = FPS.Systems.Waves.RoundModifierManager.Instance != null
+            ? FPS.Systems.Waves.RoundModifierManager.Instance.healingNovaRadius
+            : 6.5f;
+        float healPct = FPS.Systems.Waves.RoundModifierManager.Instance != null
+            ? FPS.Systems.Waves.RoundModifierManager.Instance.healingNovaPercent
+            : 0.35f;
+
+        Vector3 center = transform.position + Vector3.up * 0.9f;
+        SpawnHealingNovaVfx(center, radius);
+
+        Collider[] nearby = Physics.OverlapSphere(transform.position, radius, ~0, QueryTriggerInteraction.Ignore);
+        System.Collections.Generic.HashSet<ZombieEnemy> healedSet = new System.Collections.Generic.HashSet<ZombieEnemy>();
+        for (int i = 0; i < nearby.Length; i++)
+        {
+            ZombieEnemy other = nearby[i].GetComponentInParent<ZombieEnemy>();
+            if (other != null && other != this && !other.IsDead && healedSet.Add(other))
+            {
+                other.HealFromNova(other.maxHealth * healPct);
+            }
+        }
+    }
+
+    private static void SpawnHealingNovaVfx(Vector3 center, float radius)
+    {
+        GameObject fx = new GameObject("HealingDeathNovaVFX");
+        fx.transform.position = center;
+
+        Color healGreen = new Color(0.22f, 0.98f, 0.45f, 1f);
+
+        ParticleSystem ps = fx.AddComponent<ParticleSystem>();
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        var main = ps.main;
+        main.duration = 0.5f;
+        main.loop = false;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.45f, 0.85f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(radius * 1.1f, radius * 1.7f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.18f, 0.34f);
+        main.startColor = healGreen;
+        main.gravityModifier = -0.25f;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.playOnAwake = false;
+
+        var emission = ps.emission;
+        emission.enabled = true;
+        emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 36) });
+
+        var shape = ps.shape;
+        shape.enabled = true;
+        shape.shapeType = ParticleSystemShapeType.Sphere;
+        shape.radius = 0.35f;
+
+        ParticleSystemRenderer psr = fx.GetComponent<ParticleSystemRenderer>();
+        Shader urpPart = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+        if (urpPart == null) urpPart = Shader.Find("Universal Render Pipeline/Unlit");
+        if (urpPart != null)
+        {
+            Material mat = new Material(urpPart);
+            mat.SetColor("_BaseColor", healGreen);
+            psr.sharedMaterial = mat;
+        }
+
+        GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        ring.name = "HealingWaveRing";
+        Destroy(ring.GetComponent<Collider>());
+        ring.transform.SetParent(fx.transform, false);
+        ring.transform.localPosition = new Vector3(0f, -0.55f, 0f);
+        ring.transform.localScale = new Vector3(0.6f, 0.06f, 0.6f);
+        if (urpPart != null)
+        {
+            Material ringMat = new Material(urpPart);
+            ringMat.SetColor("_BaseColor", new Color(0.25f, 1.0f, 0.48f, 0.65f));
+            ring.GetComponent<MeshRenderer>().sharedMaterial = ringMat;
+        }
+        ring.AddComponent<HealingRingExpander>().Init(radius * 2f, 0.55f);
+
+        Light light = fx.AddComponent<Light>();
+        light.type = LightType.Point;
+        light.color = healGreen;
+        light.intensity = 5.5f;
+        light.range = radius * 1.3f;
+        light.shadows = LightShadows.None;
+
+        ps.Play();
+        Destroy(fx, 1.2f);
+    }
+
+    private static void SpawnSingleHealPulseVfx(Vector3 pos)
+    {
+        GameObject fx = new GameObject("ZombieHealedPulse");
+        fx.transform.position = pos;
+        ParticleSystem ps = fx.AddComponent<ParticleSystem>();
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        var main = ps.main;
+        main.duration = 0.3f;
+        main.loop = false;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.35f, 0.65f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(0.8f, 2.0f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.12f, 0.22f);
+        main.startColor = new Color(0.35f, 1.0f, 0.55f, 1f);
+        main.gravityModifier = -0.6f;
+        main.playOnAwake = false;
+
+        var emission = ps.emission;
+        emission.enabled = true;
+        emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 10) });
+
+        ParticleSystemRenderer psr = fx.GetComponent<ParticleSystemRenderer>();
+        Shader urpPart = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+        if (urpPart != null)
+        {
+            Material mat = new Material(urpPart);
+            mat.SetColor("_BaseColor", new Color(0.35f, 1.0f, 0.55f, 1f));
+            psr.sharedMaterial = mat;
+        }
+        ps.Play();
+        Destroy(fx, 0.9f);
+    }
+
+    private sealed class HealingRingExpander : MonoBehaviour
+    {
+        private float _targetDiameter;
+        private float _duration;
+        private float _t;
+
+        public void Init(float targetDiameter, float duration)
+        {
+            _targetDiameter = targetDiameter;
+            _duration = Mathf.Max(0.1f, duration);
+        }
+
+        private void Update()
+        {
+            _t += Time.deltaTime;
+            float u = Mathf.Clamp01(_t / _duration);
+            float d = Mathf.Lerp(0.6f, _targetDiameter, 1f - (1f - u) * (1f - u));
+            transform.localScale = new Vector3(d, Mathf.Lerp(0.12f, 0.02f, u), d);
+            if (u >= 1f) Destroy(gameObject);
         }
     }
 

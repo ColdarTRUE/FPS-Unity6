@@ -1591,6 +1591,15 @@ public class WeaponController : MonoBehaviour
                 if (hit.collider.CompareTag("Player") || hit.collider.GetComponentInParent<PlayerStats>() != null)
                     continue;
 
+                // Tarcza balistyczna Shield Zombie zatrzymuje pociski całkowicie (zero obrażeń i penetracji)
+                FPS.Systems.Enemies.ZombieShieldBlock shield = hit.collider.GetComponentInParent<FPS.Systems.Enemies.ZombieShieldBlock>();
+                if (shield != null && shield.IsBlocking)
+                {
+                    shield.OnBulletBlocked(hit.point, hit.normal);
+                    tracerEnd = hit.point;
+                    break;
+                }
+
                 ZombieEnemy zombie = hit.collider.GetComponentInParent<ZombieEnemy>();
 
                 if (zombie != null)
@@ -1602,11 +1611,28 @@ public class WeaponController : MonoBehaviour
                     bool isHeadshot = colBounds.size.y > 0.2f
                         && hit.point.y >= (colBounds.min.y + colBounds.size.y * headshotHeightRatio);
 
+                    // Hełm balistyczny (modyfikator rundy) blokuje mnożnik obrażeń krytycznych w głowę
+                    bool helmetBlocked = isHeadshot && zombie.IsHeadshotBlockedByHelmet;
+                    if (helmetBlocked)
+                    {
+                        isHeadshot = false;
+                        zombie.OnArmorOrHelmetHit(hit.point, hit.normal, isHelmet: true);
+                    }
+
                     float finalDamage = isHeadshot ? damage * headshotMultiplier : damage;
                     bool killed = zombie.TakeDamage(finalDamage, hit.point, direction, isHeadshot, isMelee: false);
                     HitmarkerUI.ShowHit(isHeadshot, killed);
 
-                    if (isHeadshot)
+                    if (helmetBlocked)
+                    {
+                        DamageNumberPopup.SpawnLabel(
+                            hit.point + Vector3.up * 0.3f,
+                            $"HEŁM ({Mathf.RoundToInt(finalDamage)})",
+                            new Color(0.55f, 0.85f, 1.0f, 1f),
+                            1.05f
+                        );
+                    }
+                    else if (isHeadshot)
                     {
                         DamageNumberPopup.SpawnLabel(
                             hit.point + Vector3.up * 0.3f,

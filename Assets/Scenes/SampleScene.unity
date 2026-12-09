@@ -1845,6 +1845,7 @@ GameObject:
   - component: {fileID: 307137647}
   - component: {fileID: 307137650}
   - component: {fileID: 307137651}
+  - component: {fileID: 307137652}
   m_Layer: 0
   m_Name: GameSystems
   m_TagString: Untagged
@@ -1907,6 +1908,10 @@ MonoBehaviour:
     prefab: {fileID: 195471014178755531, guid: 9b319c37a320f0546b42fdfaf24de13d, type: 3}
     minRound: 6
     spawnWeight: 0.4
+  - typeName: "Zombie z Tarcz\u0105 (Runda 5+)"
+    prefab: {fileID: 8437014907559094886, guid: 8bc7275a4eda0814ea6805a013398789, type: 3}
+    minRound: 5
+    spawnWeight: 0.55
   roundText: {fileID: 332203352}
   zombiesRemainingText: {fileID: 1079886437}
   waveAnnouncementText: {fileID: 449714190}
@@ -2197,6 +2202,26 @@ MonoBehaviour:
   nightFogDensity: 0.024
   nightReflectionIntensity: 0.22
   nightPostExposure: -0.55
+--- !u!114 &307137652
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 307137643}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a32245aed3fcca04e908a531b4c86e2c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FPS.Systems.Waves.RoundModifierManager
+  minRoundForModifiers: 5
+  twoModifiersMinRound: 8
+  armorPoolRatio: 0.45
+  armorAbsorption: 0.65
+  healingNovaRadius: 6.5
+  healingNovaPercent: 0.35
+  adrenalineSpeedMultiplier: 1.22
+  savageClawsDamageMultiplier: 1.25
 --- !u!1 &332203349
 GameObject:
   m_ObjectHideFlags: 0
@@ -5404,6 +5429,7 @@ GameObject:
   - component: {fileID: 847316233}
   - component: {fileID: 847316234}
   - component: {fileID: 847316235}
+  - component: {fileID: 847316236}
   m_Layer: 0
   m_Name: GameCanvas
   m_TagString: Untagged
@@ -5608,6 +5634,23 @@ MonoBehaviour:
   bottomOffsetY: 148
   maxBoxWidth: 880
   fadeSpeed: 8
+--- !u!114 &847316236
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 847316227}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: caa371addb3114a47ab92ea2e0852a89, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FPS.Systems.UI.RoundModifierUI
+  centerHoldDuration: 2.5
+  dockTransitionDuration: 0.65
+  dockedUnderRadarTopLeft: {x: 20, y: -316}
+  dockedVerticalSpacing: 58
+  dockedScale: 0.56
 --- !u!1 &865140701
 GameObject:
   m_ObjectHideFlags: 0

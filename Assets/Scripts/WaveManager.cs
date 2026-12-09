@@ -153,6 +153,8 @@ public class WaveManager : MonoBehaviour
             // Rozpoczęcie nowej rundy
             CurrentRound = nextRound;
             FPS.Systems.Audio.ArenaAnnouncer.NotifyWaveStarted(CurrentRound);
+            if (FPS.Systems.Waves.RoundModifierManager.Instance != null)
+                FPS.Systems.Waves.RoundModifierManager.Instance.OnRoundStarted(CurrentRound);
             int totalToSpawn = baseZombiesPerWave + (CurrentRound - 1) * extraZombiesPerWave;
             float hpMultiplier = 1f + (CurrentRound - 1) * hpScalingPerWave;
             float damageMultiplier = 1f + (CurrentRound - 1) * damageScalingPerWave;
