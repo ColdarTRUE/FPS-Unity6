@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -29,7 +30,7 @@ namespace FPS.Systems.UI
 
         [Header("Dynamiczny rozrzut (Spread)")]
         [SerializeField] private float spreadSmoothSpeed = 18f;
-        [SerializeField] private float armMinOffsetPx = 6f;
+        [SerializeField] private float armMinOffsetPx = 10f;
         [SerializeField] private float armSpreadScale = 0.75f;
         [SerializeField] private float maxArmOffsetPx = 85f;
         [SerializeField] private float shotgunSpreadScale = 0.42f;
@@ -88,6 +89,80 @@ namespace FPS.Systems.UI
             if (_lineImages == null || _lineImages.Length == 0)
                 return;
 
+            List<Image> sourceArms = new List<Image>();
+            for (int i = 0; i < _lineImages.Length; i++)
+            {
+                if (_lineImages[i] != null && _lineImages[i].gameObject != gameObject)
+                    sourceArms.Add(_lineImages[i]);
+            }
+
+            // Jeśli scena ma tylko 2 skrzyżowane linie (HorizontalLine + VerticalLine na (0,0)),
+            // rozdzielamy je na 4 symetryczne ramiona (+offset, -offset w osi X i Y).
+            if (sourceArms.Count == 2 &&
+                sourceArms[0].rectTransform.anchoredPosition.sqrMagnitude < 0.25f &&
+                sourceArms[1].rectTransform.anchoredPosition.sqrMagnitude < 0.25f)
+            {
+                Image horiz = sourceArms[0].rectTransform.sizeDelta.x >= sourceArms[0].rectTransform.sizeDelta.y
+                    ? sourceArms[0]
+                    : sourceArms[1];
+                Image vert = horiz == sourceArms[0] ? sourceArms[1] : sourceArms[0];
+
+                float hLen = Mathf.Max(8f, horiz.rectTransform.sizeDelta.x * 0.5f);
+                float hThick = Mathf.Max(2f, horiz.rectTransform.sizeDelta.y);
+                float vThick = Mathf.Max(2f, vert.rectTransform.sizeDelta.x);
+                float vLen = Mathf.Max(8f, vert.rectTransform.sizeDelta.y * 0.5f);
+
+                Image rightArm = horiz;
+                rightArm.name = "RightArm";
+                Image leftArm = Instantiate(horiz.gameObject, transform).GetComponent<Image>();
+                leftArm.name = "LeftArm";
+
+                Image topArm = vert;
+                topArm.name = "TopArm";
+                Image bottomArm = Instantiate(vert.gameObject, transform).GetComponent<Image>();
+                bottomArm.name = "BottomArm";
+
+                _lineImages = new[] { rightArm, leftArm, topArm, bottomArm };
+                Vector2[] sizes =
+                {
+                    new Vector2(hLen, hThick),
+                    new Vector2(hLen, hThick),
+                    new Vector2(vThick, vLen),
+                    new Vector2(vThick, vLen)
+                };
+                Vector2[] dirs =
+                {
+                    Vector2.right,
+                    Vector2.left,
+                    Vector2.up,
+                    Vector2.down
+                };
+
+                _armRects = new RectTransform[4];
+                _armBasePositions = new Vector2[4];
+                _armOutwardDirs = new Vector2[4];
+
+                for (int i = 0; i < 4; i++)
+                {
+                    _lineImages[i].gameObject.SetActive(true);
+                    _lineImages[i].enabled = true;
+                    _lineImages[i].raycastTarget = false;
+                    RectTransform rt = _lineImages[i].rectTransform;
+                    rt.anchorMin = new Vector2(0.5f, 0.5f);
+                    rt.anchorMax = new Vector2(0.5f, 0.5f);
+                    rt.pivot = new Vector2(0.5f, 0.5f);
+                    rt.localRotation = Quaternion.identity;
+                    rt.localScale = Vector3.one;
+                    rt.sizeDelta = sizes[i];
+                    rt.anchoredPosition = dirs[i] * armMinOffsetPx;
+
+                    _armRects[i] = rt;
+                    _armBasePositions[i] = Vector2.zero;
+                    _armOutwardDirs[i] = dirs[i];
+                }
+                return;
+            }
+
             _armRects = new RectTransform[_lineImages.Length];
             _armBasePositions = new Vector2[_lineImages.Length];
             _armOutwardDirs = new Vector2[_lineImages.Length];
@@ -97,18 +172,17 @@ namespace FPS.Systems.UI
                 if (_lineImages[i] == null || _lineImages[i].gameObject == gameObject)
                     continue;
 
+                _lineImages[i].gameObject.SetActive(true);
                 RectTransform rt = _lineImages[i].rectTransform;
+                rt.anchorMin = new Vector2(0.5f, 0.5f);
+                rt.anchorMax = new Vector2(0.5f, 0.5f);
+                rt.pivot = new Vector2(0.5f, 0.5f);
                 _armRects[i] = rt;
                 _armBasePositions[i] = rt.anchoredPosition;
 
                 if (rt.anchoredPosition.sqrMagnitude > 0.25f)
                 {
                     _armOutwardDirs[i] = rt.anchoredPosition.normalized;
-                }
-                else if (rt.sizeDelta.x > 6f || rt.sizeDelta.y > 6f)
-                {
-                    Vector3 axis = rt.sizeDelta.x >= rt.sizeDelta.y ? Vector3.right : Vector3.up;
-                    _armOutwardDirs[i] = ((Vector2)(rt.localRotation * axis)).normalized;
                 }
                 else
                 {
@@ -277,6 +351,8 @@ namespace FPS.Systems.UI
 
             if (_shotgunCircleImage != null && _shotgunCircleRt != null)
             {
+                if (_shotgunCircleImage.gameObject.activeSelf != isShotgun)
+                    _shotgunCircleImage.gameObject.SetActive(isShotgun);
                 _shotgunCircleImage.enabled = isShotgun;
                 _shotgunCircleImage.color = _currentColor;
                 if (isShotgun)
