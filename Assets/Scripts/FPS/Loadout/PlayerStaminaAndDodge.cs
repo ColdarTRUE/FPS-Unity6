@@ -55,6 +55,10 @@ namespace FPS.Systems
 
         public bool IsExhausted { get; private set; }
         public bool IsDodging => _dodgeTimeRemaining > 0f;
+        public Vector2 LastDodgeLocalDir { get; private set; } = Vector2.up;
+
+        /// <summary>Wywoływane przy starcie uniku (lokalny kierunek WASD + czas trwania animacji TPS).</summary>
+        public event System.Action<Vector2, float> OnDodgeStarted;
 
         private float _regenBlockedUntil;
         private float _nextDodgeTime;
@@ -141,15 +145,20 @@ namespace FPS.Systems
             }
 
             // Kierunek odskoku: kierunek ruchu gracza (WASD) lub do przodu jeśli stoi w miejscu
+            Vector2 localDir = Vector2.up;
             Vector3 dodgeDir = transform.forward;
             if (starterInputs != null && starterInputs.move.sqrMagnitude > 0.01f)
             {
+                localDir = starterInputs.move.normalized;
                 dodgeDir = transform.right * starterInputs.move.x + transform.forward * starterInputs.move.y;
                 dodgeDir.y = 0f;
                 if (dodgeDir.sqrMagnitude > 0.001f)
                     dodgeDir.Normalize();
                 else
+                {
                     dodgeDir = transform.forward;
+                    localDir = Vector2.up;
+                }
             }
 
             currentStamina = Mathf.Max(0f, currentStamina - cost);
@@ -160,9 +169,11 @@ namespace FPS.Systems
                 SetExhausted(true);
             }
 
+            LastDodgeLocalDir = localDir;
             _dodgeTimeRemaining = dodgeDuration;
             _dodgeVelocity = dodgeDir * (dodgeDistance / dodgeDuration);
             _nextDodgeTime = Time.time + dodgeCooldown;
+            OnDodgeStarted?.Invoke(localDir, 0.42f);
         }
 
         private void UpdateStaminaAndExhaustion(bool menuOpen)

@@ -44771,6 +44771,8 @@ MonoBehaviour:
   - eventType: 1
     clips:
     - {fileID: 8300000, guid: 334ee94c9caed9646917e05f47938812, type: 3}
+    - {fileID: 8300000, guid: 27cac523eb4f8464e8db774e6d04b92e, type: 3}
+    - {fileID: 8300000, guid: 21df6162c94712d4b9f56a7245585da6, type: 3}
     priority: 90
     playOncePerSession: 0
     playOncePerWave: 1
@@ -44779,6 +44781,13 @@ MonoBehaviour:
     clips:
     - {fileID: 8300000, guid: cc41e3194dcf889409dfe7d17b28308a, type: 3}
     priority: 88
+    playOncePerSession: 0
+    playOncePerWave: 1
+    cooldownSeconds: 25
+  - eventType: 14
+    clips:
+    - {fileID: 8300000, guid: 0c9de3c9e6fac0845a0256e356550f5a, type: 3}
+    priority: 87
     playOncePerSession: 0
     playOncePerWave: 1
     cooldownSeconds: 25

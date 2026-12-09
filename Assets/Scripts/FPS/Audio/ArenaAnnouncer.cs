@@ -20,7 +20,8 @@ namespace FPS.Systems.Audio
         UpgradePicked,
         LastMagazine,
         WallTrapPlaced,
-        MedkitUsed
+        MedkitUsed,
+        ExploderSpawned
     }
 
     [Serializable]
@@ -343,6 +344,7 @@ namespace FPS.Systems.Audio
             EnsureCategoryExists(AnnouncerEventType.ArenaIntro, 100, playOncePerSession: true, playOncePerWave: false, cooldown: 999f);
             EnsureCategoryExists(AnnouncerEventType.WaveStart, 90, playOncePerSession: false, playOncePerWave: true, cooldown: 12f);
             EnsureCategoryExists(AnnouncerEventType.TankSpawned, 88, playOncePerSession: false, playOncePerWave: true, cooldown: 25f);
+            EnsureCategoryExists(AnnouncerEventType.ExploderSpawned, 87, playOncePerSession: false, playOncePerWave: true, cooldown: 25f);
             EnsureCategoryExists(AnnouncerEventType.WaveCleared, 85, playOncePerSession: false, playOncePerWave: true, cooldown: 15f);
             EnsureCategoryExists(AnnouncerEventType.CrateOpened, 80, playOncePerSession: false, playOncePerWave: true, cooldown: 20f);
             EnsureCategoryExists(AnnouncerEventType.LastMagazine, 72, playOncePerSession: false, playOncePerWave: true, cooldown: 35f);
@@ -643,6 +645,12 @@ namespace FPS.Systems.Audio
         {
             if (Instance == null) return;
             Instance.TryPlayEvent(AnnouncerEventType.TankSpawned);
+        }
+
+        public static void NotifyExploderSpawned()
+        {
+            if (Instance == null) return;
+            Instance.TryPlayEvent(AnnouncerEventType.ExploderSpawned);
         }
 
         public static void NotifyUpgradePicked()

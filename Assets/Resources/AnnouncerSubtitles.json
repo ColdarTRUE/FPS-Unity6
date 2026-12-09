@@ -1,150 +1,171 @@
 {
   "entries": [
     {
-      "clipName": "another_wave",
-      "filePath": "Assets/Sounds/another_wave.mp3",
-      "detectedText": "Another wave incoming, don't blink folks, the carnage is on.",
-      "subtitleText": "Another wave incoming! Don't blink, folks, the carnage is on!",
-      "locked": true
-    },
-    {
-      "clipName": "ElevenLabs_2026-12-09T08_45_41_Callum - Husky Trickster_pvc_s20_sim75_v4",
-      "filePath": "Assets/Sounds/ElevenLabs_2026-12-09T08_45_41_Callum - Husky Trickster_pvc_s20_sim75_v4.mp3",
-      "detectedText": "Ha ha, wave wiped out. The crowd loves a survivor. Catch your breath while you can.",
-      "subtitleText": "Ha ha, wave wiped out! The crowd loves a survivor — catch your breath while you can!",
-      "locked": true
-    },
-    {
-      "clipName": "ElevenLabs_2026-12-09T08_46_34_Callum - Husky Trickster_pvc_s20_sim75_v4",
-      "filePath": "Assets/Sounds/ElevenLabs_2026-12-09T08_46_34_Callum - Husky Trickster_pvc_s20_sim75_v4.mp3",
-      "detectedText": "Here comes the big one. Don't stand still. Move, move, move!",
-      "subtitleText": "Here comes the big one! Don't stand still — move, move, move!",
-      "locked": true
-    },
-    {
-      "clipName": "ElevenLabs_2026-12-09T08_47_16_Callum - Husky Trickster_pvc_s20_sim75_v4",
-      "filePath": "Assets/Sounds/ElevenLabs_2026-12-09T08_47_16_Callum - Husky Trickster_pvc_s20_sim75_v4.mp3",
-      "detectedText": "Haha, that was dirty. I love it. Do it again.",
-      "subtitleText": "Haha, that was dirty! I love it — do it again!",
-      "locked": true
-    },
-    {
-      "clipName": "ElevenLabs_2026-12-09T08_50_50_Callum - Husky Trickster_pvc_s20_sim75_v4",
-      "filePath": "Assets/Sounds/ElevenLabs_2026-12-09T08_50_50_Callum - Husky Trickster_pvc_s20_sim75_v4.mp3",
-      "detectedText": "New upgrade, huh?",
-      "subtitleText": "New upgrade, huh?",
-      "locked": true
-    },
-    {
-      "clipName": "ElevenLabs_2026-12-09T08_52_28_Callum - Husky Trickster_pvc_s20_sim75_v4",
-      "filePath": "Assets/Sounds/ElevenLabs_2026-12-09T08_52_28_Callum - Husky Trickster_pvc_s20_sim75_v4.mp3",
-      "detectedText": "Last mag and still standing, keep pulling that trigger.",
-      "subtitleText": "Last mag and still standing! Keep pulling that trigger!",
-      "locked": true
-    },
-    {
-      "clipName": "ElevenLabs_2026-12-09T08_54_53_Callum - Husky Trickster_pvc_s20_sim75_v4",
-      "filePath": "Assets/Sounds/ElevenLabs_2026-12-09T08_54_53_Callum - Husky Trickster_pvc_s20_sim75_v4.mp3",
-      "detectedText": "Do you think I could charge my phone with that? Or maybe not.",
-      "subtitleText": "Do you think I could charge my phone with that? Or maybe not!",
-      "locked": true
-    },
-    {
-      "clipName": "ElevenLabs_2026-12-09T08_55_35_Callum - Husky Trickster_pvc_s20_sim75_v4",
-      "filePath": "Assets/Sounds/ElevenLabs_2026-12-09T08_55_35_Callum - Husky Trickster_pvc_s20_sim75_v4.mp3",
-      "detectedText": "High voltage on the wall, don't touch it with wet hands, folks.",
-      "subtitleText": "High voltage on the wall! Don't touch it with wet hands, folks!",
-      "locked": true
-    },
-    {
-      "clipName": "ElevenLabs_2026-12-09T08_57_15_Callum - Husky Trickster_pvc_s20_sim75_v4",
-      "filePath": "Assets/Sounds/ElevenLabs_2026-12-09T08_57_15_Callum - Husky Trickster_pvc_s20_sim75_v4.mp3",
-      "detectedText": "Wall trap armed! Let's see who walks straight into that buzzsaw.",
-      "subtitleText": "Wall trap armed! Let's see who walks straight into that buzzsaw!",
-      "locked": true
-    },
-    {
-      "clipName": "ElevenLabs_2026-12-09T09_09_25_Callum - Husky Trickster_pvc_s20_sim75_v4",
-      "filePath": "Assets/Sounds/ElevenLabs_2026-12-09T09_09_25_Callum - Husky Trickster_pvc_s20_sim75_v4.mp3",
-      "detectedText": "I wouldn't choose that, but who am I to judge?",
-      "subtitleText": "I wouldn't choose that, but who am I to judge?",
-      "locked": true
-    },
-    {
-      "clipName": "ElevenLabs_2026-12-09T09_12_13_Callum - Husky Trickster_pvc_s20_sim75_v4",
-      "filePath": "Assets/Sounds/ElevenLabs_2026-12-09T09_12_13_Callum - Husky Trickster_pvc_s20_sim75_v4.mp3",
-      "detectedText": "Crowd, do you see what he just picked?",
-      "subtitleText": "Crowd, do you see what he just picked?",
-      "locked": true
-    },
-    {
-      "clipName": "ElevenLabs_2026-12-09T09_13_34_Callum - Husky Trickster_pvc_s20_sim75_v4",
-      "filePath": "Assets/Sounds/ElevenLabs_2026-12-09T09_13_34_Callum - Husky Trickster_pvc_s20_sim75_v4.mp3",
-      "detectedText": "Maybe this will stop the horde.",
-      "subtitleText": "Maybe this will stop the horde.",
-      "locked": true
-    },
-    {
-      "clipName": "ElevenLabs_2026-12-09T09_15_12_Callum - Husky Trickster_pvc_s20_sim75_v4",
-      "filePath": "Assets/Sounds/ElevenLabs_2026-12-09T09_15_12_Callum - Husky Trickster_pvc_s20_sim75_v4.mp3",
-      "detectedText": "Survivor, you are running low on ammo. Go get bullets!",
-      "subtitleText": "Survivor, you are running low on ammo! Go get bullets!",
-      "locked": true
-    },
-    {
-      "clipName": "ElevenLabs_2026-12-09T09_17_39_Callum - Husky Trickster_pvc_s20_sim75_v4",
-      "filePath": "Assets/Sounds/ElevenLabs_2026-12-09T09_17_39_Callum - Husky Trickster_pvc_s20_sim75_v4.mp3",
-      "detectedText": "New day, new competitor, same me. Welcome to the Arena!",
-      "subtitleText": "New day, new competitor, same me. Welcome to the Arena!",
-      "locked": true
-    },
-    {
-      "clipName": "ElevenLabs_2026-12-09T09_19_17_Callum - Husky Trickster_pvc_s20_sim75_v4",
-      "filePath": "Assets/Sounds/ElevenLabs_2026-12-09T09_19_17_Callum - Husky Trickster_pvc_s20_sim75_v4.mp3",
-      "detectedText": "A medkit? I used to cover my wounds with mud. Pathetic.",
-      "subtitleText": "A medkit? I used to cover my wounds with mud. Pathetic.",
-      "locked": true
-    },
-    {
-      "clipName": "komentator",
-      "filePath": "Assets/Sounds/komentator.mp3",
-      "detectedText": "Ladies and gentlemen, let's kick off round one. Let's see how long this contestant lasts.",
-      "subtitleText": "Ladies and gentlemen, let's kick off ROUND ONE! Let's see how long this contestant lasts!",
-      "locked": true
-    },
-    {
-      "clipName": "low_hp",
-      "filePath": "Assets/Sounds/low_hp.mp3",
-      "detectedText": "Taking heavy hits, our contender is bleeding out. Don't drop now!",
-      "subtitleText": "Taking heavy hits! Our contender is bleeding out — don't drop now!",
-      "locked": true
-    },
-    {
-      "clipName": "opening_chest",
-      "filePath": "Assets/Sounds/opening_chest.mp3",
+      "clipName": "crate_open_1",
+      "filePath": "Assets/Sounds/crate_open_1.mp3",
       "detectedText": "Cracking open a supply crate, let's see what toys the arena gods dropped.",
       "subtitleText": "Cracking open a supply crate! Let's see what toys the arena gods dropped!",
       "locked": true
     },
     {
-      "clipName": "setting trap",
-      "filePath": "Assets/Sounds/setting trap.mp3",
-      "detectedText": "Planting a nasty little trap on the floor? Oh, I like your style.",
-      "subtitleText": "Planting a nasty little trap on the floor? Oh, I like your style!",
+      "clipName": "kamikaze_spawn_1",
+      "filePath": "Assets/Sounds/kamikaze_spawn_1.mp3",
+      "detectedText": "Kamikaze incoming! Stay away from him, unless you want to die.",
+      "subtitleText": "Kamikaze incoming! Stay away from him, unless you want to die!",
       "locked": true
     },
     {
-      "clipName": "spectacular",
-      "filePath": "Assets/Sounds/spectacular.mp3",
+      "clipName": "killstreak_1",
+      "filePath": "Assets/Sounds/killstreak_1.mp3",
       "detectedText": "Spectacular!",
       "subtitleText": "Spectacular!",
       "locked": true
     },
     {
-      "clipName": "unbevielieble",
-      "filePath": "Assets/Sounds/unbevielieble.mp3",
+      "clipName": "killstreak_2",
+      "filePath": "Assets/Sounds/killstreak_2.mp3",
       "detectedText": "Unbelievable!",
       "subtitleText": "Unbelievable!",
+      "locked": true
+    },
+    {
+      "clipName": "killstreak_3",
+      "filePath": "Assets/Sounds/killstreak_3.mp3",
+      "detectedText": "Haha, that was dirty. I love it. Do it again.",
+      "subtitleText": "Haha, that was dirty! I love it — do it again!",
+      "locked": true
+    },
+    {
+      "clipName": "low_ammo_1",
+      "filePath": "Assets/Sounds/low_ammo_1.mp3",
+      "detectedText": "Last mag and still standing, keep pulling that trigger.",
+      "subtitleText": "Last mag and still standing! Keep pulling that trigger!",
+      "locked": true
+    },
+    {
+      "clipName": "low_ammo_2",
+      "filePath": "Assets/Sounds/low_ammo_2.mp3",
+      "detectedText": "Survivor, you are running low on ammo. Go get bullets!",
+      "subtitleText": "Survivor, you are running low on ammo! Go get bullets!",
+      "locked": true
+    },
+    {
+      "clipName": "low_hp_1",
+      "filePath": "Assets/Sounds/low_hp_1.mp3",
+      "detectedText": "Taking heavy hits, our contender is bleeding out. Don't drop now!",
+      "subtitleText": "Taking heavy hits! Our contender is bleeding out — don't drop now!",
+      "locked": true
+    },
+    {
+      "clipName": "medkit_used_1",
+      "filePath": "Assets/Sounds/medkit_used_1.mp3",
+      "detectedText": "A medkit? I used to cover my wounds with mud. Pathetic.",
+      "subtitleText": "A medkit? I used to cover my wounds with mud. Pathetic.",
+      "locked": true
+    },
+    {
+      "clipName": "start_round_1",
+      "filePath": "Assets/Sounds/start_round_1.mp3",
+      "detectedText": "Ladies and gentlemen, let's kick off round one. Let's see how long this contestant lasts.",
+      "subtitleText": "Ladies and gentlemen, let's kick off ROUND ONE! Let's see how long this contestant lasts!",
+      "locked": true
+    },
+    {
+      "clipName": "start_round_2",
+      "filePath": "Assets/Sounds/start_round_2.mp3",
+      "detectedText": "New day, new competitor, same me. Welcome to the Arena!",
+      "subtitleText": "New day, new competitor, same me. Welcome to the Arena!",
+      "locked": true
+    },
+    {
+      "clipName": "start_round_3",
+      "filePath": "Assets/Sounds/start_round_3.mp3",
+      "detectedText": "Another wave incoming, don't blink folks, the carnage is on.",
+      "subtitleText": "Another wave incoming! Don't blink, folks, the carnage is on!",
+      "locked": true
+    },
+    {
+      "clipName": "start_round_4",
+      "filePath": "Assets/Sounds/start_round_4.mp3",
+      "detectedText": "Next round, here we go!",
+      "subtitleText": "Next round, here we go!",
+      "locked": true
+    },
+    {
+      "clipName": "start_round_5",
+      "filePath": "Assets/Sounds/start_round_5.mp3",
+      "detectedText": "Did you notice them getting stronger? They are, but you are just that... good.",
+      "subtitleText": "Did you notice them getting stronger? They are, but you are just that... good.",
+      "locked": true
+    },
+    {
+      "clipName": "tank_spawn_1",
+      "filePath": "Assets/Sounds/tank_spawn_1.mp3",
+      "detectedText": "Here comes the big one. Don't stand still. Move, move, move!",
+      "subtitleText": "Here comes the big one! Don't stand still — move, move, move!",
+      "locked": true
+    },
+    {
+      "clipName": "trap_floor_1",
+      "filePath": "Assets/Sounds/trap_floor_1.mp3",
+      "detectedText": "Planting a nasty little trap on the floor? Oh, I like your style.",
+      "subtitleText": "Planting a nasty little trap on the floor? Oh, I like your style!",
+      "locked": true
+    },
+    {
+      "clipName": "trap_wall_1",
+      "filePath": "Assets/Sounds/trap_wall_1.mp3",
+      "detectedText": "Do you think I could charge my phone with that? Or maybe not.",
+      "subtitleText": "Do you think I could charge my phone with that? Or maybe not!",
+      "locked": true
+    },
+    {
+      "clipName": "trap_wall_2",
+      "filePath": "Assets/Sounds/trap_wall_2.mp3",
+      "detectedText": "High voltage on the wall, don't touch it with wet hands, folks.",
+      "subtitleText": "High voltage on the wall! Don't touch it with wet hands, folks!",
+      "locked": true
+    },
+    {
+      "clipName": "trap_wall_3",
+      "filePath": "Assets/Sounds/trap_wall_3.mp3",
+      "detectedText": "Wall trap armed! Let's see who walks straight into that buzzsaw.",
+      "subtitleText": "Wall trap armed! Let's see who walks straight into that buzzsaw!",
+      "locked": true
+    },
+    {
+      "clipName": "upgrade_pick_1",
+      "filePath": "Assets/Sounds/upgrade_pick_1.mp3",
+      "detectedText": "New upgrade, huh?",
+      "subtitleText": "New upgrade, huh?",
+      "locked": true
+    },
+    {
+      "clipName": "upgrade_pick_2",
+      "filePath": "Assets/Sounds/upgrade_pick_2.mp3",
+      "detectedText": "I wouldn't choose that, but who am I to judge?",
+      "subtitleText": "I wouldn't choose that, but who am I to judge?",
+      "locked": true
+    },
+    {
+      "clipName": "upgrade_pick_3",
+      "filePath": "Assets/Sounds/upgrade_pick_3.mp3",
+      "detectedText": "Crowd, do you see what he just picked?",
+      "subtitleText": "Crowd, do you see what he just picked?",
+      "locked": true
+    },
+    {
+      "clipName": "upgrade_pick_4",
+      "filePath": "Assets/Sounds/upgrade_pick_4.mp3",
+      "detectedText": "Maybe this will stop the horde.",
+      "subtitleText": "Maybe this will stop the horde.",
+      "locked": true
+    },
+    {
+      "clipName": "wave_cleared_1",
+      "filePath": "Assets/Sounds/wave_cleared_1.mp3",
+      "detectedText": "Ha ha, wave wiped out. The crowd loves a survivor. Catch your breath while you can.",
+      "subtitleText": "Ha ha, wave wiped out! The crowd loves a survivor — catch your breath while you can!",
       "locked": true
     }
   ]

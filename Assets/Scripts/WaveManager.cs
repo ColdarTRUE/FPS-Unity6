@@ -298,6 +298,8 @@ public class WaveManager : MonoBehaviour
 
         if (prefab.name.IndexOf("Tank", StringComparison.OrdinalIgnoreCase) >= 0)
             FPS.Systems.Audio.ArenaAnnouncer.NotifyTankSpawned();
+        else if (prefab.name.IndexOf("Explod", StringComparison.OrdinalIgnoreCase) >= 0 || prefab.name.IndexOf("Kamikaze", StringComparison.OrdinalIgnoreCase) >= 0)
+            FPS.Systems.Audio.ArenaAnnouncer.NotifyExploderSpawned();
     }
 
     private Vector3 GetRandomSpawnPosition()

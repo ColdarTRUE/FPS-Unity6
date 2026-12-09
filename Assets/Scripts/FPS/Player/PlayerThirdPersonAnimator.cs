@@ -23,6 +23,7 @@ namespace FPS.Systems
         [SerializeField] private WeaponController weaponController;
         [SerializeField] private WeaponHotbarController hotbarController;
         [SerializeField] private PlayerMedkitController medkitController;
+        [SerializeField] private PlayerStaminaAndDodge staminaAndDodge;
 
         [Header("Modele broni TPP do prawej dłoni (widoczne w cieniu i TPP)")]
         [SerializeField] private GameObject tppBatPrefab;
@@ -118,6 +119,11 @@ namespace FPS.Systems
         private Transform _rightHandSocket;
 
         private Vector3 _pelvisBasePos;
+        private float _tppDodgeTimer;
+        private float _tppDodgeDuration = 0.42f;
+        private Vector2 _tppDodgeLocalDir = Vector2.up;
+
+        public bool IsPlayingDodgeAnimation => _tppDodgeTimer > 0f;
         private Quaternion _pelvisBaseRot;
         private Quaternion _torsoBaseRot;
         private Quaternion _headBaseRot;
@@ -200,6 +206,11 @@ namespace FPS.Systems
             {
                 hotbarController.OnActiveSlotChanged += HandleActiveSlotChanged;
             }
+
+            if (staminaAndDodge == null)
+                staminaAndDodge = GetComponentInParent<PlayerStaminaAndDodge>();
+            if (staminaAndDodge != null)
+                staminaAndDodge.OnDodgeStarted += HandleDodgeStarted;
         }
 
         private void OnDisable()
@@ -214,6 +225,9 @@ namespace FPS.Systems
             {
                 hotbarController.OnActiveSlotChanged -= HandleActiveSlotChanged;
             }
+
+            if (staminaAndDodge != null)
+                staminaAndDodge.OnDodgeStarted -= HandleDodgeStarted;
         }
 
         private void Start()
@@ -573,20 +587,74 @@ namespace FPS.Systems
                 stepBounceY + idleBreath + pelvisSpringY,
                 fppBackOffset
             );
-            _pelvis.localPosition = Vector3.Lerp(_pelvis.localPosition, targetPelvisPos, ExpSmooth(18f, dt));
+
+            // Animacja uniku z trzeciej osoby (Forward Roll / Side Dash / Backstep Evade) — nie rusza kamery FPP!
+            float dodgeEnv = 0f;
+            float dodgeRollAngleX = 0f;
+            float dodgePelvisYaw = 0f;
+            float dodgePelvisRoll = 0f;
+            float dodgeTorsoPitch = 0f;
+            float dodgeTorsoRoll = 0f;
+            bool isForwardRoll = false;
+
+            if (_tppDodgeTimer > 0f)
+            {
+                _tppDodgeTimer = Mathf.Max(0f, _tppDodgeTimer - dt);
+                float u = 1f - (_tppDodgeTimer / Mathf.Max(0.05f, _tppDodgeDuration));
+                dodgeEnv = Mathf.Sin(u * Mathf.PI);
+                float smoothU = u * u * (3f - 2f * u);
+
+                if (_tppDodgeLocalDir.y > 0.35f && Mathf.Abs(_tppDodgeLocalDir.x) < 0.65f)
+                {
+                    // Przewrót taktyczny w przód (360° wokół osi X z obniżeniem środka ciężkości)
+                    isForwardRoll = true;
+                    targetPelvisPos.y -= 0.42f * dodgeEnv;
+                    targetPelvisPos.z += 0.14f * dodgeEnv;
+                    dodgeRollAngleX = 360f * smoothU;
+                    dodgeTorsoPitch = 28f * dodgeEnv;
+                }
+                else if (Mathf.Abs(_tppDodgeLocalDir.x) >= Mathf.Abs(_tppDodgeLocalDir.y))
+                {
+                    // Boczny zryw / ślizg (Side Dash) w lewo lub w prawo
+                    float dirX = Mathf.Sign(_tppDodgeLocalDir.x);
+                    targetPelvisPos.y -= 0.28f * dodgeEnv;
+                    targetPelvisPos.x += dirX * 0.16f * dodgeEnv;
+                    dodgePelvisRoll = -dirX * 32f * dodgeEnv;
+                    dodgePelvisYaw = dirX * 22f * dodgeEnv;
+                    dodgeTorsoRoll = -dirX * 16f * dodgeEnv;
+                    dodgeTorsoPitch = 18f * dodgeEnv;
+                }
+                else
+                {
+                    // Szybki odskok wstecz (Backstep Evade)
+                    targetPelvisPos.y -= 0.24f * dodgeEnv;
+                    targetPelvisPos.z -= 0.14f * dodgeEnv;
+                    dodgeRollAngleX = -18f * dodgeEnv;
+                    dodgeTorsoPitch = -14f * dodgeEnv;
+                }
+            }
+
+            _pelvis.localPosition = Vector3.Lerp(_pelvis.localPosition, targetPelvisPos, ExpSmooth(22f, dt));
 
             // Skręt i kołysanie bioder (subtelny, naturalny balans bez przesadnego wyginania przy strafe A/D)
             float diagHipTurn = forwardRatio * strafeRatio * 5.5f;
-            float pelvisYaw = (-stride * Mathf.Lerp(4.2f, 7.8f, _sprintBlend) + diagHipTurn) * moveFactor * groundWeight;
+            float pelvisYaw = (-stride * Mathf.Lerp(4.2f, 7.8f, _sprintBlend) + diagHipTurn) * moveFactor * groundWeight + dodgePelvisYaw;
             float pelvisRoll = Mathf.Clamp(
                 (strideCos * Mathf.Lerp(0.8f, 1.5f, _sprintBlend) * moveFactor - strafeRatio * 1.35f) * groundWeight,
-                -2.2f, 2.2f);
-            float pelvisPitch = Mathf.Max(0f, landKneeVal) * 9.5f;
-            _pelvis.localRotation = Quaternion.Slerp(
-                _pelvis.localRotation,
-                _pelvisBaseRot * Quaternion.Euler(pelvisPitch, pelvisYaw, pelvisRoll),
-                ExpSmooth(15f, dt)
-            );
+                -2.2f, 2.2f) + dodgePelvisRoll;
+            float pelvisPitch = Mathf.Max(0f, landKneeVal) * 9.5f + dodgeRollAngleX;
+            if (isForwardRoll)
+            {
+                _pelvis.localRotation = _pelvisBaseRot * Quaternion.Euler(pelvisPitch, pelvisYaw, pelvisRoll);
+            }
+            else
+            {
+                _pelvis.localRotation = Quaternion.Slerp(
+                    _pelvis.localRotation,
+                    _pelvisBaseRot * Quaternion.Euler(pelvisPitch, pelvisYaw, pelvisRoll),
+                    ExpSmooth(18f, dt)
+                );
+            }
 
             // 8-kierunkowa praca nóg (przy czystym strafe'ie mniejszy wymach przód/tył, większy krok boczny)
             float legPitchAmp = Mathf.Lerp(26f, 48f, _sprintBlend) * Mathf.Lerp(1f, 0.45f, strafeDominance) * moveFactor * groundWeight;
@@ -616,6 +684,25 @@ namespace FPS.Systems
                 rightLegX = Mathf.Lerp(rightLegX, airRightX, _airBlend);
                 leftLegZ = Mathf.Lerp(leftLegZ, -7f - takeoffPulse * 3f, _airBlend);
                 rightLegZ = Mathf.Lerp(rightLegZ, 7f + takeoffPulse * 3f, _airBlend);
+            }
+
+            if (dodgeEnv > 0.01f)
+            {
+                if (isForwardRoll)
+                {
+                    leftLegX = Mathf.Lerp(leftLegX, -62f, dodgeEnv);
+                    rightLegX = Mathf.Lerp(rightLegX, -58f, dodgeEnv);
+                    leftLegZ = Mathf.Lerp(leftLegZ, -6f, dodgeEnv);
+                    rightLegZ = Mathf.Lerp(rightLegZ, 6f, dodgeEnv);
+                }
+                else
+                {
+                    float dirX = Mathf.Sign(_tppDodgeLocalDir.x);
+                    leftLegX = Mathf.Lerp(leftLegX, -34f, dodgeEnv);
+                    rightLegX = Mathf.Lerp(rightLegX, 26f, dodgeEnv);
+                    leftLegZ = Mathf.Lerp(leftLegZ, -14f * dirX, dodgeEnv);
+                    rightLegZ = Mathf.Lerp(rightLegZ, 14f * dirX, dodgeEnv);
+                }
             }
 
             if (_leftLeg != null)
@@ -779,6 +866,22 @@ namespace FPS.Systems
                 ApplyTppEquipPose(eqWeight, _tppEquipWeaponId, ref torsoPitch, ref torsoYaw, ref leftArmEuler, ref rightArmEuler);
             }
 
+            if (dodgeEnv > 0.01f)
+            {
+                torsoPitch += dodgeTorsoPitch;
+                torsoRoll += dodgeTorsoRoll;
+                if (isForwardRoll)
+                {
+                    leftArmEuler = Vector3.Lerp(leftArmEuler, new Vector3(-55f, 18f, 22f), dodgeEnv);
+                    rightArmEuler = Vector3.Lerp(rightArmEuler, new Vector3(-55f, -18f, -22f), dodgeEnv);
+                }
+                else
+                {
+                    leftArmEuler.z += 20f * dodgeEnv;
+                    rightArmEuler.z -= 20f * dodgeEnv;
+                }
+            }
+
             if (_torso != null)
                 _torso.localRotation = Quaternion.Slerp(_torso.localRotation, _torsoBaseRot * Quaternion.Euler(torsoPitch, torsoYaw, torsoRoll), ExpSmooth(16f, dt));
 
@@ -796,6 +899,13 @@ namespace FPS.Systems
 
             if (_rightArm != null)
                 _rightArm.localRotation = Quaternion.Slerp(_rightArm.localRotation, _rightArmBaseRot * Quaternion.Euler(rightArmEuler), ExpSmooth(19f, dt));
+        }
+
+        private void HandleDodgeStarted(Vector2 localDir, float duration)
+        {
+            _tppDodgeLocalDir = localDir.sqrMagnitude > 0.01f ? localDir.normalized : Vector2.up;
+            _tppDodgeDuration = Mathf.Max(0.20f, duration);
+            _tppDodgeTimer = _tppDodgeDuration;
         }
 
         private void UpdateTppMedkitVisual(bool isUsingMedkit)
