@@ -30,6 +30,7 @@ namespace FPS.Systems.UI
         [SerializeField] private Button playButton;
         [SerializeField] private Button skillTreeButton;
         [SerializeField] private Button gunsmithButton;
+        [SerializeField] private Button customizationButton;
         [SerializeField] private Button optionsButton;
 
         [Header("Panel Wyboru Trybu (Graj)")]
@@ -843,7 +844,10 @@ namespace FPS.Systems.UI
             if (mainPanel == null || _customizationPanel != null)
                 return;
 
-            // 1. Tworzymy przycisk CUSTOMIZACJA w MainPanel (klonując styl przycisku Rusznikarza lub Opcji)
+            // 1. Podpinamy przycisk CUSTOMIZACJA w MainPanel (preferując przycisk już istniejący w scenie w Edit Mode)
+            if (_customizationButton == null && customizationButton != null)
+                _customizationButton = customizationButton;
+
             Transform sourceBtnT = gunsmithButton != null ? gunsmithButton.transform : (optionsButton != null ? optionsButton.transform : null);
             if (sourceBtnT != null && _customizationButton == null)
             {
@@ -863,12 +867,13 @@ namespace FPS.Systems.UI
                     TMP_Text lbl = cloned.GetComponentInChildren<TMP_Text>(true);
                     if (lbl != null) lbl.text = "CUSTOMIZACJA";
                 }
+            }
 
-                if (_customizationButton != null)
-                {
-                    _customizationButton.onClick.RemoveAllListeners();
-                    _customizationButton.onClick.AddListener(ShowCustomizationPanel);
-                }
+            if (_customizationButton != null)
+            {
+                _customizationButton.gameObject.SetActive(true);
+                _customizationButton.onClick.RemoveAllListeners();
+                _customizationButton.onClick.AddListener(ShowCustomizationPanel);
             }
 
             // Równe wyrównanie wszystkich 5 przycisków w MainPanel (bez nakładania CUSTOMIZACJA na OPCJE)
