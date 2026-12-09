@@ -14,7 +14,12 @@ namespace FPS.Systems.Audio
         LowHealth,
         KillStreak,
         MeleeAction,
-        NightFall
+        NightFall,
+        WaveCleared,
+        TankSpawned,
+        UpgradePicked,
+        LastMagazine,
+        WallTrapPlaced
     }
 
     [Serializable]
@@ -280,9 +285,14 @@ namespace FPS.Systems.Audio
 
             EnsureCategoryExists(AnnouncerEventType.ArenaIntro, 100, playOncePerSession: true, playOncePerWave: false, cooldown: 999f);
             EnsureCategoryExists(AnnouncerEventType.WaveStart, 90, playOncePerSession: false, playOncePerWave: true, cooldown: 12f);
+            EnsureCategoryExists(AnnouncerEventType.TankSpawned, 88, playOncePerSession: false, playOncePerWave: true, cooldown: 25f);
+            EnsureCategoryExists(AnnouncerEventType.WaveCleared, 85, playOncePerSession: false, playOncePerWave: true, cooldown: 15f);
             EnsureCategoryExists(AnnouncerEventType.CrateOpened, 80, playOncePerSession: false, playOncePerWave: true, cooldown: 20f);
+            EnsureCategoryExists(AnnouncerEventType.LastMagazine, 72, playOncePerSession: false, playOncePerWave: true, cooldown: 35f);
             EnsureCategoryExists(AnnouncerEventType.LowHealth, 70, playOncePerSession: false, playOncePerWave: true, cooldown: 35f);
+            EnsureCategoryExists(AnnouncerEventType.UpgradePicked, 65, playOncePerSession: false, playOncePerWave: true, cooldown: 25f);
             EnsureCategoryExists(AnnouncerEventType.KillStreak, 60, playOncePerSession: false, playOncePerWave: false, cooldown: 22f);
+            EnsureCategoryExists(AnnouncerEventType.WallTrapPlaced, 52, playOncePerSession: true, playOncePerWave: false, cooldown: 60f);
             EnsureCategoryExists(AnnouncerEventType.FloorTrapPlaced, 50, playOncePerSession: true, playOncePerWave: false, cooldown: 60f);
 
             // Podpinamy główny klip intro, jeśli lista ArenaIntro jest pusta
@@ -555,6 +565,36 @@ namespace FPS.Systems.Audio
         {
             if (Instance == null) return false;
             return Instance.TryPlayEvent(AnnouncerEventType.FloorTrapPlaced);
+        }
+
+        public static bool NotifyWallTrapPlaced()
+        {
+            if (Instance == null) return false;
+            return Instance.TryPlayEvent(AnnouncerEventType.WallTrapPlaced);
+        }
+
+        public static void NotifyWaveCleared()
+        {
+            if (Instance == null) return;
+            Instance.TryPlayEvent(AnnouncerEventType.WaveCleared);
+        }
+
+        public static void NotifyTankSpawned()
+        {
+            if (Instance == null) return;
+            Instance.TryPlayEvent(AnnouncerEventType.TankSpawned);
+        }
+
+        public static void NotifyUpgradePicked()
+        {
+            if (Instance == null) return;
+            Instance.TryPlayEvent(AnnouncerEventType.UpgradePicked);
+        }
+
+        public static void NotifyLastMagazine()
+        {
+            if (Instance == null) return;
+            Instance.TryPlayEvent(AnnouncerEventType.LastMagazine);
         }
 
         public static void NotifyLowHealth(float healthRatio)

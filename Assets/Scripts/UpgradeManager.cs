@@ -378,6 +378,7 @@ public class UpgradeManager : MonoBehaviour
         else
         {
             CloseUpgradeScreen();
+            FPS.Systems.Audio.ArenaAnnouncer.NotifyUpgradePicked();
         }
     }
 

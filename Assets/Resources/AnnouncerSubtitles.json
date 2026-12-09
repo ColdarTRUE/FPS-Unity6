@@ -8,6 +8,62 @@
       "locked": true
     },
     {
+      "clipName": "ElevenLabs_2026-12-09T08_45_41_Callum - Husky Trickster_pvc_s20_sim75_v4",
+      "filePath": "Assets/Sounds/ElevenLabs_2026-12-09T08_45_41_Callum - Husky Trickster_pvc_s20_sim75_v4.mp3",
+      "detectedText": "Ha ha, wave wiped out. The crowd loves a survivor. Catch your breath while you can.",
+      "subtitleText": "Ha ha, wave wiped out! The crowd loves a survivor — catch your breath while you can!",
+      "locked": true
+    },
+    {
+      "clipName": "ElevenLabs_2026-12-09T08_46_34_Callum - Husky Trickster_pvc_s20_sim75_v4",
+      "filePath": "Assets/Sounds/ElevenLabs_2026-12-09T08_46_34_Callum - Husky Trickster_pvc_s20_sim75_v4.mp3",
+      "detectedText": "Here comes the big one. Don't stand still. Move, move, move!",
+      "subtitleText": "Here comes the big one! Don't stand still — move, move, move!",
+      "locked": true
+    },
+    {
+      "clipName": "ElevenLabs_2026-12-09T08_47_16_Callum - Husky Trickster_pvc_s20_sim75_v4",
+      "filePath": "Assets/Sounds/ElevenLabs_2026-12-09T08_47_16_Callum - Husky Trickster_pvc_s20_sim75_v4.mp3",
+      "detectedText": "Haha, that was dirty. I love it. Do it again.",
+      "subtitleText": "Haha, that was dirty! I love it — do it again!",
+      "locked": true
+    },
+    {
+      "clipName": "ElevenLabs_2026-12-09T08_50_50_Callum - Husky Trickster_pvc_s20_sim75_v4",
+      "filePath": "Assets/Sounds/ElevenLabs_2026-12-09T08_50_50_Callum - Husky Trickster_pvc_s20_sim75_v4.mp3",
+      "detectedText": "New upgrade, huh?",
+      "subtitleText": "New upgrade, huh?",
+      "locked": true
+    },
+    {
+      "clipName": "ElevenLabs_2026-12-09T08_52_28_Callum - Husky Trickster_pvc_s20_sim75_v4",
+      "filePath": "Assets/Sounds/ElevenLabs_2026-12-09T08_52_28_Callum - Husky Trickster_pvc_s20_sim75_v4.mp3",
+      "detectedText": "Last mag and still standing, keep pulling that trigger.",
+      "subtitleText": "Last mag and still standing! Keep pulling that trigger!",
+      "locked": true
+    },
+    {
+      "clipName": "ElevenLabs_2026-12-09T08_54_53_Callum - Husky Trickster_pvc_s20_sim75_v4",
+      "filePath": "Assets/Sounds/ElevenLabs_2026-12-09T08_54_53_Callum - Husky Trickster_pvc_s20_sim75_v4.mp3",
+      "detectedText": "Do you think I could charge my phone with that? Or maybe not.",
+      "subtitleText": "Do you think I could charge my phone with that? Or maybe not!",
+      "locked": true
+    },
+    {
+      "clipName": "ElevenLabs_2026-12-09T08_55_35_Callum - Husky Trickster_pvc_s20_sim75_v4",
+      "filePath": "Assets/Sounds/ElevenLabs_2026-12-09T08_55_35_Callum - Husky Trickster_pvc_s20_sim75_v4.mp3",
+      "detectedText": "High voltage on the wall, don't touch it with wet hands, folks.",
+      "subtitleText": "High voltage on the wall! Don't touch it with wet hands, folks!",
+      "locked": true
+    },
+    {
+      "clipName": "ElevenLabs_2026-12-09T08_57_15_Callum - Husky Trickster_pvc_s20_sim75_v4",
+      "filePath": "Assets/Sounds/ElevenLabs_2026-12-09T08_57_15_Callum - Husky Trickster_pvc_s20_sim75_v4.mp3",
+      "detectedText": "Wall trap armed! Let's see who walks straight into that buzzsaw.",
+      "subtitleText": "Wall trap armed! Let's see who walks straight into that buzzsaw!",
+      "locked": true
+    },
+    {
       "clipName": "komentator",
       "filePath": "Assets/Sounds/komentator.mp3",
       "detectedText": "Ladies and gentlemen, let's kick off round one. Let's see how long this contestant lasts.",

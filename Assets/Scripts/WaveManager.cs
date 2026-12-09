@@ -198,6 +198,9 @@ public class WaveManager : MonoBehaviour
 
                 yield return null;
             }
+
+            if (playerStats == null || !playerStats.IsDead)
+                FPS.Systems.Audio.ArenaAnnouncer.NotifyWaveCleared();
         }
     }
 
@@ -291,6 +294,9 @@ public class WaveManager : MonoBehaviour
         ZombieEnemy instance = Instantiate(prefab, targetSpawnPos, Quaternion.identity);
         _activeZombiesAlive++;
         instance.InitializeForWave(hpMultiplier, damageMultiplier, this, playerStats);
+
+        if (prefab.name.IndexOf("Tank", StringComparison.OrdinalIgnoreCase) >= 0)
+            FPS.Systems.Audio.ArenaAnnouncer.NotifyTankSpawned();
     }
 
     private Vector3 GetRandomSpawnPosition()

@@ -1451,6 +1451,8 @@ public class WeaponController : MonoBehaviour
         if (type == currentAmmoType)
         {
             NotifyAmmoStateChanged();
+            if (magazineCapacity > 0 && newAmount == 0 && CurrentAmmoInMag > 0)
+                FPS.Systems.Audio.ArenaAnnouncer.NotifyLastMagazine();
         }
     }
 

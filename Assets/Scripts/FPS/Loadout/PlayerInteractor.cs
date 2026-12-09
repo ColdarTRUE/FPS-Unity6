@@ -576,11 +576,12 @@ namespace FPS.Systems
                 FPS.Systems.Audio.ArenaAnnouncer.NotifyFloorTrapPlaced();
             }
 
-            if (trapUpgradeStats != null)
+            ElectricWallTrap wallTrap = placedObj.GetComponent<ElectricWallTrap>();
+            if (wallTrap != null)
             {
-                ElectricWallTrap wallTrap = placedObj.GetComponent<ElectricWallTrap>();
-                if (wallTrap != null)
+                if (trapUpgradeStats != null)
                     trapUpgradeStats.ApplyToNewElectricTrap(wallTrap);
+                FPS.Systems.Audio.ArenaAnnouncer.NotifyWallTrapPlaced();
             }
 
             resourceInventory.ConsumeOneFromSlot(_previewTrapSlotIndex);
