@@ -98,6 +98,12 @@ public class UpgradeManager : MonoBehaviour
     public List<UpgradeCardData> upgradePool = new List<UpgradeCardData>();
 
     public const int MaxMultishotStacks = 2;
+    public const int MaxStandardUpgradeLevel = 5;
+
+    public static int GetMaxLevelForUpgrade(UpgradeType type)
+    {
+        return type == UpgradeType.Multishot ? MaxMultishotStacks : MaxStandardUpgradeLevel;
+    }
 
     private readonly UpgradeCardData[] _currentOfferedCards = new UpgradeCardData[3];
     private readonly List<AcquiredRunUpgrade> _acquiredUpgrades = new List<AcquiredRunUpgrade>();
@@ -277,13 +283,17 @@ public class UpgradeManager : MonoBehaviour
         if (card == null)
             return false;
 
+        // Twardy limit poziomu: 5/5 dla standardowych kart, 2/2 dla Wielostrzału (po osiągnięciu limitu znika z puli)
+        if (GetAcquiredStacks(card.type) >= GetMaxLevelForUpgrade(card.type))
+            return false;
+
         bool hasFirearm = hotbarController != null && hotbarController.HasAnyFirearmUnlocked;
 
         switch (card.type)
         {
-            // Ulepszenia broni palnej i amunicji pojawiają się dopiero po zdobyciu Pistoletu lub Karabinu
             case UpgradeType.DamagePercent:
             case UpgradeType.FireRatePercent:
+            case UpgradeType.Multishot:
             case UpgradeType.Piercing:
             case UpgradeType.LargerMagazine:
             case UpgradeType.FasterReload:
@@ -292,13 +302,6 @@ public class UpgradeManager : MonoBehaviour
             case UpgradeType.BurnBullets:
             case UpgradeType.FreezeBullets:
                 return hasFirearm;
-
-            // Wielostrzał: wymaga broni palnej i ma twardy limit 2 wybrania (max +2 dodatkowe strzały)
-            case UpgradeType.Multishot:
-                return hasFirearm && GetAcquiredStacks(UpgradeType.Multishot) < MaxMultishotStacks;
-
-            case UpgradeType.MeleeStun:
-                return GetAcquiredStacks(UpgradeType.MeleeStun) < 5;
 
             default:
                 return true;
@@ -419,7 +422,7 @@ public class UpgradeManager : MonoBehaviour
 
             case UpgradeType.FireRatePercent:
                 if (weaponController != null)
-                    weaponController.fireRate *= (1f + card.value / 100f);
+                    weaponController.fireRate = Mathf.Min(18f, weaponController.fireRate * (1f + card.value / 100f));
                 break;
 
             case UpgradeType.MoveSpeedPercent:
@@ -443,17 +446,28 @@ public class UpgradeManager : MonoBehaviour
 
             case UpgradeType.Lifesteal:
                 if (weaponController != null)
-                    weaponController.lifesteal += card.value;
+                    weaponController.lifesteal = Mathf.Min(5f, weaponController.lifesteal + card.value);
                 break;
 
             case UpgradeType.Piercing:
                 if (weaponController != null)
-                    weaponController.piercingCount += Mathf.RoundToInt(card.value);
+                {
+                    int lvl = GetAcquiredStacks(UpgradeType.Piercing);
+                    // Progi przebicia: +1 na 1/5, +2 na 3/5, +3 na 5/5 (łącznie +3 na 5/5)
+                    int targetPierce = lvl >= 5 ? 3 : (lvl >= 3 ? 2 : 1);
+                    if (weaponController.piercingCount < targetPierce)
+                        weaponController.piercingCount = targetPierce;
+                    else
+                        weaponController.damage *= 1.04f; // drobny bonus penetracji na progach pośrednich 2/5 i 4/5
+                }
                 break;
 
             case UpgradeType.LargerMagazine:
                 if (weaponController != null)
-                    weaponController.IncreaseMagazineCapacity(Mathf.RoundToInt(card.value));
+                {
+                    int addRounds = Mathf.Max(1, Mathf.RoundToInt(weaponController.magazineCapacity * (card.value / 100f)));
+                    weaponController.IncreaseMagazineCapacity(addRounds);
+                }
                 break;
 
             case UpgradeType.FasterReload:
@@ -523,14 +537,21 @@ public class UpgradeManager : MonoBehaviour
 
             case UpgradeType.MeleeCleave:
                 if (weaponController != null)
-                    weaponController.meleeMaxTargets += Mathf.RoundToInt(card.value);
+                {
+                    int lvl = GetAcquiredStacks(UpgradeType.MeleeCleave);
+                    // Progi obszarowe: +1 cel na 1/5, 3/5, 5/5 (łącznie +3 cele na 5/5)
+                    int bonusTargets = lvl >= 5 ? 3 : (lvl >= 3 ? 2 : 1);
+                    weaponController.meleeMaxTargets = Mathf.Max(weaponController.meleeMaxTargets, 1 + bonusTargets);
+                    if (lvl == 2 || lvl == 4)
+                        weaponController.meleeDamage += 3f;
+                }
                 break;
 
             case UpgradeType.MeleeSpeedAndKnockback:
                 if (weaponController != null)
                 {
-                    weaponController.meleeSwingCooldown = Mathf.Max(0.2f, weaponController.meleeSwingCooldown * (1f - Mathf.Clamp(card.value, 5f, 50f) / 100f));
-                    weaponController.meleeKnockback += 0.2f;
+                    weaponController.meleeSwingCooldown = Mathf.Max(0.22f, weaponController.meleeSwingCooldown * (1f - Mathf.Clamp(card.value, 1f, 30f) / 100f));
+                    weaponController.meleeKnockback *= 1.08f;
                 }
                 break;
 
@@ -649,162 +670,166 @@ public class UpgradeManager : MonoBehaviour
 
     private UpgradeCardData CreateScaledOfferedCard(UpgradeCardData baseCard, UpgradeRarity rarity)
     {
-        float mult = GetRarityMultiplier(rarity);
-        float scaled = baseCard.value * mult;
+        int maxLvl = GetMaxLevelForUpgrade(baseCard.type);
+        int nextLvl = Mathf.Min(maxLvl, GetAcquiredStacks(baseCard.type) + 1);
+        float scaled = baseCard.value;
         string title = baseCard.title;
         string desc = baseCard.description;
 
         switch (baseCard.type)
         {
             case UpgradeType.DamagePercent:
-                scaled = Mathf.Round(scaled);
-                title = $"+{scaled:0}% Obrażeń";
-                desc = $"Zwiększa obrażenia zadawane przez każdy pocisk o {scaled:0}%.";
+                scaled = 8f;
+                title = $"+8% Obrażeń ({nextLvl}/{maxLvl})";
+                desc = "Zwiększa obrażenia pocisków o +8% (łącznie +40% na 5/5).";
                 break;
 
             case UpgradeType.FireRatePercent:
-                scaled = Mathf.Round(scaled);
-                title = $"+{scaled:0}% Szybkostrzelności";
-                desc = $"Zwiększa szybkostrzelność broni palnej o {scaled:0}%.";
+                scaled = 6f;
+                title = $"+6% Szybkostrzelności ({nextLvl}/{maxLvl})";
+                desc = "Zwiększa szybkostrzelność broni palnej o +6% (łącznie +30% na 5/5).";
                 break;
 
             case UpgradeType.MoveSpeedPercent:
-                scaled = Mathf.Round(scaled);
-                title = $"+{scaled:0}% Prędkości ruchu";
-                desc = $"Zwiększa prędkość chodzenia oraz sprintu o {scaled:0}%.";
+                scaled = 4f;
+                title = $"+4% Prędkości ruchu ({nextLvl}/{maxLvl})";
+                desc = "Zwiększa prędkość chodu i sprintu o +4% (łącznie +20% na 5/5).";
                 break;
 
             case UpgradeType.MaxHealthAndHeal:
-                scaled = Mathf.Round(scaled / 5f) * 5f;
-                title = $"+{scaled:0} Max HP i uleczenie";
-                desc = $"Zwiększa maksymalne zdrowie o {scaled:0} pkt i natychmiast leczy {scaled:0} HP.";
+                scaled = 15f;
+                title = $"+15 Max HP i leczenie ({nextLvl}/{maxLvl})";
+                desc = "Zwiększa Max HP o +15 i natychmiast leczy +15 HP (łącznie +75 na 5/5).";
                 break;
 
             case UpgradeType.Multishot:
                 scaled = 1f;
-                int nextStack = Mathf.Min(MaxMultishotStacks, GetAcquiredStacks(UpgradeType.Multishot) + 1);
-                title = $"Wielostrzał +1 ({nextStack}/{MaxMultishotStacks})";
-                desc = "Broń wystrzeliwuje +1 dodatkowy pocisk naraz w lekkim wachlarzu (wyłącznie legendarna).";
+                title = $"Wielostrzał +1 ({nextLvl}/{MaxMultishotStacks})";
+                desc = "Broń wystrzeliwuje +1 dodatkowy pocisk naraz w lekkim wachlarzu (wyłącznie czerwona, max +2).";
                 break;
 
             case UpgradeType.Lifesteal:
-                scaled = Mathf.Round(scaled);
-                title = $"Wampiryzm +{scaled:0} HP";
-                desc = $"Każde zabójstwo zombie leczy gracza o +{scaled:0} HP.";
+                scaled = 1f;
+                title = $"Wampiryzm +1 HP ({nextLvl}/{maxLvl})";
+                desc = "Każde zabójstwo zombie leczy +1 HP (łącznie +5 HP/zabójstwo na 5/5).";
                 break;
 
             case UpgradeType.Piercing:
-                scaled = rarity >= UpgradeRarity.Legendary ? 3f : (rarity >= UpgradeRarity.Rare ? 2f : 1f);
-                title = $"Przebicie +{scaled:0}";
-                desc = $"Pociski przebijają +{scaled:0} dodatkowych wrogów na linii strzału.";
+                scaled = 1f;
+                title = $"Przebicie ({nextLvl}/{maxLvl})";
+                desc = (nextLvl == 1 || nextLvl == 3 || nextLvl == 5)
+                    ? "Pociski przebijają +1 dodatkowego wroga (+1 na 1/5, +2 na 3/5, +3 na 5/5)."
+                    : "Wzmacnia penetrację pocisków (+4% DMG; kolejny próg przebicia na następnym poziomie).";
                 break;
 
             case UpgradeType.LargerMagazine:
-                scaled = Mathf.Max(2f, Mathf.Round(scaled));
-                title = $"Większy magazynek (+{scaled:0})";
-                desc = $"Zwiększa pojemność magazynka broni palnej o +{scaled:0} pocisków.";
+                scaled = 15f;
+                title = $"Większy magazynek +15% ({nextLvl}/{maxLvl})";
+                desc = "Zwiększa pojemność magazynka / tuby strzelby o +15% (łącznie +75% na 5/5).";
                 break;
 
             case UpgradeType.FasterReload:
-                scaled = Mathf.Clamp(Mathf.Round(scaled), 12f, 48f);
-                title = $"Szybsze przeładowanie (-{scaled:0}%)";
-                desc = $"Skraca czas przeładowania broni o {scaled:0}%.";
+                scaled = 6f;
+                title = $"Szybsze przeładowanie -6% ({nextLvl}/{maxLvl})";
+                desc = "Skraca czas przeładowania (i ładowania naboju) o -6% (łącznie -30% na 5/5).";
                 break;
 
             case UpgradeType.MoreFoundAmmo:
-                scaled = Mathf.Round(scaled / 5f) * 5f;
-                title = $"Więcej amunicji (+{scaled:0}%)";
-                desc = $"Zwiększa ilość amunicji znajdowanej na arenie i z zombie o {scaled:0}%.";
+                scaled = 10f;
+                title = $"Więcej amunicji +10% ({nextLvl}/{maxLvl})";
+                desc = "Zwiększa ilość znajdowanej amunicji o +10% (łącznie +50% na 5/5).";
                 break;
 
             case UpgradeType.EfficientAmmoCrafting:
-                scaled = Mathf.Round(scaled / 5f) * 5f;
-                title = $"Crafting amunicji (+{scaled:0}%)";
-                desc = $"Zwiększa ilość amunicji otrzymywanej z jednego craftingu o {scaled:0}%.";
+                scaled = 10f;
+                title = $"Crafting amunicji +10% ({nextLvl}/{maxLvl})";
+                desc = "Zwiększa ilość amunicji z craftingu o +10% (łącznie +50% na 5/5).";
                 break;
 
             case UpgradeType.TrapDurability:
-                scaled = Mathf.Round(scaled / 5f) * 5f;
-                title = $"Wytrzymałość pułapki (+{scaled:0})";
-                desc = $"Wszystkie pułapki podłogowe (istniejące i nowe) zyskują +{scaled:0} użyć.";
+                scaled = 6f;
+                title = $"Wytrzymałość pułapki +6 ({nextLvl}/{maxLvl})";
+                desc = "Wszystkie pułapki podłogowe zyskują +6 użyć (łącznie +30 użyć na 5/5).";
                 break;
 
             case UpgradeType.TrapDamage:
-                scaled = Mathf.Round(scaled);
-                title = $"Obrażenia pułapki (+{scaled:0} DMG)";
-                desc = $"Wszystkie pułapki podłogowe (istniejące i nowe) zadają +{scaled:0} DMG na tick.";
+                scaled = 3f;
+                title = $"Obrażenia pułapki +3 DMG ({nextLvl}/{maxLvl})";
+                desc = "Wszystkie pułapki podłogowe zadają +3 DMG/tick (łącznie +15 DMG na 5/5).";
                 break;
 
             case UpgradeType.ElectricTrapDurability:
-                scaled = Mathf.Round(scaled / 5f) * 5f;
-                title = $"Wytrzymałość prądowej (+{scaled:0})";
-                desc = $"Wszystkie pułapki prądowe (istniejące i nowe) zyskują +{scaled:0} użyć.";
+                scaled = 6f;
+                title = $"Wytrzymałość prądowej +6 ({nextLvl}/{maxLvl})";
+                desc = "Wszystkie pułapki ścienne zyskują +6 użyć (łącznie +30 użyć na 5/5).";
                 break;
 
             case UpgradeType.ElectricTrapDamage:
-                scaled = Mathf.Round(scaled);
-                title = $"Obrażenia prądowej (+{scaled:0} DMG)";
-                desc = $"Wszystkie pułapki prądowe (istniejące i nowe) zadają +{scaled:0} DMG na impuls.";
+                scaled = 3f;
+                title = $"Obrażenia prądowej +3 DMG ({nextLvl}/{maxLvl})";
+                desc = "Wszystkie pułapki ścienne zadają +3 DMG/impuls (łącznie +15 DMG na 5/5).";
                 break;
 
             case UpgradeType.StaminaEfficiency:
-                scaled = Mathf.Clamp(Mathf.Round(scaled), 15f, 45f);
-                title = $"Lepsza kondycja (-{scaled:0}%)";
-                desc = $"Zmniejsza zużycie kondycji podczas sprintu i uniku o {scaled:0}%.";
+                scaled = 7f;
+                title = $"Lepsza kondycja -7% ({nextLvl}/{maxLvl})";
+                desc = "Zmniejsza zużycie kondycji podczas sprintu i uniku o -7% (łącznie -35% na 5/5).";
                 break;
 
             case UpgradeType.BurnBullets:
-                scaled = Mathf.Clamp(Mathf.Round(scaled / 5f) * 5f, 20f, 100f);
-                title = $"Podpalające pociski (+{scaled:0}%)";
-                desc = $"Trafienie z broni palnej daje +{scaled:0}% szansy na Podpalenie.";
+                scaled = 12f;
+                title = $"Podpalające pociski +12% ({nextLvl}/{maxLvl})";
+                desc = "Trafienie z broni palnej daje +12% szansy na Podpalenie (łącznie 60% na 5/5).";
                 break;
 
             case UpgradeType.FreezeBullets:
-                scaled = Mathf.Clamp(Mathf.Round(scaled / 5f) * 5f, 20f, 100f);
-                title = $"Mrożące pociski (+{scaled:0}%)";
-                desc = $"Trafienie z broni palnej daje +{scaled:0}% szansy na Zamrożenie.";
+                scaled = 12f;
+                title = $"Mrożące pociski +12% ({nextLvl}/{maxLvl})";
+                desc = "Trafienie z broni palnej daje +12% szansy na Zamrożenie (łącznie 60% na 5/5).";
                 break;
 
             case UpgradeType.PoisonFloorTrap:
-                scaled = Mathf.Round(scaled);
-                title = $"Zatruta pułapka (+{scaled:0} Trucizny)";
-                desc = $"Wszystkie pułapki podłogowe (istniejące i nowe) nakładają Zatrucie (+{scaled:0} DMG/tick).";
+                scaled = 3f;
+                title = $"Zatruta pułapka +3 ({nextLvl}/{maxLvl})";
+                desc = "Pułapki podłogowe nakładają +3 Trucizny/tick (łącznie +15 na 5/5).";
                 break;
 
             case UpgradeType.MeleeDamage:
-                scaled = Mathf.Round(scaled);
-                title = $"Mocniejsza pałka (+{scaled:0} DMG)";
-                desc = $"Zwiększa bazowe obrażenia uderzenia pałką o +{scaled:0} DMG.";
+                scaled = 6f;
+                title = $"Mocniejsza pałka +6 DMG ({nextLvl}/{maxLvl})";
+                desc = "Zwiększa bazowe obrażenia broni białej o +6 DMG (łącznie +30 na 5/5).";
                 break;
 
             case UpgradeType.MeleeRange:
-                scaled = Mathf.Round(scaled * 10f) / 10f;
-                title = $"Zasięg pałki (+{scaled:0.0} m)";
-                desc = $"Wydłuża zasięg uderzenia pałką przed graczem o +{scaled:0.0} m.";
+                scaled = 0.2f;
+                title = $"Zasięg pałki +0.2 m ({nextLvl}/{maxLvl})";
+                desc = "Wydłuża zasięg ciosu bronią białą o +0.2 m (łącznie +1.0 m na 5/5).";
                 break;
 
             case UpgradeType.MeleeCleave:
-                scaled = rarity >= UpgradeRarity.Legendary ? 4f : (rarity >= UpgradeRarity.Epic ? 3f : (rarity >= UpgradeRarity.Uncommon ? 2f : 1f));
-                title = $"Zamach obszarowy (+{scaled:0} cele)";
-                desc = $"Jednym zamachem pałki trafiasz +{scaled:0} dodatkowych zombie.";
+                scaled = 1f;
+                title = $"Zamach obszarowy ({nextLvl}/{maxLvl})";
+                desc = (nextLvl == 1 || nextLvl == 3 || nextLvl == 5)
+                    ? "Jednym zamachem trafiasz +1 dodatkowego zombie (+1 na 1/5, +2 na 3/5, +3 na 5/5)."
+                    : "Wzmacnia siłę zamachu obszarowego (+3 DMG; kolejny cel na następnym poziomie).";
                 break;
 
             case UpgradeType.MeleeSpeedAndKnockback:
-                scaled = Mathf.Clamp(Mathf.Round(scaled), 10f, 38f);
-                title = $"Szybszy zamach (-{scaled:0}%)";
-                desc = $"Skraca czas między ciosami pałką o {scaled:0}% i wzmacnia odrzut.";
+                scaled = 6f;
+                title = $"Szybszy zamach -6% ({nextLvl}/{maxLvl})";
+                desc = "Skraca czas zamachu o -6% i zwiększa odrzut o +8% (łącznie -30% / +40% na 5/5).";
                 break;
 
             case UpgradeType.PickupRadius:
-                scaled = Mathf.Round(scaled * 10f) / 10f;
-                title = $"Zasięg zbierania (+{scaled:0.0} m)";
-                desc = $"Zwiększa promień automatycznego zbierania przedmiotów o +{scaled:0.0} m.";
+                scaled = 0.4f;
+                title = $"Zasięg zbierania +0.4 m ({nextLvl}/{maxLvl})";
+                desc = "Zwiększa promień zbierania surowców i amunicji o +0.4 m (łącznie +2.0 m na 5/5).";
                 break;
 
             case UpgradeType.MeleeStun:
-                scaled = Mathf.Round(scaled);
-                title = $"Ogłuszanie pałką (+{scaled:0}%)";
-                desc = $"Dodaje +{scaled:0}% szansy na ogłuszenie zombie na 1 s przy ciosie pałką.";
+                scaled = 4f;
+                title = $"Ogłuszanie pałką +4% ({nextLvl}/{maxLvl})";
+                desc = "Dodaje +4% szansy na ogłuszenie zombie na 1 s (łącznie +20% na 5/5).";
                 break;
         }
 
@@ -888,181 +913,31 @@ public class UpgradeManager : MonoBehaviour
     {
         upgradePool = new List<UpgradeCardData>
         {
-            new UpgradeCardData
-            {
-                title = "+25% Obrażeń",
-                description = "Zwiększa obrażenia zadawane przez każdy pocisk o 25%.",
-                type = UpgradeType.DamagePercent,
-                value = 25f
-            },
-            new UpgradeCardData
-            {
-                title = "+20% Szybkostrzelności",
-                description = "Zwiększa szybkostrzelność broni o 20%.",
-                type = UpgradeType.FireRatePercent,
-                value = 20f
-            },
-            new UpgradeCardData
-            {
-                title = "+15% Prędkości ruchu",
-                description = "Zwiększa prędkość chodzenia oraz sprintu o 15%.",
-                type = UpgradeType.MoveSpeedPercent,
-                value = 15f
-            },
-            new UpgradeCardData
-            {
-                title = "+30 Max HP i uleczenie",
-                description = "Zwiększa maksymalne zdrowie o 30 pkt i natychmiast leczy 30 HP.",
-                type = UpgradeType.MaxHealthAndHeal,
-                value = 30f
-            },
-            new UpgradeCardData
-            {
-                title = "Wielostrzał +1",
-                description = "Broń wystrzeliwuje +1 dodatkowy pocisk naraz z lekkim rozrzutem.",
-                type = UpgradeType.Multishot,
-                value = 1f
-            },
-            new UpgradeCardData
-            {
-                title = "Wampiryzm +3 HP",
-                description = "Każde zabójstwo zombie leczy gracza o +3 HP.",
-                type = UpgradeType.Lifesteal,
-                value = 3f
-            },
-            new UpgradeCardData
-            {
-                title = "Przebicie +1",
-                description = "Pociski przebijają +1 dodatkowego wroga na linii strzału.",
-                type = UpgradeType.Piercing,
-                value = 1f
-            },
-            new UpgradeCardData
-            {
-                title = "Większy magazynek (+3)",
-                description = "Zwiększa pojemność magazynka pistoletu o +3 pociski.",
-                type = UpgradeType.LargerMagazine,
-                value = 3f
-            },
-            new UpgradeCardData
-            {
-                title = "Szybsze przeładowanie (-20%)",
-                description = "Skraca czas przeładowania broni o 20%.",
-                type = UpgradeType.FasterReload,
-                value = 20f
-            },
-            new UpgradeCardData
-            {
-                title = "Więcej znajdowanej amunicji (+35%)",
-                description = "Zwiększa ilość amunicji pistoletowej podnoszonej z ziemi i pokonanych zombie o 35%.",
-                type = UpgradeType.MoreFoundAmmo,
-                value = 35f
-            },
-            new UpgradeCardData
-            {
-                title = "Wydajniejszy crafting amunicji (+50%)",
-                description = "Zwiększa liczbę sztuk amunicji pistoletowej otrzymywanej z jednego craftingu o 50%.",
-                type = UpgradeType.EfficientAmmoCrafting,
-                value = 50f
-            },
-            new UpgradeCardData
-            {
-                title = "Wytrzymałość pułapki (+20 użyć)",
-                description = "Wszystkie pułapki podłogowe (już stojące i nowo stawiane) zyskują +20 maksymalnych użyć.",
-                type = UpgradeType.TrapDurability,
-                value = 20f
-            },
-            new UpgradeCardData
-            {
-                title = "Obrażenia pułapki (+5 DMG)",
-                description = "Wszystkie pułapki podłogowe (już stojące i nowo stawiane) zadają +5 DMG na każdy tick.",
-                type = UpgradeType.TrapDamage,
-                value = 5f
-            },
-            new UpgradeCardData
-            {
-                title = "Wytrzymałość pułapki prądowej (+15 użyć)",
-                description = "Wszystkie pułapki ścienne prądowe (już stojące i nowo stawiane) zyskują +15 użyć.",
-                type = UpgradeType.ElectricTrapDurability,
-                value = 15f
-            },
-            new UpgradeCardData
-            {
-                title = "Obrażenia pułapki prądowej (+6 DMG)",
-                description = "Wszystkie pułapki ścienne prądowe (już stojące i nowo stawiane) zadają +6 DMG na każdy impuls.",
-                type = UpgradeType.ElectricTrapDamage,
-                value = 6f
-            },
-            new UpgradeCardData
-            {
-                title = "Lepsza kondycja (-20% zużycia)",
-                description = "Zmniejsza zużycie kondycji podczas biegania oraz odskoku (Lewy Alt) o 20%.",
-                type = UpgradeType.StaminaEfficiency,
-                value = 20f
-            },
-            new UpgradeCardData
-            {
-                title = "Podpalające pociski (+40% szansy)",
-                description = "Trafienie z pistoletu ma +40% szansy na Podpalenie (6 DMG co 0.5s przez 3.5s).",
-                type = UpgradeType.BurnBullets,
-                value = 40f
-            },
-            new UpgradeCardData
-            {
-                title = "Mrożące pociski (+40% szansy)",
-                description = "Trafienie z pistoletu ma +40% szansy na Zamrożenie (spowalnia ruch i atak zombie o 45% na 3s).",
-                type = UpgradeType.FreezeBullets,
-                value = 40f
-            },
-            new UpgradeCardData
-            {
-                title = "Zatruta pułapka podłogowa (+5 Trucizny)",
-                description = "Wszystkie pułapki podłogowe (już stojące i nowo stawiane) nakładają Zatrucie (+5 DMG co 0.5s przez 4s).",
-                type = UpgradeType.PoisonFloorTrap,
-                value = 5f
-            },
-            new UpgradeCardData
-            {
-                title = "Mocniejsze uderzenie pałką (+12 DMG)",
-                description = "Zwiększa bazowe obrażenia uderzenia pałką do walki wręcz o +12 DMG.",
-                type = UpgradeType.MeleeDamage,
-                value = 12f
-            },
-            new UpgradeCardData
-            {
-                title = "Dłuższy zasięg pałki (+0.6 m)",
-                description = "Wydłuża zasięg uderzenia pałką przed graczem o +0.6 metra.",
-                type = UpgradeType.MeleeRange,
-                value = 0.6f
-            },
-            new UpgradeCardData
-            {
-                title = "Zamach obszarowy pałką (+2 cele)",
-                description = "Pozwala trafiać jednym zamachem pałką kolejnych +2 zombie znajdujących się przed graczem.",
-                type = UpgradeType.MeleeCleave,
-                value = 2f
-            },
-            new UpgradeCardData
-            {
-                title = "Szybszy zamach i odrzut pałką (-15%)",
-                description = "Skraca czas między uderzeniami pałką o 15% oraz zwiększa odrzut trafionych wrogów.",
-                type = UpgradeType.MeleeSpeedAndKnockback,
-                value = 15f
-            },
-            new UpgradeCardData
-            {
-                title = "Zasięg zbierania (+1.2 m)",
-                description = "Zwiększa promień automatycznego przyciągania i zbierania surowców oraz amunicji o +1.2 m.",
-                type = UpgradeType.PickupRadius,
-                value = 1.2f
-            },
-            new UpgradeCardData
-            {
-                title = "Ogłuszanie pałką (+4% szansy)",
-                description = "Dodaje +4% szansy na ogłuszenie zombie na 1 s przy uderzeniu pałką (maks. 5 poziomów = +20%).",
-                type = UpgradeType.MeleeStun,
-                value = 4f
-            }
+            new UpgradeCardData { title = "+8% Obrażeń", description = "Zwiększa obrażenia pocisków o +8% (+40% na 5/5).", type = UpgradeType.DamagePercent, value = 8f },
+            new UpgradeCardData { title = "+6% Szybkostrzelności", description = "Zwiększa szybkostrzelność broni o +6% (+30% na 5/5).", type = UpgradeType.FireRatePercent, value = 6f },
+            new UpgradeCardData { title = "+4% Prędkości ruchu", description = "Zwiększa prędkość chodu i sprintu o +4% (+20% na 5/5).", type = UpgradeType.MoveSpeedPercent, value = 4f },
+            new UpgradeCardData { title = "+15 Max HP i leczenie", description = "Zwiększa Max HP o +15 i leczy +15 HP (+75 na 5/5).", type = UpgradeType.MaxHealthAndHeal, value = 15f },
+            new UpgradeCardData { title = "Wielostrzał +1", description = "Broń wystrzeliwuje +1 dodatkowy pocisk naraz (wyłącznie czerwona, max +2).", type = UpgradeType.Multishot, value = 1f },
+            new UpgradeCardData { title = "Wampiryzm +1 HP", description = "Każde zabójstwo zombie leczy +1 HP (+5 HP/zabójstwo na 5/5).", type = UpgradeType.Lifesteal, value = 1f },
+            new UpgradeCardData { title = "Przebicie", description = "Pociski przebijają wrogów (+1 na 1/5, +2 na 3/5, +3 na 5/5).", type = UpgradeType.Piercing, value = 1f },
+            new UpgradeCardData { title = "Większy magazynek (+15%)", description = "Zwiększa pojemność magazynka / tuby o +15% (+75% na 5/5).", type = UpgradeType.LargerMagazine, value = 15f },
+            new UpgradeCardData { title = "Szybsze przeładowanie (-6%)", description = "Skraca czas przeładowania o -6% (-30% na 5/5).", type = UpgradeType.FasterReload, value = 6f },
+            new UpgradeCardData { title = "Więcej amunicji (+10%)", description = "Zwiększa ilość znajdowanej amunicji o +10% (+50% na 5/5).", type = UpgradeType.MoreFoundAmmo, value = 10f },
+            new UpgradeCardData { title = "Crafting amunicji (+10%)", description = "Zwiększa uzysk amunicji z craftingu o +10% (+50% na 5/5).", type = UpgradeType.EfficientAmmoCrafting, value = 10f },
+            new UpgradeCardData { title = "Wytrzymałość pułapki (+6)", description = "Pułapki podłogowe zyskują +6 użyć (+30 na 5/5).", type = UpgradeType.TrapDurability, value = 6f },
+            new UpgradeCardData { title = "Obrażenia pułapki (+3 DMG)", description = "Pułapki podłogowe zadają +3 DMG/tick (+15 na 5/5).", type = UpgradeType.TrapDamage, value = 3f },
+            new UpgradeCardData { title = "Wytrzymałość prądowej (+6)", description = "Pułapki ścienne zyskują +6 użyć (+30 na 5/5).", type = UpgradeType.ElectricTrapDurability, value = 6f },
+            new UpgradeCardData { title = "Obrażenia prądowej (+3 DMG)", description = "Pułapki ścienne zadają +3 DMG/impuls (+15 na 5/5).", type = UpgradeType.ElectricTrapDamage, value = 3f },
+            new UpgradeCardData { title = "Lepsza kondycja (-7%)", description = "Zmniejsza zużycie kondycji o -7% (-35% na 5/5).", type = UpgradeType.StaminaEfficiency, value = 7f },
+            new UpgradeCardData { title = "Podpalające pociski (+12%)", description = "Trafienie z broni palnej daje +12% szansy na Podpalenie (60% na 5/5).", type = UpgradeType.BurnBullets, value = 12f },
+            new UpgradeCardData { title = "Mrożące pociski (+12%)", description = "Trafienie z broni palnej daje +12% szansy na Zamrożenie (60% na 5/5).", type = UpgradeType.FreezeBullets, value = 12f },
+            new UpgradeCardData { title = "Zatruta pułapka (+3)", description = "Pułapki podłogowe nakładają +3 Trucizny/tick (+15 na 5/5).", type = UpgradeType.PoisonFloorTrap, value = 3f },
+            new UpgradeCardData { title = "Mocniejsza pałka (+6 DMG)", description = "Zwiększa obrażenia broni białej o +6 DMG (+30 na 5/5).", type = UpgradeType.MeleeDamage, value = 6f },
+            new UpgradeCardData { title = "Zasięg pałki (+0.2 m)", description = "Wydłuża zasięg ciosu bronią białą o +0.2 m (+1.0 m na 5/5).", type = UpgradeType.MeleeRange, value = 0.2f },
+            new UpgradeCardData { title = "Zamach obszarowy", description = "Trafiasz dodatkowych zombie (+1 na 1/5, +2 na 3/5, +3 na 5/5).", type = UpgradeType.MeleeCleave, value = 1f },
+            new UpgradeCardData { title = "Szybszy zamach (-6% / +8%)", description = "Skraca czas zamachu o -6% i wzmacnia odrzut o +8% (-30% / +40% na 5/5).", type = UpgradeType.MeleeSpeedAndKnockback, value = 6f },
+            new UpgradeCardData { title = "Zasięg zbierania (+0.4 m)", description = "Zwiększa promień zbierania o +0.4 m (+2.0 m na 5/5).", type = UpgradeType.PickupRadius, value = 0.4f },
+            new UpgradeCardData { title = "Ogłuszanie pałką (+4%)", description = "Dodaje +4% szansy na ogłuszenie 1 s (+20% na 5/5).", type = UpgradeType.MeleeStun, value = 4f }
         };
     }
 }
