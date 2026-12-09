@@ -19,5 +19,5 @@ MonoBehaviour:
   unlockedByDefault: 0
   usesAmmo: 1
   ammoType: 2
-  magazineCapacity: 4
-  reloadTime: 0.5
+  magazineCapacity: 5
+  reloadTime: 0.8

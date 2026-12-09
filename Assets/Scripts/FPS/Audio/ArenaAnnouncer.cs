@@ -172,6 +172,8 @@ namespace FPS.Systems.Audio
         }
 
         private bool _hasPlayedIntro;
+        private bool _isPausedByMenu;
+        private float _pausedAtUnscaledTime;
         private int _currentPlayingPriority = -1;
         private float _lastPlaybackEndTime = -999f;
         private float _roundStartLockUntil = -999f;
@@ -179,8 +181,69 @@ namespace FPS.Systems.Audio
         private readonly Queue<QueuedAnnouncerEvent> _pendingImportantQueue = new Queue<QueuedAnnouncerEvent>();
 
         public int PendingQueueCount => _pendingImportantQueue.Count;
+        public bool IsPausedByMenu => _isPausedByMenu;
 
         public AudioSource Source => _source;
+
+        public static void SetGamePaused(bool paused)
+        {
+            if (Instance != null)
+                Instance.SetPaused(paused);
+        }
+
+        public static void StopAndClearAll()
+        {
+            if (Instance != null)
+                Instance.StopAndClear();
+        }
+
+        public void SetPaused(bool paused)
+        {
+            if (paused)
+            {
+                if (_isPausedByMenu)
+                    return;
+
+                _isPausedByMenu = true;
+                _pausedAtUnscaledTime = Time.unscaledTime;
+                if (_source != null && _source.isPlaying)
+                    _source.Pause();
+            }
+            else
+            {
+                if (!_isPausedByMenu)
+                    return;
+
+                _isPausedByMenu = false;
+                float pausedDuration = Mathf.Max(0f, Time.unscaledTime - _pausedAtUnscaledTime);
+                if (pausedDuration > 0f)
+                {
+                    _lastPlaybackEndTime += pausedDuration;
+                    _roundStartLockUntil += pausedDuration;
+
+                    int qCount = _pendingImportantQueue.Count;
+                    for (int i = 0; i < qCount; i++)
+                    {
+                        QueuedAnnouncerEvent item = _pendingImportantQueue.Dequeue();
+                        item.EnqueuedAt += pausedDuration;
+                        _pendingImportantQueue.Enqueue(item);
+                    }
+                }
+
+                if (_source != null && _currentPlayingPriority >= 0)
+                    _source.UnPause();
+            }
+        }
+
+        public void StopAndClear()
+        {
+            _isPausedByMenu = false;
+            _currentPlayingPriority = -1;
+            _pendingImportantQueue.Clear();
+            if (_source != null)
+                _source.Stop();
+            OnSubtitleCleared?.Invoke();
+        }
 
         private void Awake()
         {
@@ -230,7 +293,10 @@ namespace FPS.Systems.Audio
         private void OnDestroy()
         {
             if (Instance == this)
+            {
+                StopAndClear();
                 Instance = null;
+            }
         }
 
         private void Start()
@@ -274,6 +340,10 @@ namespace FPS.Systems.Audio
                 return;
 
             ApplySettings();
+
+            // Podczas pauzy (ESC) wstrzymujemy audio, odliczanie kolejki i nie czyścimy aktywnego napisu
+            if (_isPausedByMenu)
+                return;
 
             if (_source != null && !_source.isPlaying && _currentPlayingPriority >= 0)
             {
@@ -452,8 +522,16 @@ namespace FPS.Systems.Audio
 
         private IEnumerator PlayIntroDelayedRoutine()
         {
-            if (startDelay > 0f)
-                yield return new WaitForSecondsRealtime(startDelay);
+            float remaining = Mathf.Max(0f, startDelay);
+            while (remaining > 0f)
+            {
+                if (!_isPausedByMenu)
+                    remaining -= Time.unscaledDeltaTime;
+                yield return null;
+            }
+
+            while (_isPausedByMenu)
+                yield return null;
 
             TryPlayEvent(AnnouncerEventType.ArenaIntro);
         }
@@ -484,6 +562,14 @@ namespace FPS.Systems.Audio
             float now = Time.unscaledTime;
             if (cfg.cooldownSeconds > 0f && (now - cfg.lastPlayedTime) < cfg.cooldownSeconds)
                 return false;
+
+            // Podczas pauzy (ESC) nie uruchamiamy nowego głosu — ważne zdarzenia trafiają do kolejki
+            if (_isPausedByMenu)
+            {
+                if (cfg.priority >= queueMinPriority)
+                    EnqueueImportantEvent(eventType);
+                return false;
+            }
 
             // BLOKADA PRZERYWANIA: żaden nowy dźwięk nie może uciąć aktualnie odtwarzanej kwestii!
             if (_source != null && _source.isPlaying)

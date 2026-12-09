@@ -96,7 +96,7 @@ public class WeaponController : MonoBehaviour
     [Min(1)]
     public int magazineCapacity = 7;
     [Min(0.2f)]
-    public float reloadDuration = 2.05f;
+    public float reloadDuration = 2.50f;
     [Tooltip("Automatycznie rozpoczyna przeładowanie przy próbie strzału na pustym magazynku (gdy jest zapas).")]
     public bool autoReloadOnEmptyTrigger = true;
     public Color shotDamageNumberColor = new Color(1f, 0.92f, 0.25f, 1f);
@@ -541,7 +541,7 @@ public class WeaponController : MonoBehaviour
         if (isShotgunShellReload)
         {
             _cancelShellReloadRequested = false;
-            float perShellDuration = Mathf.Clamp(reloadDuration, 0.22f, 1.20f);
+            float perShellDuration = Mathf.Clamp(reloadDuration, 0.22f, 1.50f);
             AudioClip shellInClip = pistolMagInClip != null ? pistolMagInClip : (rifleMagInClip != null ? rifleMagInClip : reloadClip);
 
             while (CurrentAmmoInMag < magazineCapacity && ReserveAmmo > 0 && !_cancelShellReloadRequested)
@@ -1267,8 +1267,8 @@ public class WeaponController : MonoBehaviour
         bool isSawedOff = gId == GunsmithWeaponId.SawedOff;
         float baseWeaponDmg = isShotgunWeapon ? (isSawedOff ? 21f : 16f) : (gId == GunsmithWeaponId.Rifle ? 30f : 25f);
         float baseWeaponRoF = isShotgunWeapon ? (isSawedOff ? 1.35f : 1.15f) : (gId == GunsmithWeaponId.Rifle ? 8.6f : 3.3f);
-        int baseWeaponMag = isShotgunWeapon ? (isSawedOff ? 4 : 8) : (gId == GunsmithWeaponId.Rifle ? 24 : 7);
-        float baseWeaponReload = isShotgunWeapon ? (isSawedOff ? 0.50f : 0.58f) : (gId == GunsmithWeaponId.Rifle ? 2.65f : 2.05f);
+        int baseWeaponMag = isShotgunWeapon ? (isSawedOff ? 5 : 8) : (gId == GunsmithWeaponId.Rifle ? 24 : 7);
+        float baseWeaponReload = isShotgunWeapon ? 0.80f : (gId == GunsmithWeaponId.Rifle ? 3.00f : 2.50f);
 
         isShotgunShellReload = isShotgunWeapon;
         baseShotgunPellets = isShotgunWeapon ? (isSawedOff ? 7 : 6) : 1;

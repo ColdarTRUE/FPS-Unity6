@@ -412,7 +412,7 @@ namespace FPS.Systems
             s_catalog.Add(new GunsmithAttachmentDef
             {
                 id = "sawed_mag_none", weapon = GunsmithWeaponId.SawedOff, slot = AttachmentSlotType.Magazine,
-                displayName = "Krótka tuba (4 nab.)", shortBonusText = "Szybkie ładowanie po 1 naboju",
+                displayName = "Krótka tuba (5 nab.)", shortBonusText = "Ładowanie po 1 naboju (0.8s)",
                 skillPointCost = 0, isDefaultBase = true
             });
             s_catalog.Add(new GunsmithAttachmentDef
@@ -424,7 +424,7 @@ namespace FPS.Systems
             s_catalog.Add(new GunsmithAttachmentDef
             {
                 id = "sawed_mag_extended", weapon = GunsmithWeaponId.SawedOff, slot = AttachmentSlotType.Magazine,
-                displayName = "Przedłużona tuba (+2 nab.)", shortBonusText = "+2 naboje (6)  |  -10% ładowania",
+                displayName = "Przedłużona tuba (+2 nab.)", shortBonusText = "+2 naboje (7)  |  -10% ładowania",
                 skillPointCost = 3, magazineBonus = 2, reloadTimeBonusPct = -10f
             });
 
@@ -670,7 +670,7 @@ namespace FPS.Systems
                         damage = 25f,
                         attackSpeedOrFireRate = 3.3f,
                         magazineCapacity = 7,
-                        reloadTime = 2.05f,
+                        reloadTime = 2.50f,
                         recoilMultiplier = 1f,
                         spreadMultiplier = 1f,
                         baseSpreadDegrees = 0.95f,
@@ -684,7 +684,7 @@ namespace FPS.Systems
                         damage = 16f, // x6 śrucin = 96 DMG z bliska
                         attackSpeedOrFireRate = 1.15f,
                         magazineCapacity = 8,
-                        reloadTime = 0.58f, // czas ładowania 1 naboju
+                        reloadTime = 0.80f, // czas ładowania 1 naboju
                         recoilMultiplier = 1f,
                         spreadMultiplier = 1f,
                         baseSpreadDegrees = 4.2f,
@@ -697,8 +697,8 @@ namespace FPS.Systems
                     {
                         damage = 21f, // x7 śrucin = 147 DMG z bardzo bliska
                         attackSpeedOrFireRate = 1.35f,
-                        magazineCapacity = 4,
-                        reloadTime = 0.50f, // czas ładowania 1 naboju
+                        magazineCapacity = 5,
+                        reloadTime = 0.80f, // czas ładowania 1 naboju
                         recoilMultiplier = 1.25f,
                         spreadMultiplier = 1f,
                         baseSpreadDegrees = 7.2f,
@@ -712,7 +712,7 @@ namespace FPS.Systems
                         damage = 30f,
                         attackSpeedOrFireRate = 8.6f,
                         magazineCapacity = 24,
-                        reloadTime = 2.65f,
+                        reloadTime = 3.00f,
                         recoilMultiplier = 1f,
                         spreadMultiplier = 1f,
                         baseSpreadDegrees = 1.20f,

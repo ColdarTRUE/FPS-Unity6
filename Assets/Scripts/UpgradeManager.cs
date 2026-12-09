@@ -105,6 +105,57 @@ public class UpgradeManager : MonoBehaviour
         return type == UpgradeType.Multishot ? MaxMultishotStacks : MaxStandardUpgradeLevel;
     }
 
+    public static UpgradeRarity GetMinRarityForUpgrade(UpgradeType type)
+    {
+        return type == UpgradeType.Multishot ? UpgradeRarity.Legendary : UpgradeRarity.Common;
+    }
+
+    public static UpgradeRarity GetMaxRarityForUpgrade(UpgradeType type)
+    {
+        switch (type)
+        {
+            // Wyłącznie czerwona (Legendarna)
+            case UpgradeType.Multishot:
+                return UpgradeRarity.Legendary;
+
+            // Karty ekonomiczne / QoL — nigdy czerwone ani fioletowe (Szara / Zielona / Niebieska)
+            case UpgradeType.PickupRadius:
+            case UpgradeType.MoreFoundAmmo:
+            case UpgradeType.EfficientAmmoCrafting:
+                return UpgradeRarity.Rare;
+
+            // Karty taktyczne i mobilnościowe — Szara do Fioletowej (bez Czerwonej)
+            case UpgradeType.MoveSpeedPercent:
+            case UpgradeType.LargerMagazine:
+            case UpgradeType.FasterReload:
+            case UpgradeType.StaminaEfficiency:
+            case UpgradeType.TrapDurability:
+            case UpgradeType.ElectricTrapDurability:
+            case UpgradeType.MeleeRange:
+            case UpgradeType.MeleeSpeedAndKnockback:
+            case UpgradeType.MeleeStun:
+                return UpgradeRarity.Epic;
+
+            // Główne karty bojowe / obrażeń / przeżycia — pełny zakres (Szara do Czerwonej)
+            default:
+                return UpgradeRarity.Legendary;
+        }
+    }
+
+    public static bool IsRarityAllowedForUpgrade(UpgradeType type, UpgradeRarity rarity)
+    {
+        return rarity >= GetMinRarityForUpgrade(type) && rarity <= GetMaxRarityForUpgrade(type);
+    }
+
+    public static UpgradeRarity ClampRarityForUpgrade(UpgradeType type, UpgradeRarity rarity)
+    {
+        UpgradeRarity minR = GetMinRarityForUpgrade(type);
+        UpgradeRarity maxR = GetMaxRarityForUpgrade(type);
+        if (rarity < minR) return minR;
+        if (rarity > maxR) return maxR;
+        return rarity;
+    }
+
     private readonly UpgradeCardData[] _currentOfferedCards = new UpgradeCardData[3];
     private readonly List<AcquiredRunUpgrade> _acquiredUpgrades = new List<AcquiredRunUpgrade>();
     private int _pendingLevelUps = 0;
@@ -334,14 +385,15 @@ public class UpgradeManager : MonoBehaviour
         {
             UpgradeRarity rolledRarity = RollUpgradeRarity();
 
-            // Wybieramy kartę z pozostałej puli: Wielostrzał może pojawić się WYŁĄCZNIE w rzadkości czerwonej (Legendary)
+            // Wybieramy kartę z pozostałej puli zgodną z wylosowaną rzadkością
+            // (np. Wielostrzał wyłącznie Czerwona, Zasięg zbierania nigdy Czerwona/Fioletowa)
             int chosenIndex = -1;
             int randomStart = UnityEngine.Random.Range(i, poolCopy.Count);
             for (int offset = 0; offset < poolCopy.Count - i; offset++)
             {
                 int candidateIdx = i + ((randomStart - i + offset) % (poolCopy.Count - i));
                 UpgradeCardData candidate = poolCopy[candidateIdx];
-                if (candidate.type == UpgradeType.Multishot && rolledRarity != UpgradeRarity.Legendary)
+                if (!IsRarityAllowedForUpgrade(candidate.type, rolledRarity))
                     continue;
                 chosenIndex = candidateIdx;
                 break;
@@ -349,25 +401,25 @@ public class UpgradeManager : MonoBehaviour
             if (chosenIndex < 0)
             {
                 chosenIndex = i;
-                if (poolCopy[chosenIndex].type == UpgradeType.Multishot)
-                    rolledRarity = UpgradeRarity.Legendary;
+                rolledRarity = ClampRarityForUpgrade(poolCopy[chosenIndex].type, rolledRarity);
             }
 
             (poolCopy[i], poolCopy[chosenIndex]) = (poolCopy[chosenIndex], poolCopy[i]);
 
-            UpgradeCardData offered = CreateScaledOfferedCard(poolCopy[i], rolledRarity);
+            UpgradeRarity finalRarity = ClampRarityForUpgrade(poolCopy[i].type, rolledRarity);
+            UpgradeCardData offered = CreateScaledOfferedCard(poolCopy[i], finalRarity);
             _currentOfferedCards[i] = offered;
 
             if (cardButtons[i] != null)
             {
                 cardButtons[i].gameObject.SetActive(true);
-                ApplyRarityVisualToCardButton(cardButtons[i], rolledRarity);
+                ApplyRarityVisualToCardButton(cardButtons[i], offered.rarity);
             }
 
             if (cardTexts[i] != null)
             {
-                string rarityLabel = GetRarityDisplayName(rolledRarity);
-                string rarityHex = GetRarityHexColor(rolledRarity);
+                string rarityLabel = GetRarityDisplayName(offered.rarity);
+                string rarityHex = GetRarityHexColor(offered.rarity);
                 cardTexts[i].color = Color.white;
                 cardTexts[i].text =
                     $"<size=72%><color={rarityHex}><b>[{rarityLabel}]</b></color></size>\n" +

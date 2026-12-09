@@ -95,6 +95,7 @@ namespace FPS.Systems.UI
             }
 
             Time.timeScale = open ? 0f : 1f;
+            FPS.Systems.Audio.ArenaAnnouncer.SetGamePaused(open);
             if (_playerStats != null)
                 _playerStats.SetPlayerControlState(!open);
             else
@@ -263,6 +264,7 @@ namespace FPS.Systems.UI
             {
                 Time.timeScale = 1f;
                 IsPauseOpen = false;
+                FPS.Systems.Audio.ArenaAnnouncer.StopAndClearAll();
                 SceneManager.LoadScene("MainMenu");
             });
 

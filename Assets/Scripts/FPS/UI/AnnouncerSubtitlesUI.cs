@@ -51,7 +51,15 @@ namespace FPS.Systems.UI
 
         private void Update()
         {
-            if (_isShowing && _hideAtUnscaledTime > 0f && Time.unscaledTime >= _hideAtUnscaledTime)
+            bool announcerPaused = PauseOptionsOverlayUI.IsPauseOpen
+                || (ArenaAnnouncer.Instance != null && ArenaAnnouncer.Instance.IsPausedByMenu);
+
+            if (announcerPaused)
+            {
+                if (_isShowing && _hideAtUnscaledTime > 0f)
+                    _hideAtUnscaledTime += Time.unscaledDeltaTime;
+            }
+            else if (_isShowing && _hideAtUnscaledTime > 0f && Time.unscaledTime >= _hideAtUnscaledTime)
             {
                 _isShowing = false;
             }
