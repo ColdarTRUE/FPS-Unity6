@@ -310,6 +310,8 @@ namespace FPS.Systems.UI
         public void SelectSlot(CustomizationSlot slot)
         {
             _selectedSlot = slot;
+            if (EventSystem.current != null)
+                EventSystem.current.SetSelectedGameObject(null);
             RefreshAll();
         }
 
@@ -386,6 +388,8 @@ namespace FPS.Systems.UI
                 actionBtn.interactable = !isEquipped && (isUnlocked || canAfford);
                 actionBtn.onClick.AddListener(() =>
                 {
+                    if (EventSystem.current != null)
+                        EventSystem.current.SetSelectedGameObject(null);
                     if (isUnlocked)
                         CharacterCustomizationProgression.EquipItem(itemId);
                     else
@@ -466,6 +470,7 @@ namespace FPS.Systems.UI
             Image img = go.AddComponent<Image>();
             img.color = bg;
             Button btn = go.AddComponent<Button>();
+            btn.navigation = new Navigation { mode = Navigation.Mode.None };
             CreateText("Label", go.transform, $"<b>{label}</b>", 16, TextAlignmentOptions.Center,
                 Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
             return btn;

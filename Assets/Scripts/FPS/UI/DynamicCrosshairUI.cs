@@ -27,7 +27,22 @@ namespace FPS.Systems.UI
         [SerializeField] private float firearmDetectRange = 65f;
         [SerializeField] private float colorBlendSpeed = 18f;
 
+        [Header("Dynamiczny rozrzut (Spread)")]
+        [SerializeField] private float spreadSmoothSpeed = 16f;
+        [SerializeField] private float armBaseRadiusPx = 10f;
+        [SerializeField] private float maxArmOffsetPx = 95f;
+        [SerializeField] private float minShotgunRadiusPx = 24f;
+        [SerializeField] private float maxShotgunRadiusPx = 175f;
+
         private Image[] _lineImages;
+        private RectTransform[] _armRects;
+        private Vector2[] _armBasePositions;
+        private Vector2[] _armOutwardDirs;
+        private Image _shotgunCircleImage;
+        private RectTransform _shotgunCircleRt;
+        private Texture2D _circleTexture;
+        private Sprite _circleSprite;
+        private Canvas _rootCanvas;
         private RectTransform _rootRt;
         private Camera _mainCam;
         private WeaponHotbarController _hotbar;
@@ -39,12 +54,16 @@ namespace FPS.Systems.UI
         private bool _hitFlashCritical;
         private Color _currentColor;
         private float _currentScale = 1f;
+        private float _currentSpreadDegrees;
 
         private void Awake()
         {
             Instance = this;
             _rootRt = GetComponent<RectTransform>();
+            _rootCanvas = GetComponentInParent<Canvas>();
             _lineImages = GetComponentsInChildren<Image>(true);
+            CaptureCrosshairArms();
+            CreateShotgunCircleCrosshair();
             _hotbar = FindAnyObjectByType<WeaponHotbarController>();
             _weaponController = FindAnyObjectByType<WeaponController>();
             _playerStats = FindAnyObjectByType<PlayerStats>();
@@ -56,6 +75,100 @@ namespace FPS.Systems.UI
         {
             if (Instance == this)
                 Instance = null;
+            if (_circleSprite != null)
+                Destroy(_circleSprite);
+            if (_circleTexture != null)
+                Destroy(_circleTexture);
+        }
+
+        private void CaptureCrosshairArms()
+        {
+            if (_lineImages == null || _lineImages.Length == 0)
+                return;
+
+            _armRects = new RectTransform[_lineImages.Length];
+            _armBasePositions = new Vector2[_lineImages.Length];
+            _armOutwardDirs = new Vector2[_lineImages.Length];
+
+            for (int i = 0; i < _lineImages.Length; i++)
+            {
+                if (_lineImages[i] == null || _lineImages[i].gameObject == gameObject)
+                    continue;
+
+                RectTransform rt = _lineImages[i].rectTransform;
+                _armRects[i] = rt;
+                _armBasePositions[i] = rt.anchoredPosition;
+
+                if (rt.anchoredPosition.sqrMagnitude > 0.25f)
+                {
+                    _armOutwardDirs[i] = rt.anchoredPosition.normalized;
+                }
+                else if (rt.sizeDelta.x > 6f || rt.sizeDelta.y > 6f)
+                {
+                    Vector3 axis = rt.sizeDelta.x >= rt.sizeDelta.y ? Vector3.right : Vector3.up;
+                    _armOutwardDirs[i] = ((Vector2)(rt.localRotation * axis)).normalized;
+                }
+                else
+                {
+                    _armOutwardDirs[i] = Vector2.zero;
+                }
+            }
+        }
+
+        private void CreateShotgunCircleCrosshair()
+        {
+            GameObject circleGo = new GameObject("ShotgunCircleCrosshair", typeof(RectTransform), typeof(Image));
+            circleGo.transform.SetParent(transform, false);
+
+            _shotgunCircleRt = circleGo.GetComponent<RectTransform>();
+            _shotgunCircleRt.anchorMin = new Vector2(0.5f, 0.5f);
+            _shotgunCircleRt.anchorMax = new Vector2(0.5f, 0.5f);
+            _shotgunCircleRt.pivot = new Vector2(0.5f, 0.5f);
+            _shotgunCircleRt.anchoredPosition = Vector2.zero;
+            _shotgunCircleRt.sizeDelta = new Vector2(120f, 120f);
+
+            _circleSprite = CreateCircleSprite(128);
+            _shotgunCircleImage = circleGo.GetComponent<Image>();
+            _shotgunCircleImage.sprite = _circleSprite;
+            _shotgunCircleImage.color = defaultColor;
+            _shotgunCircleImage.raycastTarget = false;
+            _shotgunCircleImage.enabled = false;
+        }
+
+        private Sprite CreateCircleSprite(int size)
+        {
+            _circleTexture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+
+            Color32[] pixels = new Color32[size * size];
+            float center = (size - 1) * 0.5f;
+            float outerRadius = size * 0.47f;
+            float innerRadius = outerRadius - 3.2f;
+            float feather = 1.4f;
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = x - center;
+                    float dy = y - center;
+                    float dist = Mathf.Sqrt(dx * dx + dy * dy);
+
+                    float outerAlpha = Mathf.Clamp01((outerRadius - dist) / feather);
+                    float innerAlpha = Mathf.Clamp01((dist - innerRadius) / feather);
+                    byte alpha = (byte)Mathf.RoundToInt(Mathf.Min(outerAlpha, innerAlpha) * 255f);
+
+                    pixels[y * size + x] = new Color32(255, 255, 255, alpha);
+                }
+            }
+
+            _circleTexture.SetPixels32(pixels);
+            _circleTexture.Apply(false, false);
+
+            return Sprite.Create(_circleTexture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f);
         }
 
         public static void NotifyHit(bool isHeadshot, bool isKill)
@@ -86,11 +199,14 @@ namespace FPS.Systems.UI
 
             Color targetColor = defaultColor;
             float targetScale = 1.0f;
+            bool isMelee = false;
+            bool isShotgun = false;
 
             if (_mainCam != null && (_playerStats == null || !_playerStats.IsDead) && !UpgradeManager.IsUpgradeScreenOpen)
             {
                 WeaponSlotData activeSlot = _hotbar != null ? _hotbar.ActiveWeapon : null;
-                bool isMelee = activeSlot != null && activeSlot.slotType == HotbarSlotType.MeleeWeapon;
+                isMelee = activeSlot != null && activeSlot.slotType == HotbarSlotType.MeleeWeapon;
+                isShotgun = !isMelee && _weaponController != null && _weaponController.IsShotgunEquipped;
 
                 if (isMelee)
                 {
@@ -132,14 +248,56 @@ namespace FPS.Systems.UI
             _currentColor = Color.Lerp(_currentColor, targetColor, blend);
             _currentScale = Mathf.Lerp(_currentScale, targetScale, blend);
 
+            float targetSpreadDeg = (!isMelee && _weaponController != null)
+                ? _weaponController.CurrentDynamicSpreadDegrees
+                : 0f;
+            float spreadBlend = 1f - Mathf.Exp(-spreadSmoothSpeed * dt);
+            _currentSpreadDegrees = Mathf.Lerp(_currentSpreadDegrees, targetSpreadDeg, spreadBlend);
+
+            float coneRadiusPx = ComputeSpreadRadiusPixels(_currentSpreadDegrees);
+            float armSpreadOffset = isMelee ? 0f : Mathf.Clamp(coneRadiusPx - armBaseRadiusPx, 0f, maxArmOffsetPx);
+
             for (int i = 0; i < _lineImages.Length; i++)
             {
-                if (_lineImages[i] != null)
-                    _lineImages[i].color = _currentColor;
+                if (_lineImages[i] == null)
+                    continue;
+
+                _lineImages[i].enabled = !isShotgun;
+                _lineImages[i].color = _currentColor;
+
+                if (!isShotgun && _armRects != null && i < _armRects.Length && _armRects[i] != null && _armOutwardDirs[i] != Vector2.zero)
+                {
+                    _armRects[i].anchoredPosition = _armBasePositions[i] + _armOutwardDirs[i] * armSpreadOffset;
+                }
+            }
+
+            if (_shotgunCircleImage != null && _shotgunCircleRt != null)
+            {
+                _shotgunCircleImage.enabled = isShotgun;
+                _shotgunCircleImage.color = _currentColor;
+                if (isShotgun)
+                {
+                    float circleRadius = Mathf.Clamp(coneRadiusPx, minShotgunRadiusPx, maxShotgunRadiusPx);
+                    _shotgunCircleRt.sizeDelta = Vector2.one * (circleRadius * 2f);
+                }
             }
 
             if (_rootRt != null)
                 _rootRt.localScale = Vector3.one * _currentScale;
+        }
+
+        private float ComputeSpreadRadiusPixels(float spreadDegrees)
+        {
+            if (spreadDegrees <= 0.001f)
+                return 0f;
+
+            float fov = _mainCam != null ? Mathf.Max(10f, _mainCam.fieldOfView) : 60f;
+            float halfFovRad = fov * 0.5f * Mathf.Deg2Rad;
+            float canvasHalfHeight = 540f;
+            if (_rootCanvas != null && _rootCanvas.scaleFactor > 0.01f && _rootCanvas.pixelRect.height > 1f)
+                canvasHalfHeight = (_rootCanvas.pixelRect.height / _rootCanvas.scaleFactor) * 0.5f;
+
+            return (Mathf.Tan(spreadDegrees * Mathf.Deg2Rad) / Mathf.Tan(halfFovRad)) * canvasHalfHeight;
         }
 
         private bool CheckEnemyUnderCrosshair(float maxRange, out float hitDistance)

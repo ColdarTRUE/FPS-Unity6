@@ -208,7 +208,8 @@ public class WeaponController : MonoBehaviour
     public bool IsMeleeSwinging => _meleeSwingCoroutine != null;
     public float ReloadProgress { get; private set; }
     public int ReserveAmmo => ammoPool != null ? ammoPool.GetAmmo(currentAmmoType) : 0;
-    public float CurrentDynamicSpreadDegrees => ComputeCurrentSpreadAngle(applyMultishotCone: false);
+    public float CurrentDynamicSpreadDegrees => ComputeCurrentSpreadAngle(applyMultishotCone: isShotgunShellReload || pelletCount > 1);
+    public bool IsShotgunEquipped => isShotgunShellReload || currentAmmoType == AmmoType.Shotgun;
     public float EffectiveRecoilMultiplier => _gunsmithRecoilMult;
     public float EffectiveSpreadMultiplier => _gunsmithSpreadMult;
     public bool IsAimingFocus => !IsReloading
@@ -1728,7 +1729,10 @@ public class WeaponController : MonoBehaviour
     private float ComputeCurrentSpreadAngle(bool applyMultishotCone)
     {
         bool isRifle = currentAmmoType == AmmoType.Rifle;
-        float baseHipSpread = isRifle ? 1.20f : 0.95f;
+        bool isShotgun = isShotgunShellReload || currentAmmoType == AmmoType.Shotgun;
+        float baseHipSpread = isShotgun
+            ? (_activeGunsmithWeaponId == GunsmithWeaponId.SawedOff ? 7.2f : 4.2f)
+            : (isRifle ? 1.20f : 0.95f);
 
         // Kara do rozrzutu za poruszanie się, sprint oraz przebywanie w powietrzu
         float moveSpread = 0f;
