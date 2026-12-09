@@ -134,6 +134,8 @@ namespace FPS.Systems.UI
         private TMP_Text _subtitleSizeLabel;
         private Button _subtitleBgButton;
         private TMP_Text _subtitleBgLabel;
+        private Slider _announcerVolumeSlider;
+        private TMP_Text _announcerVolumeLabel;
         private Button _infinityMedkitHealButton;
         private TMP_Text _infinityMedkitHealLevelText;
         private TMP_Text _infinityMedkitHealStatusText;
@@ -289,6 +291,9 @@ namespace FPS.Systems.UI
             if (volumeSlider != null)
                 volumeSlider.SetValueWithoutNotify(PlayerProgression.MasterVolume);
             UpdateVolumeLabel(PlayerProgression.MasterVolume);
+            if (_announcerVolumeSlider != null)
+                _announcerVolumeSlider.SetValueWithoutNotify(PlayerProgression.AnnouncerVolume);
+            UpdateAnnouncerVolumeLabel(PlayerProgression.AnnouncerVolume);
             SetPanels(main: false, playMode: false, skillTree: false, gunsmith: false, options: true);
         }
 
@@ -350,6 +355,12 @@ namespace FPS.Systems.UI
         {
             if (volumeValueText != null)
                 volumeValueText.text = $"Głośność: {Mathf.RoundToInt(Mathf.Clamp01(value) * 100f)}%";
+        }
+
+        private void UpdateAnnouncerVolumeLabel(float value)
+        {
+            if (_announcerVolumeLabel != null)
+                _announcerVolumeLabel.text = $"Głośność komentatora: {Mathf.RoundToInt(Mathf.Clamp01(value) * 100f)}%";
         }
 
         private void RefreshSkillTreeUI()
@@ -884,37 +895,37 @@ namespace FPS.Systems.UI
 
             RectTransform optRt = optionsPanel.GetComponent<RectTransform>();
             if (optRt != null)
-                optRt.sizeDelta = new Vector2(680f, 760f);
+                optRt.sizeDelta = new Vector2(680f, 810f);
 
             Transform headerT = optionsPanel.transform.Find("HeaderText");
             if (headerT is RectTransform headerRt)
             {
-                headerRt.anchoredPosition = new Vector2(0f, 336f);
-                headerRt.sizeDelta = new Vector2(560f, 50f);
+                headerRt.anchoredPosition = new Vector2(0f, 360f);
+                headerRt.sizeDelta = new Vector2(560f, 46f);
             }
 
             if (volumeValueText != null && volumeValueText.transform is RectTransform volLblRt)
             {
-                volLblRt.anchoredPosition = new Vector2(0f, 274f);
-                volLblRt.sizeDelta = new Vector2(480f, 32f);
+                volLblRt.anchoredPosition = new Vector2(0f, 302f);
+                volLblRt.sizeDelta = new Vector2(480f, 28f);
             }
 
             if (volumeSlider != null && volumeSlider.transform is RectTransform sliderRt)
             {
-                sliderRt.anchoredPosition = new Vector2(0f, 234f);
-                sliderRt.sizeDelta = new Vector2(460f, 30f);
+                sliderRt.anchoredPosition = new Vector2(0f, 268f);
+                sliderRt.sizeDelta = new Vector2(460f, 28f);
             }
 
             if (authorText != null && authorText.transform is RectTransform authorRt)
             {
-                authorRt.anchoredPosition = new Vector2(0f, -132f);
-                authorRt.sizeDelta = new Vector2(480f, 32f);
+                authorRt.anchoredPosition = new Vector2(0f, -152f);
+                authorRt.sizeDelta = new Vector2(480f, 28f);
             }
 
             if (optionsBackButton != null && optionsBackButton.transform is RectTransform backRt)
             {
-                backRt.anchoredPosition = new Vector2(0f, -302f);
-                backRt.sizeDelta = new Vector2(260f, 52f);
+                backRt.anchoredPosition = new Vector2(0f, -324f);
+                backRt.sizeDelta = new Vector2(260f, 50f);
             }
         }
 
@@ -946,8 +957,8 @@ namespace FPS.Systems.UI
                 rt.anchorMin = new Vector2(0.5f, 0.5f);
                 rt.anchorMax = new Vector2(0.5f, 0.5f);
                 rt.pivot = new Vector2(0.5f, 0.5f);
-                rt.sizeDelta = new Vector2(434f, 48f);
-                rt.anchoredPosition = new Vector2(0f, -216f);
+                rt.sizeDelta = new Vector2(434f, 46f);
+                rt.anchoredPosition = new Vector2(0f, -232f);
 
                 Image img = btnObj.GetComponent<Image>();
                 img.color = new Color(0.68f, 0.14f, 0.14f, 0.96f);
@@ -984,8 +995,8 @@ namespace FPS.Systems.UI
                 srt.anchorMin = new Vector2(0.5f, 0.5f);
                 srt.anchorMax = new Vector2(0.5f, 0.5f);
                 srt.pivot = new Vector2(0.5f, 0.5f);
-                srt.sizeDelta = new Vector2(520f, 26f);
-                srt.anchoredPosition = new Vector2(0f, -170f);
+                srt.sizeDelta = new Vector2(520f, 24f);
+                srt.anchoredPosition = new Vector2(0f, -188f);
 
                 _resetStatusText = statusObj.GetComponent<TextMeshProUGUI>();
                 _resetStatusText.font = sharedFont;
@@ -995,15 +1006,55 @@ namespace FPS.Systems.UI
                 _resetStatusText.alignment = TextAlignmentOptions.Center;
                 _resetStatusText.raycastTarget = false;
 
-                // Sekcja NAPISY KOMENTATORA (pod suwakiem głośności, nad sekcją CHEATY)
+                // Suwak Głośność komentatora (sklonowany wizualnie ze standardowego suwaka głośności)
+                GameObject annLblObj = new GameObject("AnnouncerVolumeLabel", typeof(RectTransform), typeof(TextMeshProUGUI));
+                annLblObj.transform.SetParent(optionsPanel.transform, false);
+                RectTransform alRt = annLblObj.GetComponent<RectTransform>();
+                alRt.anchorMin = new Vector2(0.5f, 0.5f);
+                alRt.anchorMax = new Vector2(0.5f, 0.5f);
+                alRt.pivot = new Vector2(0.5f, 0.5f);
+                alRt.sizeDelta = new Vector2(480f, 28f);
+                alRt.anchoredPosition = new Vector2(0f, 224f);
+                _announcerVolumeLabel = annLblObj.GetComponent<TextMeshProUGUI>();
+                _announcerVolumeLabel.font = sharedFont;
+                _announcerVolumeLabel.fontSize = volumeValueText != null ? volumeValueText.fontSize : 20f;
+                _announcerVolumeLabel.color = Color.white;
+                _announcerVolumeLabel.alignment = TextAlignmentOptions.Center;
+                _announcerVolumeLabel.raycastTarget = false;
+
+                if (volumeSlider != null)
+                {
+                    GameObject clonedSlider = Instantiate(volumeSlider.gameObject, optionsPanel.transform);
+                    clonedSlider.name = "AnnouncerVolumeSlider";
+                    RectTransform asRt = clonedSlider.GetComponent<RectTransform>();
+                    asRt.anchorMin = new Vector2(0.5f, 0.5f);
+                    asRt.anchorMax = new Vector2(0.5f, 0.5f);
+                    asRt.pivot = new Vector2(0.5f, 0.5f);
+                    asRt.sizeDelta = new Vector2(460f, 28f);
+                    asRt.anchoredPosition = new Vector2(0f, 190f);
+
+                    _announcerVolumeSlider = clonedSlider.GetComponent<Slider>();
+                    _announcerVolumeSlider.onValueChanged.RemoveAllListeners();
+                    _announcerVolumeSlider.minValue = 0f;
+                    _announcerVolumeSlider.maxValue = 1f;
+                    _announcerVolumeSlider.SetValueWithoutNotify(PlayerProgression.AnnouncerVolume);
+                    _announcerVolumeSlider.onValueChanged.AddListener(val =>
+                    {
+                        PlayerProgression.AnnouncerVolume = val;
+                        UpdateAnnouncerVolumeLabel(val);
+                    });
+                }
+                UpdateAnnouncerVolumeLabel(PlayerProgression.AnnouncerVolume);
+
+                // Sekcja NAPISY KOMENTATORA (pod suwakiem głośności komentatora, nad sekcją CHEATY)
                 GameObject subHeader = new GameObject("SubtitlesHeader", typeof(RectTransform), typeof(TextMeshProUGUI));
                 subHeader.transform.SetParent(optionsPanel.transform, false);
                 RectTransform shRt = subHeader.GetComponent<RectTransform>();
                 shRt.anchorMin = new Vector2(0.5f, 0.5f);
                 shRt.anchorMax = new Vector2(0.5f, 0.5f);
                 shRt.pivot = new Vector2(0.5f, 0.5f);
-                shRt.sizeDelta = new Vector2(460f, 26f);
-                shRt.anchoredPosition = new Vector2(0f, 180f);
+                shRt.sizeDelta = new Vector2(460f, 24f);
+                shRt.anchoredPosition = new Vector2(0f, 140f);
                 TMP_Text shTxt = subHeader.GetComponent<TextMeshProUGUI>();
                 shTxt.font = sharedFont;
                 shTxt.text = "— NAPISY KOMENTATORA —";
@@ -1015,7 +1066,7 @@ namespace FPS.Systems.UI
 
                 _subtitlesToggleButton = CreateModalButton(
                     optionsPanel.transform, "SubtitlesToggleButton", "Napisy: WŁĄCZONE",
-                    new Vector2(-112f, 134f), new Vector2(210f, 42f),
+                    new Vector2(-112f, 96f), new Vector2(210f, 40f),
                     new Color(0.16f, 0.50f, 0.32f, 0.96f), sharedFont);
                 _subtitlesToggleLabel = _subtitlesToggleButton.GetComponentInChildren<TMP_Text>(true);
                 if (_subtitlesToggleLabel != null) _subtitlesToggleLabel.fontSize = 16.5f;
@@ -1028,7 +1079,7 @@ namespace FPS.Systems.UI
 
                 _subtitleBgButton = CreateModalButton(
                     optionsPanel.transform, "SubtitleBackgroundButton", "Tło: WŁĄCZONE",
-                    new Vector2(112f, 134f), new Vector2(210f, 42f),
+                    new Vector2(112f, 96f), new Vector2(210f, 40f),
                     new Color(0.18f, 0.40f, 0.56f, 0.96f), sharedFont);
                 _subtitleBgLabel = _subtitleBgButton.GetComponentInChildren<TMP_Text>(true);
                 if (_subtitleBgLabel != null) _subtitleBgLabel.fontSize = 16.5f;
@@ -1041,7 +1092,7 @@ namespace FPS.Systems.UI
 
                 _subtitleSizeButton = CreateModalButton(
                     optionsPanel.transform, "SubtitleSizeButton", "Rozmiar napisów: ŚREDNIE",
-                    new Vector2(0f, 82f), new Vector2(434f, 42f),
+                    new Vector2(0f, 46f), new Vector2(434f, 40f),
                     new Color(0.24f, 0.28f, 0.36f, 0.96f), sharedFont);
                 _subtitleSizeLabel = _subtitleSizeButton.GetComponentInChildren<TMP_Text>(true);
                 if (_subtitleSizeLabel != null) _subtitleSizeLabel.fontSize = 17f;
@@ -1059,8 +1110,8 @@ namespace FPS.Systems.UI
                 chRt.anchorMin = new Vector2(0.5f, 0.5f);
                 chRt.anchorMax = new Vector2(0.5f, 0.5f);
                 chRt.pivot = new Vector2(0.5f, 0.5f);
-                chRt.sizeDelta = new Vector2(460f, 26f);
-                chRt.anchoredPosition = new Vector2(0f, 26f);
+                chRt.sizeDelta = new Vector2(460f, 24f);
+                chRt.anchoredPosition = new Vector2(0f, -6f);
                 TMP_Text chTxt = cheatHeader.GetComponent<TextMeshProUGUI>();
                 chTxt.font = sharedFont;
                 chTxt.text = "— CHEATY —";
@@ -1072,7 +1123,7 @@ namespace FPS.Systems.UI
 
                 _cheatGodModeButton = CreateModalButton(
                     optionsPanel.transform, "CheatGodModeButton", "God Mode (skrót B): WYŁĄCZONY",
-                    new Vector2(0f, -22f), new Vector2(434f, 42f),
+                    new Vector2(0f, -50f), new Vector2(434f, 40f),
                     new Color(0.22f, 0.25f, 0.32f, 0.96f), sharedFont);
                 _cheatGodModeLabel = _cheatGodModeButton.GetComponentInChildren<TMP_Text>(true);
                 if (_cheatGodModeLabel != null) _cheatGodModeLabel.fontSize = 17f;
@@ -1085,7 +1136,7 @@ namespace FPS.Systems.UI
 
                 _cheatInfinityButton = CreateModalButton(
                     optionsPanel.transform, "CheatUnlockInfinityButton", "Odblokuj INFINITY: WYŁĄCZONE",
-                    new Vector2(0f, -74f), new Vector2(434f, 42f),
+                    new Vector2(0f, -100f), new Vector2(434f, 40f),
                     new Color(0.22f, 0.25f, 0.32f, 0.96f), sharedFont);
                 _cheatInfinityLabel = _cheatInfinityButton.GetComponentInChildren<TMP_Text>(true);
                 if (_cheatInfinityLabel != null) _cheatInfinityLabel.fontSize = 17f;

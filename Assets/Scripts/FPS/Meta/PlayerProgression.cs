@@ -48,6 +48,7 @@ namespace FPS.Systems
         private const string CheatGodModeKey = "FPS_Cheat_GodMode";
         private const string CheatUnlockInfinityKey = "FPS_Cheat_UnlockInfinity";
         private const string MasterVolumeKey = "FPS_MasterVolume";
+        private const string AnnouncerVolumeKey = "FPS_AnnouncerVolume";
         private const string SubtitlesEnabledKey = "FPS_SubtitlesEnabled";
         private const string SubtitleSizePresetKey = "FPS_SubtitleSizePreset";
         private const string SubtitleBackgroundEnabledKey = "FPS_SubtitleBackgroundEnabled";
@@ -66,6 +67,21 @@ namespace FPS.Systems
         public static event Action OnProgressionChanged;
         public static event Action OnCheatsChanged;
         public static event Action OnSubtitleSettingsChanged;
+        public static event Action OnAnnouncerVolumeChanged;
+
+        /// <summary>Mnożnik głośności komentatora (0..1, domyślnie 1.0 = 100%) względem MasterVolume.</summary>
+        public static float AnnouncerVolume
+        {
+            get => Mathf.Clamp01(PlayerPrefs.GetFloat(AnnouncerVolumeKey, 1f));
+            set
+            {
+                float clamped = Mathf.Clamp01(value);
+                if (Mathf.Approximately(AnnouncerVolume, clamped)) return;
+                PlayerPrefs.SetFloat(AnnouncerVolumeKey, clamped);
+                PlayerPrefs.Save();
+                OnAnnouncerVolumeChanged?.Invoke();
+            }
+        }
 
         public static bool SubtitlesEnabled
         {

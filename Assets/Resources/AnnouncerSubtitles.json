@@ -1,0 +1,53 @@
+{
+  "entries": [
+    {
+      "clipName": "another_wave",
+      "filePath": "Assets/Sounds/another_wave.mp3",
+      "detectedText": "Another wave incoming, don't blink folks, the carnage is on.",
+      "subtitleText": "Another wave incoming! Don't blink, folks, the carnage is on!",
+      "locked": true
+    },
+    {
+      "clipName": "komentator",
+      "filePath": "Assets/Sounds/komentator.mp3",
+      "detectedText": "Ladies and gentlemen, let's kick off round one. Let's see how long this contestant lasts.",
+      "subtitleText": "Ladies and gentlemen, let's kick off ROUND ONE! Let's see how long this contestant lasts!",
+      "locked": true
+    },
+    {
+      "clipName": "low_hp",
+      "filePath": "Assets/Sounds/low_hp.mp3",
+      "detectedText": "Taking heavy hits, our contender is bleeding out. Don't drop now!",
+      "subtitleText": "Taking heavy hits! Our contender is bleeding out — don't drop now!",
+      "locked": true
+    },
+    {
+      "clipName": "opening_chest",
+      "filePath": "Assets/Sounds/opening_chest.mp3",
+      "detectedText": "Cracking open a supply crate, let's see what toys the arena gods dropped.",
+      "subtitleText": "Cracking open a supply crate! Let's see what toys the arena gods dropped!",
+      "locked": true
+    },
+    {
+      "clipName": "setting trap",
+      "filePath": "Assets/Sounds/setting trap.mp3",
+      "detectedText": "Planting a nasty little trap on the floor? Oh, I like your style.",
+      "subtitleText": "Planting a nasty little trap on the floor? Oh, I like your style!",
+      "locked": true
+    },
+    {
+      "clipName": "spectacular",
+      "filePath": "Assets/Sounds/spectacular.mp3",
+      "detectedText": "Spectacular!",
+      "subtitleText": "Spectacular!",
+      "locked": true
+    },
+    {
+      "clipName": "unbevielieble",
+      "filePath": "Assets/Sounds/unbevielieble.mp3",
+      "detectedText": "Unbelievable!",
+      "subtitleText": "Unbelievable!",
+      "locked": true
+    }
+  ]
+}

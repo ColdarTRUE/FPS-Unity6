@@ -60,8 +60,26 @@ namespace FPS.Systems.Audio
             public string subtitleText;
         }
 
+        [Serializable]
+        private class SubtitleJsonEntry
+        {
+            public string clipName;
+            public string filePath;
+            public string detectedText;
+            public string subtitleText;
+            public bool locked;
+        }
+
+        [Serializable]
+        private class SubtitleJsonDatabase
+        {
+            public List<SubtitleJsonEntry> entries = new List<SubtitleJsonEntry>();
+        }
+
         [Header("Napisy (opcjonalne nadpisania per AudioClip)")]
         public List<ClipSubtitleOverride> subtitleOverrides = new List<ClipSubtitleOverride>();
+
+        private Dictionary<string, string> _jsonSubtitles;
 
         [Header("Intro na starcie sceny")]
         [Tooltip("Główny klip powitalny komentatora (np. Assets/Sounds/komentator.mp3).")]
@@ -141,7 +159,44 @@ namespace FPS.Systems.Audio
             Instance = this;
             EnsureFilterChain();
             EnsureDefaultCategories();
+            LoadSubtitlesFromResources();
             ApplySettings();
+        }
+
+        private void OnEnable()
+        {
+            PlayerProgression.OnAnnouncerVolumeChanged += ApplySettings;
+        }
+
+        private void OnDisable()
+        {
+            PlayerProgression.OnAnnouncerVolumeChanged -= ApplySettings;
+        }
+
+        public void LoadSubtitlesFromResources()
+        {
+            _jsonSubtitles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            TextAsset jsonAsset = Resources.Load<TextAsset>("AnnouncerSubtitles");
+            if (jsonAsset == null || string.IsNullOrWhiteSpace(jsonAsset.text))
+                return;
+
+            try
+            {
+                SubtitleJsonDatabase db = JsonUtility.FromJson<SubtitleJsonDatabase>(jsonAsset.text);
+                if (db != null && db.entries != null)
+                {
+                    for (int i = 0; i < db.entries.Count; i++)
+                    {
+                        SubtitleJsonEntry e = db.entries[i];
+                        if (e != null && !string.IsNullOrWhiteSpace(e.clipName) && !string.IsNullOrWhiteSpace(e.subtitleText))
+                            _jsonSubtitles[e.clipName.Trim()] = e.subtitleText.Trim();
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[ArenaAnnouncer] Nie udało się wczytać Resources/AnnouncerSubtitles.json: " + ex.Message);
+            }
         }
 
         private void OnDestroy()
@@ -273,7 +328,8 @@ namespace FPS.Systems.Audio
             _source.ignoreListenerVolume = false;
             _source.priority = 32;
             _source.pitch = Mathf.Clamp(pitch, 0.85f, 1.35f);
-            _source.volume = Mathf.Clamp(baseVolume, 0f, 1.5f);
+            float announcerMult = Application.isPlaying ? PlayerProgression.AnnouncerVolume : 1f;
+            _source.volume = Mathf.Clamp(baseVolume, 0f, 1.5f) * announcerMult;
 
             float mega = Mathf.Clamp01(megaphoneStrength);
             float rev = Mathf.Clamp01(reverbStrength);
@@ -434,6 +490,12 @@ namespace FPS.Systems.Audio
                 }
             }
 
+            if (_jsonSubtitles == null)
+                LoadSubtitlesFromResources();
+
+            if (_jsonSubtitles != null && _jsonSubtitles.TryGetValue(clip.name.Trim(), out string jsonSubtitle) && !string.IsNullOrWhiteSpace(jsonSubtitle))
+                return jsonSubtitle;
+
             string key = clip.name.Trim().ToLowerInvariant();
             if (key.Contains("spectacular"))
                 return "Spectacular!";
@@ -446,9 +508,9 @@ namespace FPS.Systems.Audio
             if (key.Contains("another_wave") || key.Contains("wave_03"))
                 return "Another wave incoming! Don't blink, folks, the carnage is on!";
             if (key.Contains("komentator") || key.Contains("round_one") || key.Contains("wave_01"))
-                return "Ladies and gentlemen — ROUND ONE! Let's see how long this contestant lasts!";
+                return "Ladies and gentlemen, let's kick off ROUND ONE! Let's see how long this contestant lasts!";
             if (key.Contains("setting trap") || key.Contains("trap"))
-                return "Watch your step! A floor trap is armed and ready!";
+                return "Planting a nasty little trap on the floor? Oh, I like your style!";
 
             return string.Empty;
         }
