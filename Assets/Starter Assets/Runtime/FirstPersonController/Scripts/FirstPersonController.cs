@@ -129,9 +129,55 @@ namespace StarterAssets
 
 		private void GroundedCheck()
 		{
-			// set sphere position, with offset
-			Vector3 spherePosition = new Vector3(transform.position.x, transform.position.y - GroundedOffset, transform.position.z);
-			Grounded = Physics.CheckSphere(spherePosition, GroundedRadius, GroundLayers, QueryTriggerInteraction.Ignore);
+			// Podczas wznoszenia w locie nigdy nie uznajemy gracza za uziemionego (blokada wielokrotnego skoku przy ścianie)
+			if (_verticalVelocity > 0.5f)
+			{
+				Grounded = false;
+				return;
+			}
+
+			// 1. Precyzyjny SphereCast w dół (mniejszy promień niż kapsuła + odrzucenie overlapów distance <= 0 przy ścianie!)
+			float castRadius = _controller != null ? Mathf.Min(GroundedRadius, _controller.radius * 0.72f) : GroundedRadius * 0.75f;
+			Vector3 castOrigin = transform.position + Vector3.up * (castRadius + 0.14f);
+			float castDistance = 0.22f + Mathf.Max(0f, GroundedOffset);
+
+			bool foundValidFloor = false;
+			RaycastHit[] hits = Physics.SphereCastAll(castOrigin, castRadius, Vector3.down, castDistance, GroundLayers, QueryTriggerInteraction.Ignore);
+			for (int i = 0; i < hits.Length; i++)
+			{
+				if (hits[i].distance <= 0.0001f)
+					continue; // Ignoruj overlap z boczną ścianą (Unity zwraca wtedy fałszywe normal = Vector3.up!)
+
+				Collider col = hits[i].collider;
+				if (col == null || col.transform.IsChildOf(transform) || col.transform == transform)
+					continue;
+
+				if (hits[i].normal.y >= 0.65f)
+				{
+					foundValidFloor = true;
+					break;
+				}
+			}
+
+			// 2. Fallback: centralny Raycast prosto w dół pod stopy (dla idealnie płaskiego podłoża / schodów)
+			if (!foundValidFloor)
+			{
+				Vector3 rayOrigin = transform.position + Vector3.up * 0.12f;
+				RaycastHit[] rayHits = Physics.RaycastAll(rayOrigin, Vector3.down, 0.22f + Mathf.Max(0f, GroundedOffset), GroundLayers, QueryTriggerInteraction.Ignore);
+				for (int i = 0; i < rayHits.Length; i++)
+				{
+					Collider col = rayHits[i].collider;
+					if (col == null || col.transform.IsChildOf(transform) || col.transform == transform)
+						continue;
+					if (rayHits[i].normal.y >= 0.65f)
+					{
+						foundValidFloor = true;
+						break;
+					}
+				}
+			}
+
+			Grounded = foundValidFloor;
 		}
 
 		public void AddCameraRecoil(float pitchUpDegrees, float yawDegrees, float maxPitchClimb = 12f, float recoverySpeed = 9f)
@@ -258,6 +304,9 @@ namespace StarterAssets
 				{
 					// the square root of H * -2 * G = how much velocity needed to reach desired height
 					_verticalVelocity = Mathf.Sqrt(JumpHeight * -2f * Gravity);
+					_input.jump = false;
+					_jumpTimeoutDelta = Mathf.Max(JumpTimeout, 0.18f);
+					Grounded = false;
 				}
 
 				// jump timeout

@@ -299,23 +299,43 @@ public class ZombieEnemy : MonoBehaviour
             _armorVestVisual.transform.localScale = new Vector3(0.56f, 0.54f, 0.36f);
         }
 
-        // Prawdziwy wieloelementowy model 3D hełmu taktycznego FAST/PASGT (zero kul / primitive'ów)
+        // Prawdziwy wieloelementowy model 3D hełmu taktycznego FAST/PASGT dopasowany dokładnie do bounds głowy zombie
         _armorHelmetVisual = new GameObject("Mod_ArmorHelmet", typeof(MeshFilter), typeof(MeshRenderer));
         _armorHelmetVisual.GetComponent<MeshFilter>().sharedMesh = FPS.Systems.Enemies.ZombieTacticalHelmetMesh.GetHelmetMesh();
         _armorHelmetVisual.GetComponent<MeshRenderer>().sharedMaterial = helmetMat;
         if (headT != null)
         {
             _armorHelmetVisual.transform.SetParent(headT, false);
-            _armorHelmetVisual.transform.localPosition = new Vector3(0f, 0.06f, -0.01f);
-            _armorHelmetVisual.transform.localRotation = Quaternion.identity;
-            _armorHelmetVisual.transform.localScale = Vector3.one * 0.96f;
+            MeshFilter headMf = headT.GetComponent<MeshFilter>();
+            if (headMf != null && headMf.sharedMesh != null)
+            {
+                Bounds hb = headMf.sharedMesh.bounds;
+                // Osadzamy na górnej połowie czaszki, z odkrytą twarzą/oczami i dopasowaniem dla Normal, Runner, Tank i Shield
+                _armorHelmetVisual.transform.localPosition = new Vector3(
+                    hb.center.x,
+                    hb.center.y + hb.extents.y * 0.18f,
+                    hb.center.z
+                );
+                _armorHelmetVisual.transform.localRotation = Quaternion.identity;
+                _armorHelmetVisual.transform.localScale = new Vector3(
+                    (hb.extents.x * 1.18f) / 0.255f,
+                    (hb.extents.y * 0.92f) / 0.235f,
+                    (hb.extents.z * 1.18f) / 0.275f
+                );
+            }
+            else
+            {
+                _armorHelmetVisual.transform.localPosition = new Vector3(0f, 0.18f, 0.03f);
+                _armorHelmetVisual.transform.localRotation = Quaternion.identity;
+                _armorHelmetVisual.transform.localScale = new Vector3(0.65f, 0.70f, 0.65f);
+            }
         }
         else
         {
             _armorHelmetVisual.transform.SetParent(transform, false);
-            _armorHelmetVisual.transform.localPosition = new Vector3(0f, 1.66f, -0.01f);
+            _armorHelmetVisual.transform.localPosition = new Vector3(0f, 1.68f, 0.10f);
             _armorHelmetVisual.transform.localRotation = Quaternion.identity;
-            _armorHelmetVisual.transform.localScale = Vector3.one * 0.96f;
+            _armorHelmetVisual.transform.localScale = new Vector3(0.65f, 0.70f, 0.65f);
         }
     }
 
@@ -329,13 +349,13 @@ public class ZombieEnemy : MonoBehaviour
         {
             _helmetDurability -= 18f;
             if (_helmetDurability <= 0f)
-                KnockOffHelmet(-hitNormal);
+                DestroyHelmetWithVfx(-hitNormal, showPopup: true);
         }
     }
 
-    public void KnockOffHelmet(Vector3 hitDirection)
+    public void DestroyHelmetWithVfx(Vector3 hitDirection, bool showPopup)
     {
-        if (!_hasHelmet)
+        if (!_hasHelmet && _armorHelmetVisual == null)
             return;
 
         _hasHelmet = false;
@@ -343,24 +363,26 @@ public class ZombieEnemy : MonoBehaviour
 
         if (_armorHelmetVisual != null)
         {
-            GameObject detached = _armorHelmetVisual;
-            _armorHelmetVisual = null;
-            detached.transform.SetParent(null, true);
-            BoxCollider bc = detached.AddComponent<BoxCollider>();
-            bc.size = new Vector3(0.42f, 0.24f, 0.46f);
-            Rigidbody rb = detached.AddComponent<Rigidbody>();
-            rb.mass = 1.1f;
-            Vector3 launch = (hitDirection.sqrMagnitude > 0.01f ? hitDirection.normalized : transform.forward) * 3.2f + Vector3.up * 3.8f;
-            rb.AddForce(launch, ForceMode.VelocityChange);
-            rb.AddTorque(new Vector3(14f, 10f, -12f), ForceMode.VelocityChange);
-            Destroy(detached, 3.5f);
+            Vector3 fxPos = _armorHelmetVisual.transform.position;
+            Vector3 fxNormal = hitDirection.sqrMagnitude > 0.01f ? -hitDirection.normalized : Vector3.up;
 
-            FPS.Systems.UI.DamageNumberPopup.SpawnLabel(
-                detached.transform.position + Vector3.up * 0.25f,
-                "HEŁM STRĄCONY!",
-                new Color(0.45f, 0.90f, 1.0f, 1f),
-                1.15f
-            );
+            // Hełm ulega natychmiastowemu zniszczeniu z VFX rozpadnięcia/iskier (bez spadania jako luźny obiekt na ziemię)
+            Destroy(_armorHelmetVisual);
+            _armorHelmetVisual = null;
+
+            FPS.Systems.Enemies.ZombieShieldBlock.SpawnMetallicSparks(fxPos, fxNormal, new Color(0.55f, 0.88f, 1.0f, 1f));
+            FPS.Systems.Enemies.ZombieShieldBlock.SpawnMetallicSparks(fxPos, Vector3.up, new Color(0.95f, 0.80f, 0.35f, 1f));
+            FPS.Systems.Enemies.ZombieShieldBlock.PlayMetallicRicochet(fxPos, 0.75f);
+
+            if (showPopup)
+            {
+                FPS.Systems.UI.DamageNumberPopup.SpawnLabel(
+                    fxPos + Vector3.up * 0.25f,
+                    "HEŁM ZNISZCZONY!",
+                    new Color(0.45f, 0.90f, 1.0f, 1f),
+                    1.15f
+                );
+            }
         }
     }
 
@@ -523,7 +545,7 @@ public class ZombieEnemy : MonoBehaviour
             if (_currentArmor <= 0f)
             {
                 if (_armorVestVisual != null) _armorVestVisual.SetActive(false);
-                if (_hasHelmet) KnockOffHelmet(hitDirection);
+                if (_hasHelmet) DestroyHelmetWithVfx(hitDirection, showPopup: true);
             }
         }
 
@@ -884,6 +906,10 @@ public class ZombieEnemy : MonoBehaviour
         // Natychmiastowe wyrejestrowanie martwego zombie z licznika fali (zanim odpalimy dropy i ragdoll)
         if (_waveManager != null)
             _waveManager.NotifyZombieDied();
+
+        // Zniszczenie hełmu przy śmierci zombie (bez spadania na ziemię jako luźny obiekt)
+        if (_armorHelmetVisual != null)
+            DestroyHelmetWithVfx(_lastHitDirection, showPopup: false);
 
         if (_hasHealingDeathNova)
             TriggerHealingDeathNova();

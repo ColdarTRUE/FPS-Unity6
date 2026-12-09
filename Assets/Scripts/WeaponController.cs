@@ -1630,10 +1630,13 @@ public class WeaponController : MonoBehaviour
                         zombie.OnArmorOrHelmetHit(hit.point, hit.normal, isHelmet: true);
                     }
 
+                    // Headshoty wymagają odblokowania w Drzewku Umiejętności (0/5 = 1.00x, 1/5 = 1.10x .. 5/5 = 1.50x)
+                    bool headshotActive = isHeadshot && FPS.Systems.PlayerProgression.IsHeadshotUnlocked;
+                    float effectiveHeadshotMult = headshotActive ? FPS.Systems.PlayerProgression.GetHeadshotMultiplier() : 1.0f;
                     float baseShotDamage = damage * pelletDamageMultiplier;
-                    float finalDamage = isHeadshot ? baseShotDamage * headshotMultiplier : baseShotDamage;
-                    bool killed = zombie.TakeDamage(finalDamage, hit.point, direction, isHeadshot, isMelee: false);
-                    HitmarkerUI.ShowHit(isHeadshot, killed);
+                    float finalDamage = baseShotDamage * effectiveHeadshotMult;
+                    bool killed = zombie.TakeDamage(finalDamage, hit.point, direction, headshotActive, isMelee: false);
+                    HitmarkerUI.ShowHit(headshotActive, killed);
 
                     if (helmetBlocked)
                     {
@@ -1644,7 +1647,7 @@ public class WeaponController : MonoBehaviour
                             1.05f
                         );
                     }
-                    else if (isHeadshot)
+                    else if (headshotActive)
                     {
                         DamageNumberPopup.SpawnLabel(
                             hit.point + Vector3.up * 0.3f,

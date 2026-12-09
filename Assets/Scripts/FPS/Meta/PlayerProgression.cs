@@ -39,6 +39,7 @@ namespace FPS.Systems
         private const string RifleDamageSkillLevelKey = "FPS_Skill_RifleDamage";
         private const string RifleRecoilSkillLevelKey = "FPS_Skill_RifleRecoil";
         private const string RifleMagReloadSkillLevelKey = "FPS_Skill_RifleMagReload";
+        private const string HeadshotMasteryLevelKey = "FPS_Skill_HeadshotMastery";
         private const string InfinityMeleeRangeKey = "FPS_Infinity_MeleeRange";
         private const string InfinityMeleeDamageKey = "FPS_Infinity_MeleeDamage";
         private const string InfinityMedkitHealKey = "FPS_Infinity_MedkitHeal";
@@ -61,6 +62,7 @@ namespace FPS.Systems
         public const int MaxVampirismLevel = 5;        // +0.6 HP na poziom (maks. 3.0 HP przy 5/5)
         public const int MaxSkillSlowLevel = 5;        // +5% spowolnienia na poziom (maks. 25% przy 5/5)
         public const int MaxSectorTierLevel = 5;       // Standardowy limit 5 poziomów dla nowych węzłów w 4 sektorach
+        public const int MaxHeadshotMasteryLevel = 5;  // 0/5 = brak bonusu (1.0x), 1/5 = 1.10x .. 5/5 = 1.50x
         public const int MaxMedkitCapacityDropLevel = 4; // +1 maks. pojemności i +20% szansy na dodatkową apteczkę ze skrzynki
         public const int InfinityUnlockLevel = 20;     // Odblokowanie zakładki Infinity po 20. poziomie
 
@@ -211,6 +213,32 @@ namespace FPS.Systems
         public static int MeleeSpeedSkillLevel => Mathf.Clamp(PlayerPrefs.GetInt(MeleeSpeedSkillLevelKey, 0), 0, MaxSectorTierLevel);
         public static int FirearmDamageSkillLevel => Mathf.Clamp(PlayerPrefs.GetInt(FirearmDamageSkillLevelKey, 0), 0, MaxSectorTierLevel);
         public static int FirearmRecoilSkillLevel => Mathf.Clamp(PlayerPrefs.GetInt(FirearmRecoilSkillLevelKey, 0), 0, MaxSectorTierLevel);
+        public static int HeadshotMasteryLevel => Mathf.Clamp(PlayerPrefs.GetInt(HeadshotMasteryLevelKey, 0), 0, MaxHeadshotMasteryLevel);
+        public static bool IsHeadshotUnlocked => HeadshotMasteryLevel > 0;
+
+        /// <summary>
+        /// Mnożnik obrażeń za trafienie w głowę:
+        /// 0/5 = 1.00x (brak bonusu przed odblokowaniem), 1/5 = 1.10x, 2/5 = 1.20x, 3/5 = 1.30x, 4/5 = 1.40x, 5/5 = 1.50x.
+        /// </summary>
+        public static float GetHeadshotMultiplier()
+        {
+            int lvl = HeadshotMasteryLevel;
+            if (lvl <= 0) return 1.00f;
+            return 1.00f + lvl * 0.10f;
+        }
+
+        public static bool TryUpgradeHeadshotMastery(int cost = 1)
+        {
+            int current = HeadshotMasteryLevel;
+            if (current >= MaxHeadshotMasteryLevel || cost < 0 || SkillPoints < cost)
+                return false;
+
+            PlayerPrefs.SetInt(SkillPointsKey, Mathf.Max(0, SkillPoints - cost));
+            PlayerPrefs.SetInt(HeadshotMasteryLevelKey, current + 1);
+            PlayerPrefs.Save();
+            OnProgressionChanged?.Invoke();
+            return true;
+        }
         public static int FirearmReloadSkillLevel => Mathf.Clamp(PlayerPrefs.GetInt(FirearmReloadSkillLevelKey, 0), 0, MaxSectorTierLevel);
         public static int FirearmMagSkillLevel => Mathf.Clamp(PlayerPrefs.GetInt(FirearmMagSkillLevelKey, 0), 0, MaxSectorTierLevel);
         public static int PistolDamageSkillLevel => Mathf.Clamp(PlayerPrefs.GetInt(PistolDamageSkillLevelKey, 0), 0, MaxSectorTierLevel);
@@ -521,6 +549,7 @@ namespace FPS.Systems
                 RifleDamageSkillLevelKey,
                 RifleRecoilSkillLevelKey,
                 RifleMagReloadSkillLevelKey,
+                HeadshotMasteryLevelKey,
                 InfinityMeleeRangeKey,
                 InfinityMeleeDamageKey,
                 InfinityMedkitHealKey,

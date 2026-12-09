@@ -112,6 +112,9 @@ namespace FPS.Systems.Audio
         public float queuedEventTTLSeconds = 8f;
         [Tooltip("Minimalny priorytet kategorii uprawniający do wejścia do kolejki (niższe reakcje są pomijane gdy kanał jest zajęty).")]
         public int queueMinPriority = 80;
+        [Range(3f, 25f)]
+        [Tooltip("Okno na starcie rundy, w którym odgrywana jest wyłącznie JEDNA kwestia startowa (bez sklejania z Tank/Kamikaze).")]
+        public float roundStartSingleLineWindowSeconds = 12f;
         [Range(0.05f, 0.6f)]
         [Tooltip("Próg niskiego HP (0.30 = 30% max HP), poniżej którego komentator reaguje.")]
         public float lowHealthThreshold = 0.30f;
@@ -171,6 +174,7 @@ namespace FPS.Systems.Audio
         private bool _hasPlayedIntro;
         private int _currentPlayingPriority = -1;
         private float _lastPlaybackEndTime = -999f;
+        private float _roundStartLockUntil = -999f;
         private readonly Queue<float> _recentKillTimes = new Queue<float>();
         private readonly Queue<QueuedAnnouncerEvent> _pendingImportantQueue = new Queue<QueuedAnnouncerEvent>();
 
@@ -612,7 +616,10 @@ namespace FPS.Systems.Audio
         {
             if (Instance == null) return;
             Instance.ResetWaveFlags();
-            // W rundzie 1 gra intro (komentator.mp3), od rundy 2+ gra "another_wave.mp3"
+            // Czyścimy zaległe zapowiedzi i otwieramy okno pojedynczej kwestii na start rundy
+            Instance._pendingImportantQueue.Clear();
+            Instance._roundStartLockUntil = Time.unscaledTime + Instance.roundStartSingleLineWindowSeconds;
+            // W rundzie 1 gra intro (start_round_1/2), od rundy 2+ gra dokładnie jedna kwestia WaveStart
             if (roundNumber >= 2)
                 Instance.TryPlayEvent(AnnouncerEventType.WaveStart);
         }
@@ -644,12 +651,14 @@ namespace FPS.Systems.Audio
         public static void NotifyTankSpawned()
         {
             if (Instance == null) return;
+            if (Time.unscaledTime < Instance._roundStartLockUntil) return;
             Instance.TryPlayEvent(AnnouncerEventType.TankSpawned);
         }
 
         public static void NotifyExploderSpawned()
         {
             if (Instance == null) return;
+            if (Time.unscaledTime < Instance._roundStartLockUntil) return;
             Instance.TryPlayEvent(AnnouncerEventType.ExploderSpawned);
         }
 

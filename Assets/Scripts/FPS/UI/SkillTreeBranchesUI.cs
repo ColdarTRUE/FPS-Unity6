@@ -373,6 +373,23 @@ namespace FPS.Systems.UI
                             tryUpgrade = () => PlayerProgression.TryUpgradeRifleMagReloadSkill(1)
                         }
                     }
+                },
+                new SkillBranchDef
+                {
+                    branchName = "PRECYZJA / HEADSHOTY",
+                    nodes =
+                    {
+                        new SkillNodeDef
+                        {
+                            id = "headshot_mastery", title = "Headshoty (Trafienia w głowę)",
+                            description = "Odblokowuje bonus obrażeń za trafienie w głowę: 1/5 = 1.10x, 2/5 = 1.20x, 3/5 = 1.30x, 4/5 = 1.40x, 5/5 = 1.50x.",
+                            getLevel = () => PlayerProgression.HeadshotMasteryLevel, maxLevel = PlayerProgression.MaxHeadshotMasteryLevel,
+                            getBonusText = () => PlayerProgression.IsHeadshotUnlocked
+                                ? $"Mnożnik: {PlayerProgression.GetHeadshotMultiplier():0.00}x"
+                                : "Zablokowane (1.00x)",
+                            tryUpgrade = () => PlayerProgression.TryUpgradeHeadshotMastery(1)
+                        }
+                    }
                 }
             };
         }
