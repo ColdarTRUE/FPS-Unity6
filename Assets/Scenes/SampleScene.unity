@@ -2216,12 +2216,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FPS.Systems.Waves.RoundModifierManager
   minRoundForModifiers: 5
   twoModifiersMinRound: 8
-  armorPoolRatio: 0.45
-  armorAbsorption: 0.65
-  healingNovaRadius: 6.5
-  healingNovaPercent: 0.35
-  adrenalineSpeedMultiplier: 1.22
-  savageClawsDamageMultiplier: 1.25
+  armorPoolRatio: 0.35
+  armorAbsorption: 0.55
+  healingNovaRadius: 5
+  healingNovaPercent: 0.22
+  healingNovaMaxTargets: 4
+  adrenalineSpeedMultiplier: 1.18
+  savageClawsDamageMultiplier: 1.2
 --- !u!1 &332203349
 GameObject:
   m_ObjectHideFlags: 0
@@ -5649,8 +5650,8 @@ MonoBehaviour:
   centerHoldDuration: 2.5
   dockTransitionDuration: 0.65
   dockedUnderRadarTopLeft: {x: 20, y: -316}
-  dockedVerticalSpacing: 58
-  dockedScale: 0.56
+  dockedIconSize: 54
+  dockedIconSpacing: 10
 --- !u!1 &865140701
 GameObject:
   m_ObjectHideFlags: 0
@@ -14490,6 +14491,9 @@ MonoBehaviour:
   damage: 25
   fireRate: 4
   pelletCount: 1
+  multishotFanSpreadAngle: 2.6
+  multishotTwoPelletDamageScale: 0.82
+  multishotThreePelletDamageScale: 0.74
   spreadAngle: 4.5
   piercingCount: 0
   lifesteal: 0

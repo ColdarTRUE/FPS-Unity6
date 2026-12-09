@@ -8,9 +8,9 @@ namespace FPS.Systems.UI
 {
     /// <summary>
     /// Wyświetla aktywne modyfikatory rundy:
-    /// 1) Przez 2.5s na środku ekranu w pełnym rozmiarze (ikona/odznaka + nazwa + opis),
-    /// 2) Następnie płynnie przesuwa i zmniejsza baner(y) bezpośrednio pod radar w lewym górnym rogu,
-    ///    gdzie pozostają widoczne do końca rundy (obsługa wielu modyfikatorów naraz).
+    /// 1) Przez 2.5s na środku ekranu jako pełna karta (wyraźna ikona graficzna + nazwa + opis),
+    /// 2) Po 2.5s płynnie przenosi i zwija kartę bezpośrednio pod radar w lewym górnym rogu,
+    ///    całkowicie ukrywając tekst i pozostawiając wyłącznie samą czytelną ikonę w kolorowej ramce.
     /// </summary>
     public class RoundModifierUI : MonoBehaviour
     {
@@ -18,15 +18,20 @@ namespace FPS.Systems.UI
         [SerializeField] private float centerHoldDuration = 2.5f;
         [SerializeField] private float dockTransitionDuration = 0.65f;
         [SerializeField] private Vector2 dockedUnderRadarTopLeft = new Vector2(20f, -316f);
-        [SerializeField] private float dockedVerticalSpacing = 58f;
-        [SerializeField] private float dockedScale = 0.56f;
+        [SerializeField] private float dockedIconSize = 54f;
+        [SerializeField] private float dockedIconSpacing = 10f;
+
+        private static readonly Vector2 FullCardSize = new Vector2(460f, 92f);
 
         private class BannerSlot
         {
             public GameObject root;
             public RectTransform rt;
             public CanvasGroup cg;
-            public TMP_Text descText;
+            public GameObject textGroupObj;
+            public CanvasGroup textCg;
+            public RectTransform iconBoxRt;
+            public GameObject accentBarObj;
             public Vector2 centerTargetPos;
             public Vector2 dockedTargetPos;
             public float elapsed;
@@ -35,6 +40,7 @@ namespace FPS.Systems.UI
 
         private RectTransform _layerRoot;
         private readonly List<BannerSlot> _slots = new List<BannerSlot>();
+        private readonly Dictionary<RoundModifierType, Sprite> _iconSprites = new Dictionary<RoundModifierType, Sprite>();
 
         public int ActiveBannerCount => _slots.Count;
         public bool AllBannersDocked
@@ -44,6 +50,20 @@ namespace FPS.Systems.UI
                 if (_slots.Count == 0) return false;
                 for (int i = 0; i < _slots.Count; i++)
                     if (!_slots[i].isDocked) return false;
+                return true;
+            }
+        }
+
+        public bool AreDockedTextsHidden
+        {
+            get
+            {
+                if (_slots.Count == 0) return false;
+                for (int i = 0; i < _slots.Count; i++)
+                {
+                    if (_slots[i].textGroupObj != null && _slots[i].textGroupObj.activeSelf)
+                        return false;
+                }
                 return true;
             }
         }
@@ -65,6 +85,19 @@ namespace FPS.Systems.UI
             RoundModifierManager.OnModifiersCleared -= HandleModifiersCleared;
         }
 
+        private void OnDestroy()
+        {
+            foreach (var kv in _iconSprites)
+            {
+                if (kv.Value != null)
+                {
+                    if (kv.Value.texture != null) Destroy(kv.Value.texture);
+                    Destroy(kv.Value);
+                }
+            }
+            _iconSprites.Clear();
+        }
+
         private void Update()
         {
             if (_layerRoot == null)
@@ -83,23 +116,31 @@ namespace FPS.Systems.UI
                 BannerSlot slot = _slots[i];
                 slot.elapsed += dt;
 
-                // Faza 0: wejście alpha (0..0.22s)
                 if (slot.cg != null)
                     slot.cg.alpha = Mathf.Clamp01(slot.elapsed / 0.22f);
 
                 if (slot.elapsed <= centerHoldDuration)
                 {
-                    // Faza 1: środek ekranu przez 2.5s
+                    // Faza 1 (0..2.5s): pełna karta na środku ekranu (ikona + nazwa + opis)
                     slot.rt.anchorMin = new Vector2(0.5f, 0.5f);
                     slot.rt.anchorMax = new Vector2(0.5f, 0.5f);
                     slot.rt.pivot = new Vector2(0.5f, 0.5f);
                     slot.rt.anchoredPosition = slot.centerTargetPos;
+                    slot.rt.sizeDelta = FullCardSize;
                     slot.rt.localScale = Vector3.one;
+                    if (slot.textGroupObj != null) slot.textGroupObj.SetActive(true);
+                    if (slot.textCg != null) slot.textCg.alpha = 1f;
+                    if (slot.accentBarObj != null) slot.accentBarObj.SetActive(true);
+                    if (slot.iconBoxRt != null)
+                    {
+                        slot.iconBoxRt.anchoredPosition = new Vector2(20f, 0f);
+                        slot.iconBoxRt.sizeDelta = new Vector2(60f, 60f);
+                    }
                     slot.isDocked = false;
                 }
                 else
                 {
-                    // Faza 2: płynne przeniesienie i zmniejszenie pod radar (lewy górny róg)
+                    // Faza 2 (po 2.5s): płynne przeniesienie pod radar i zwinięcie do SAMEJ IKONY (bez tekstu!)
                     float t = Mathf.Clamp01((slot.elapsed - centerHoldDuration) / Mathf.Max(0.05f, dockTransitionDuration));
                     float ease = t * t * (3f - 2f * t);
 
@@ -109,8 +150,27 @@ namespace FPS.Systems.UI
                     slot.rt.anchorMax = anchor;
                     slot.rt.pivot = pivot;
                     slot.rt.anchoredPosition = Vector2.Lerp(slot.centerTargetPos, slot.dockedTargetPos, ease);
-                    float s = Mathf.Lerp(1f, dockedScale, ease);
-                    slot.rt.localScale = new Vector3(s, s, 1f);
+                    slot.rt.sizeDelta = Vector2.Lerp(FullCardSize, new Vector2(dockedIconSize, dockedIconSize), ease);
+                    slot.rt.localScale = Vector3.one;
+
+                    // Szybkie wygaszenie tekstu w pierwszej połowie przejścia
+                    float textAlpha = Mathf.Clamp01(1f - t * 2.4f);
+                    if (slot.textCg != null) slot.textCg.alpha = textAlpha;
+                    if (slot.textGroupObj != null && textAlpha <= 0.01f && slot.textGroupObj.activeSelf)
+                        slot.textGroupObj.SetActive(false);
+
+                    if (slot.accentBarObj != null && t > 0.35f && slot.accentBarObj.activeSelf)
+                        slot.accentBarObj.SetActive(false);
+
+                    // Wycentrowanie ikony w zwiniętym kafelku 54x54
+                    if (slot.iconBoxRt != null)
+                    {
+                        float iconInset = Mathf.Lerp(20f, 4f, ease);
+                        float iconDim = Mathf.Lerp(60f, dockedIconSize - 8f, ease);
+                        slot.iconBoxRt.anchoredPosition = new Vector2(iconInset, 0f);
+                        slot.iconBoxRt.sizeDelta = new Vector2(iconDim, iconDim);
+                    }
+
                     slot.isDocked = t >= 0.999f;
                 }
             }
@@ -153,7 +213,8 @@ namespace FPS.Systems.UI
                 RoundModifierInfo mod = modifiers[i];
                 float centerOffsetY = ((count - 1) * 0.5f - i) * 112f + 40f;
                 Vector2 centerPos = new Vector2(0f, centerOffsetY);
-                Vector2 dockedPos = dockedUnderRadarTopLeft + new Vector2(0f, -i * dockedVerticalSpacing);
+                // Pod radarem układamy same kompaktowe ikony w rzędzie obok siebie (zero tekstu)
+                Vector2 dockedPos = dockedUnderRadarTopLeft + new Vector2(i * (dockedIconSize + dockedIconSpacing), 0f);
 
                 BannerSlot slot = CreateBanner(mod, centerPos, dockedPos, font);
                 _slots.Add(slot);
@@ -162,89 +223,99 @@ namespace FPS.Systems.UI
 
         private BannerSlot CreateBanner(RoundModifierInfo mod, Vector2 centerPos, Vector2 dockedPos, TMP_FontAsset font)
         {
-            GameObject card = new GameObject("ModifierBanner_" + mod.type, typeof(RectTransform), typeof(CanvasGroup), typeof(Image));
+            GameObject card = new GameObject("ModifierBanner_" + mod.type, typeof(RectTransform), typeof(CanvasGroup), typeof(Image), typeof(Outline));
             card.transform.SetParent(_layerRoot, false);
 
             RectTransform rt = card.GetComponent<RectTransform>();
             rt.anchorMin = new Vector2(0.5f, 0.5f);
             rt.anchorMax = new Vector2(0.5f, 0.5f);
             rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.sizeDelta = new Vector2(460f, 92f);
+            rt.sizeDelta = FullCardSize;
             rt.anchoredPosition = centerPos;
 
             Image bg = card.GetComponent<Image>();
             bg.color = new Color(0.06f, 0.08f, 0.12f, 0.90f);
             bg.raycastTarget = false;
 
+            Outline border = card.GetComponent<Outline>();
+            border.effectColor = new Color(mod.accentColor.r, mod.accentColor.g, mod.accentColor.b, 0.92f);
+            border.effectDistance = new Vector2(2f, -2f);
+
             CanvasGroup cg = card.GetComponent<CanvasGroup>();
             cg.alpha = 0f;
             cg.interactable = false;
             cg.blocksRaycasts = false;
 
-            // Lewy pasek akcentu
+            // Lewy pasek akcentu (widoczny na pełnej karcie na środku)
             GameObject bar = new GameObject("AccentBar", typeof(RectTransform), typeof(Image));
             bar.transform.SetParent(card.transform, false);
             RectTransform barRt = bar.GetComponent<RectTransform>();
             barRt.anchorMin = new Vector2(0f, 0f);
             barRt.anchorMax = new Vector2(0f, 1f);
             barRt.pivot = new Vector2(0f, 0.5f);
-            barRt.sizeDelta = new Vector2(8f, 0f);
+            barRt.sizeDelta = new Vector2(7f, 0f);
             barRt.anchoredPosition = Vector2.zero;
             bar.GetComponent<Image>().color = mod.accentColor;
 
-            // Ikona / odznaka kategorii
-            GameObject badge = new GameObject("Badge", typeof(RectTransform), typeof(Image));
-            badge.transform.SetParent(card.transform, false);
-            RectTransform badgeRt = badge.GetComponent<RectTransform>();
-            badgeRt.anchorMin = new Vector2(0f, 0.5f);
-            badgeRt.anchorMax = new Vector2(0f, 0.5f);
-            badgeRt.pivot = new Vector2(0f, 0.5f);
-            badgeRt.sizeDelta = new Vector2(86f, 54f);
-            badgeRt.anchoredPosition = new Vector2(18f, 0f);
-            badge.GetComponent<Image>().color = new Color(mod.accentColor.r, mod.accentColor.g, mod.accentColor.b, 0.22f);
+            // Kontener ikony graficznej (pozostaje jako jedyny widoczny element po zadokowaniu pod radarem!)
+            GameObject iconBox = new GameObject("IconBox", typeof(RectTransform), typeof(Image));
+            iconBox.transform.SetParent(card.transform, false);
+            RectTransform iconBoxRt = iconBox.GetComponent<RectTransform>();
+            iconBoxRt.anchorMin = new Vector2(0f, 0.5f);
+            iconBoxRt.anchorMax = new Vector2(0f, 0.5f);
+            iconBoxRt.pivot = new Vector2(0f, 0.5f);
+            iconBoxRt.sizeDelta = new Vector2(60f, 60f);
+            iconBoxRt.anchoredPosition = new Vector2(20f, 0f);
+            Image iconBoxBg = iconBox.GetComponent<Image>();
+            iconBoxBg.color = new Color(mod.accentColor.r, mod.accentColor.g, mod.accentColor.b, 0.18f);
+            iconBoxBg.raycastTarget = false;
 
-            GameObject badgeTxtObj = new GameObject("BadgeLabel", typeof(RectTransform), typeof(TextMeshProUGUI));
-            badgeTxtObj.transform.SetParent(badge.transform, false);
-            RectTransform btRt = badgeTxtObj.GetComponent<RectTransform>();
-            btRt.anchorMin = Vector2.zero;
-            btRt.anchorMax = Vector2.one;
-            btRt.offsetMin = Vector2.zero;
-            btRt.offsetMax = Vector2.zero;
-            TMP_Text bt = badgeTxtObj.GetComponent<TextMeshProUGUI>();
-            bt.font = font;
-            bt.text = mod.badgeTag;
-            bt.fontSize = 18f;
-            bt.fontStyle = FontStyles.Bold;
-            bt.color = mod.accentColor;
-            bt.alignment = TextAlignmentOptions.Center;
-            bt.raycastTarget = false;
+            GameObject iconImgObj = new GameObject("Symbol", typeof(RectTransform), typeof(Image));
+            iconImgObj.transform.SetParent(iconBox.transform, false);
+            RectTransform symRt = iconImgObj.GetComponent<RectTransform>();
+            symRt.anchorMin = Vector2.zero;
+            symRt.anchorMax = Vector2.one;
+            symRt.offsetMin = new Vector2(6f, 6f);
+            symRt.offsetMax = new Vector2(-6f, -6f);
+            Image symImg = iconImgObj.GetComponent<Image>();
+            symImg.sprite = GetOrCreateIconSprite(mod.type, mod.accentColor);
+            symImg.preserveAspect = true;
+            symImg.raycastTarget = false;
 
-            // Tytuł modyfikatora
+            // Grupa tekstowa (tytuł + opis — ukrywana całkowicie po przeniesieniu pod radar!)
+            GameObject textGroup = new GameObject("TextGroup", typeof(RectTransform), typeof(CanvasGroup));
+            textGroup.transform.SetParent(card.transform, false);
+            RectTransform tgRt = textGroup.GetComponent<RectTransform>();
+            tgRt.anchorMin = Vector2.zero;
+            tgRt.anchorMax = Vector2.one;
+            tgRt.offsetMin = Vector2.zero;
+            tgRt.offsetMax = Vector2.zero;
+            CanvasGroup textCg = textGroup.GetComponent<CanvasGroup>();
+
             GameObject titleObj = new GameObject("Title", typeof(RectTransform), typeof(TextMeshProUGUI));
-            titleObj.transform.SetParent(card.transform, false);
+            titleObj.transform.SetParent(textGroup.transform, false);
             RectTransform tRt = titleObj.GetComponent<RectTransform>();
             tRt.anchorMin = new Vector2(0f, 1f);
             tRt.anchorMax = new Vector2(1f, 1f);
             tRt.pivot = new Vector2(0f, 1f);
-            tRt.offsetMin = new Vector2(116f, -40f);
+            tRt.offsetMin = new Vector2(96f, -40f);
             tRt.offsetMax = new Vector2(-14f, -10f);
             TMP_Text tTxt = titleObj.GetComponent<TextMeshProUGUI>();
             tTxt.font = font;
             tTxt.text = "MODYFIKATOR: " + mod.title;
-            tTxt.fontSize = 20f;
+            tTxt.fontSize = 19.5f;
             tTxt.fontStyle = FontStyles.Bold;
             tTxt.color = mod.accentColor;
             tTxt.alignment = TextAlignmentOptions.Left;
             tTxt.raycastTarget = false;
 
-            // Krótki opis
             GameObject descObj = new GameObject("Description", typeof(RectTransform), typeof(TextMeshProUGUI));
-            descObj.transform.SetParent(card.transform, false);
+            descObj.transform.SetParent(textGroup.transform, false);
             RectTransform dRt = descObj.GetComponent<RectTransform>();
             dRt.anchorMin = new Vector2(0f, 0f);
             dRt.anchorMax = new Vector2(1f, 0f);
             dRt.pivot = new Vector2(0f, 0f);
-            dRt.offsetMin = new Vector2(116f, 10f);
+            dRt.offsetMin = new Vector2(96f, 10f);
             dRt.offsetMax = new Vector2(-14f, 48f);
             TMP_Text dTxt = descObj.GetComponent<TextMeshProUGUI>();
             dTxt.font = font;
@@ -260,7 +331,10 @@ namespace FPS.Systems.UI
                 root = card,
                 rt = rt,
                 cg = cg,
-                descText = dTxt,
+                textGroupObj = textGroup,
+                textCg = textCg,
+                iconBoxRt = iconBoxRt,
+                accentBarObj = bar,
                 centerTargetPos = centerPos,
                 dockedTargetPos = dockedPos,
                 elapsed = 0f,
@@ -268,7 +342,68 @@ namespace FPS.Systems.UI
             };
         }
 
-        /// <summary>Pomocnicze przyspieszenie animacji do testów Play Mode.</summary>
+        private Sprite GetOrCreateIconSprite(RoundModifierType type, Color accent)
+        {
+            if (_iconSprites.TryGetValue(type, out Sprite cached) && cached != null)
+                return cached;
+
+            const int s = 64;
+            Texture2D tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
+            Color clear = new Color(0f, 0f, 0f, 0f);
+            Color hi = Color.Lerp(accent, Color.white, 0.35f);
+
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    float nx = (x - 31.5f) / 28f;
+                    float ny = (y - 31.5f) / 28f;
+                    bool fill = false;
+
+                    switch (type)
+                    {
+                        case RoundModifierType.ArmoredVestsAndHelmets:
+                            // Sylwetka hełmu / tarczy taktycznej
+                            float dHelmet = Mathf.Sqrt(nx * nx + (ny - 0.1f) * (ny - 0.1f));
+                            fill = (dHelmet <= 0.82f && ny >= -0.20f)
+                                || (Mathf.Abs(nx) <= 0.88f && ny >= -0.32f && ny <= -0.10f)
+                                || (Mathf.Abs(nx) <= 0.45f && ny >= -0.78f && ny <= -0.35f);
+                            break;
+
+                        case RoundModifierType.HealingDeathNova:
+                            // Wyraźny krzyż leczniczy + zewnętrzny pierścień fali
+                            float r = Mathf.Sqrt(nx * nx + ny * ny);
+                            bool cross = (Mathf.Abs(nx) <= 0.22f && Mathf.Abs(ny) <= 0.62f)
+                                      || (Mathf.Abs(ny) <= 0.22f && Mathf.Abs(nx) <= 0.62f);
+                            bool ring = r >= 0.80f && r <= 0.94f;
+                            fill = cross || ring;
+                            break;
+
+                        case RoundModifierType.AdrenalineRush:
+                            // Błyskawica (speed)
+                            bool upper = ny >= 0f && nx >= (-0.30f + ny * 0.55f) && nx <= (0.28f + ny * 0.40f);
+                            bool lower = ny < 0f && nx >= (-0.25f + ny * 0.40f) && nx <= (0.32f + ny * 0.55f);
+                            fill = upper || lower;
+                            break;
+
+                        case RoundModifierType.SavageClaws:
+                            // 3 ukośne ślady pazurów
+                            float d1 = Mathf.Abs((nx - ny) + 0.45f);
+                            float d2 = Mathf.Abs((nx - ny));
+                            float d3 = Mathf.Abs((nx - ny) - 0.45f);
+                            fill = (Mathf.Abs(nx) < 0.82f && Mathf.Abs(ny) < 0.82f) && (d1 < 0.11f || d2 < 0.11f || d3 < 0.11f);
+                            break;
+                    }
+
+                    tex.SetPixel(x, y, fill ? hi : clear);
+                }
+            }
+            tex.Apply();
+            Sprite sp = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f));
+            _iconSprites[type] = sp;
+            return sp;
+        }
+
         public void FastForwardElapsedForTest(float seconds)
         {
             for (int i = 0; i < _slots.Count; i++)

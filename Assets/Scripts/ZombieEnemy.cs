@@ -66,6 +66,7 @@ public class ZombieEnemy : MonoBehaviour
     private float _currentHealth;
     private float _currentArmor;
     private float _maxArmor;
+    private float _helmetDurability;
     private bool _hasHelmet;
     private bool _hasHealingDeathNova;
     private GameObject _armorVestVisual;
@@ -73,8 +74,9 @@ public class ZombieEnemy : MonoBehaviour
 
     public float CurrentHealth => _currentHealth;
     public float CurrentArmor => _currentArmor;
-    public bool IsHeadshotBlockedByHelmet => _hasHelmet && _currentArmor > 0f;
+    public bool IsHeadshotBlockedByHelmet => _hasHelmet && _helmetDurability > 0f;
     public bool HasHealingDeathNova => _hasHealingDeathNova;
+    public GameObject ArmorHelmetVisual => _armorHelmetVisual;
     private float _nextAttackTime;
     private float _nextPathUpdateTime;
     private float _slowUntilTime;
@@ -248,6 +250,7 @@ public class ZombieEnemy : MonoBehaviour
     {
         _maxArmor = Mathf.Max(10f, armorPool);
         _currentArmor = _maxArmor;
+        _helmetDurability = Mathf.Max(12f, _maxArmor * 0.65f);
         _hasHelmet = true;
         AttachArmorVisuals();
     }
@@ -264,6 +267,11 @@ public class ZombieEnemy : MonoBehaviour
         armorMat.SetFloat("_Metallic", 0.55f);
         armorMat.SetFloat("_Smoothness", 0.42f);
 
+        Material helmetMat = new Material(urpLit);
+        helmetMat.SetColor("_BaseColor", new Color(0.20f, 0.26f, 0.22f, 1f));
+        helmetMat.SetFloat("_Metallic", 0.45f);
+        helmetMat.SetFloat("_Smoothness", 0.38f);
+
         Transform headT = null;
         Transform torsoT = null;
         foreach (Transform t in GetComponentsInChildren<Transform>(true))
@@ -273,6 +281,7 @@ public class ZombieEnemy : MonoBehaviour
             if (torsoT == null && (n.Contains("torso") || n.Contains("chest") || n.Contains("spine"))) torsoT = t;
         }
 
+        // Kamizelka kuloodporna (płyta taktyczna dopasowana do tułowia)
         _armorVestVisual = GameObject.CreatePrimitive(PrimitiveType.Cube);
         _armorVestVisual.name = "Mod_ArmorVest";
         Destroy(_armorVestVisual.GetComponent<Collider>());
@@ -281,30 +290,32 @@ public class ZombieEnemy : MonoBehaviour
         {
             _armorVestVisual.transform.SetParent(torsoT, false);
             _armorVestVisual.transform.localPosition = new Vector3(0f, 0.08f, 0f);
-            _armorVestVisual.transform.localScale = new Vector3(0.56f, 0.56f, 0.36f);
+            _armorVestVisual.transform.localScale = new Vector3(0.56f, 0.54f, 0.36f);
         }
         else
         {
             _armorVestVisual.transform.SetParent(transform, false);
             _armorVestVisual.transform.localPosition = new Vector3(0f, 1.15f, 0f);
-            _armorVestVisual.transform.localScale = new Vector3(0.56f, 0.56f, 0.36f);
+            _armorVestVisual.transform.localScale = new Vector3(0.56f, 0.54f, 0.36f);
         }
 
-        _armorHelmetVisual = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        _armorHelmetVisual.name = "Mod_ArmorHelmet";
-        Destroy(_armorHelmetVisual.GetComponent<Collider>());
-        _armorHelmetVisual.GetComponent<MeshRenderer>().sharedMaterial = armorMat;
+        // Prawdziwy wieloelementowy model 3D hełmu taktycznego FAST/PASGT (zero kul / primitive'ów)
+        _armorHelmetVisual = new GameObject("Mod_ArmorHelmet", typeof(MeshFilter), typeof(MeshRenderer));
+        _armorHelmetVisual.GetComponent<MeshFilter>().sharedMesh = FPS.Systems.Enemies.ZombieTacticalHelmetMesh.GetHelmetMesh();
+        _armorHelmetVisual.GetComponent<MeshRenderer>().sharedMaterial = helmetMat;
         if (headT != null)
         {
             _armorHelmetVisual.transform.SetParent(headT, false);
-            _armorHelmetVisual.transform.localPosition = new Vector3(0f, 0.10f, 0f);
-            _armorHelmetVisual.transform.localScale = new Vector3(0.46f, 0.34f, 0.48f);
+            _armorHelmetVisual.transform.localPosition = new Vector3(0f, 0.06f, -0.01f);
+            _armorHelmetVisual.transform.localRotation = Quaternion.identity;
+            _armorHelmetVisual.transform.localScale = Vector3.one * 0.96f;
         }
         else
         {
             _armorHelmetVisual.transform.SetParent(transform, false);
-            _armorHelmetVisual.transform.localPosition = new Vector3(0f, 1.72f, 0f);
-            _armorHelmetVisual.transform.localScale = new Vector3(0.46f, 0.34f, 0.48f);
+            _armorHelmetVisual.transform.localPosition = new Vector3(0f, 1.66f, -0.01f);
+            _armorHelmetVisual.transform.localRotation = Quaternion.identity;
+            _armorHelmetVisual.transform.localScale = Vector3.one * 0.96f;
         }
     }
 
@@ -312,7 +323,45 @@ public class ZombieEnemy : MonoBehaviour
     {
         Color sparkCol = isHelmet ? new Color(0.55f, 0.85f, 1.0f, 1f) : new Color(1.0f, 0.82f, 0.38f, 1f);
         FPS.Systems.Enemies.ZombieShieldBlock.SpawnMetallicSparks(hitPoint, hitNormal, sparkCol);
-        FPS.Systems.Enemies.ZombieShieldBlock.PlayMetallicRicochet(hitPoint, 0.5f);
+        FPS.Systems.Enemies.ZombieShieldBlock.PlayMetallicRicochet(hitPoint, 0.55f);
+
+        if (isHelmet && _hasHelmet && _helmetDurability > 0f)
+        {
+            _helmetDurability -= 18f;
+            if (_helmetDurability <= 0f)
+                KnockOffHelmet(-hitNormal);
+        }
+    }
+
+    public void KnockOffHelmet(Vector3 hitDirection)
+    {
+        if (!_hasHelmet)
+            return;
+
+        _hasHelmet = false;
+        _helmetDurability = 0f;
+
+        if (_armorHelmetVisual != null)
+        {
+            GameObject detached = _armorHelmetVisual;
+            _armorHelmetVisual = null;
+            detached.transform.SetParent(null, true);
+            BoxCollider bc = detached.AddComponent<BoxCollider>();
+            bc.size = new Vector3(0.42f, 0.24f, 0.46f);
+            Rigidbody rb = detached.AddComponent<Rigidbody>();
+            rb.mass = 1.1f;
+            Vector3 launch = (hitDirection.sqrMagnitude > 0.01f ? hitDirection.normalized : transform.forward) * 3.2f + Vector3.up * 3.8f;
+            rb.AddForce(launch, ForceMode.VelocityChange);
+            rb.AddTorque(new Vector3(14f, 10f, -12f), ForceMode.VelocityChange);
+            Destroy(detached, 3.5f);
+
+            FPS.Systems.UI.DamageNumberPopup.SpawnLabel(
+                detached.transform.position + Vector3.up * 0.25f,
+                "HEŁM STRĄCONY!",
+                new Color(0.45f, 0.90f, 1.0f, 1f),
+                1.15f
+            );
+        }
     }
 
     public void HealFromNova(float healAmount)
@@ -473,9 +522,8 @@ public class ZombieEnemy : MonoBehaviour
             OnArmorOrHelmetHit(hitPoint, -hitDirection, isHeadshot);
             if (_currentArmor <= 0f)
             {
-                _hasHelmet = false;
                 if (_armorVestVisual != null) _armorVestVisual.SetActive(false);
-                if (_armorHelmetVisual != null) _armorHelmetVisual.SetActive(false);
+                if (_hasHelmet) KnockOffHelmet(hitDirection);
             }
         }
 
@@ -870,17 +918,20 @@ public class ZombieEnemy : MonoBehaviour
     {
         float radius = FPS.Systems.Waves.RoundModifierManager.Instance != null
             ? FPS.Systems.Waves.RoundModifierManager.Instance.healingNovaRadius
-            : 6.5f;
+            : 5.0f;
         float healPct = FPS.Systems.Waves.RoundModifierManager.Instance != null
             ? FPS.Systems.Waves.RoundModifierManager.Instance.healingNovaPercent
-            : 0.35f;
+            : 0.22f;
+        int maxTargets = FPS.Systems.Waves.RoundModifierManager.Instance != null
+            ? FPS.Systems.Waves.RoundModifierManager.Instance.healingNovaMaxTargets
+            : 4;
 
         Vector3 center = transform.position + Vector3.up * 0.9f;
         SpawnHealingNovaVfx(center, radius);
 
         Collider[] nearby = Physics.OverlapSphere(transform.position, radius, ~0, QueryTriggerInteraction.Ignore);
         System.Collections.Generic.HashSet<ZombieEnemy> healedSet = new System.Collections.Generic.HashSet<ZombieEnemy>();
-        for (int i = 0; i < nearby.Length; i++)
+        for (int i = 0; i < nearby.Length && healedSet.Count < maxTargets; i++)
         {
             ZombieEnemy other = nearby[i].GetComponentInParent<ZombieEnemy>();
             if (other != null && other != this && !other.IsDead && healedSet.Add(other))

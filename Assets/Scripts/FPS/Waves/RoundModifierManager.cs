@@ -42,24 +42,27 @@ namespace FPS.Systems.Waves
 
         [Header("Parametry: Kamizelki i Hełmy")]
         [Range(0.15f, 1.2f)]
-        [Tooltip("Rozmiar puli pancerza jako ułamek maks. HP zombie (0.45 = 45% max HP).")]
-        public float armorPoolRatio = 0.45f;
+        [Tooltip("Rozmiar puli pancerza jako ułamek maks. HP zombie (0.35 = 35% max HP).")]
+        public float armorPoolRatio = 0.35f;
         [Range(0.2f, 0.9f)]
         [Tooltip("Część obrażeń przejmowana przez kamizelkę/pancerz przed przebiciem do HP.")]
-        public float armorAbsorption = 0.65f;
+        public float armorAbsorption = 0.55f;
 
         [Header("Parametry: Lecznicza Eksplozja po śmierci")]
         [Min(1f)]
-        public float healingNovaRadius = 6.5f;
+        public float healingNovaRadius = 5.0f;
         [Range(0.1f, 1f)]
-        [Tooltip("Procent maks. HP przywracany pobliskim zombie po wybuchu leczącym.")]
-        public float healingNovaPercent = 0.35f;
+        [Tooltip("Procent maks. HP przywracany pobliskim zombie po wybuchu leczącym (wyważone 22%).")]
+        public float healingNovaPercent = 0.22f;
+        [Range(1, 10)]
+        [Tooltip("Maksymalna liczba zombie uleczonych pojedynczą eksplozją (zapobiega leczeniu całej hordy).")]
+        public int healingNovaMaxTargets = 4;
 
         [Header("Parametry: Adrenalina / Dzikie Szpony")]
         [Range(1.05f, 1.6f)]
-        public float adrenalineSpeedMultiplier = 1.22f;
+        public float adrenalineSpeedMultiplier = 1.18f;
         [Range(1.05f, 1.8f)]
-        public float savageClawsDamageMultiplier = 1.25f;
+        public float savageClawsDamageMultiplier = 1.20f;
 
         private readonly List<RoundModifierInfo> _activeModifiers = new List<RoundModifierInfo>();
         private readonly Dictionary<RoundModifierType, RoundModifierInfo> _catalog = new Dictionary<RoundModifierType, RoundModifierInfo>();
@@ -106,7 +109,7 @@ namespace FPS.Systems.Waves
                 type = RoundModifierType.AdrenalineRush,
                 badgeTag = "SPEED",
                 title = "ADRENALINA",
-                description = "Zombie poruszają się o +22% szybciej w tej rundzie.",
+                description = "Zombie poruszają się o +18% szybciej w tej rundzie.",
                 accentColor = new Color(1.0f, 0.72f, 0.18f, 1f)
             };
             _catalog[RoundModifierType.SavageClaws] = new RoundModifierInfo
@@ -114,7 +117,7 @@ namespace FPS.Systems.Waves
                 type = RoundModifierType.SavageClaws,
                 badgeTag = "FURY",
                 title = "DZIKIE SZPONY",
-                description = "Ataki zombie zadają +25% więcej obrażeń w tej rundzie.",
+                description = "Ataki zombie zadają +20% więcej obrażeń w tej rundzie.",
                 accentColor = new Color(0.95f, 0.28f, 0.28f, 1f)
             };
         }

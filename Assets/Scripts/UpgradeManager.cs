@@ -97,6 +97,8 @@ public class UpgradeManager : MonoBehaviour
     [Header("Pula Kart Ulepszeń")]
     public List<UpgradeCardData> upgradePool = new List<UpgradeCardData>();
 
+    public const int MaxMultishotStacks = 2;
+
     private readonly UpgradeCardData[] _currentOfferedCards = new UpgradeCardData[3];
     private readonly List<AcquiredRunUpgrade> _acquiredUpgrades = new List<AcquiredRunUpgrade>();
     private int _pendingLevelUps = 0;
@@ -282,7 +284,6 @@ public class UpgradeManager : MonoBehaviour
             // Ulepszenia broni palnej i amunicji pojawiają się dopiero po zdobyciu Pistoletu lub Karabinu
             case UpgradeType.DamagePercent:
             case UpgradeType.FireRatePercent:
-            case UpgradeType.Multishot:
             case UpgradeType.Piercing:
             case UpgradeType.LargerMagazine:
             case UpgradeType.FasterReload:
@@ -291,6 +292,10 @@ public class UpgradeManager : MonoBehaviour
             case UpgradeType.BurnBullets:
             case UpgradeType.FreezeBullets:
                 return hasFirearm;
+
+            // Wielostrzał: wymaga broni palnej i ma twardy limit 2 wybrania (max +2 dodatkowe strzały)
+            case UpgradeType.Multishot:
+                return hasFirearm && GetAcquiredStacks(UpgradeType.Multishot) < MaxMultishotStacks;
 
             case UpgradeType.MeleeStun:
                 return GetAcquiredStacks(UpgradeType.MeleeStun) < 5;
@@ -324,10 +329,29 @@ public class UpgradeManager : MonoBehaviour
 
         for (int i = 0; i < cardsToDraw; i++)
         {
-            int randomIndex = UnityEngine.Random.Range(i, poolCopy.Count);
-            (poolCopy[i], poolCopy[randomIndex]) = (poolCopy[randomIndex], poolCopy[i]);
-
             UpgradeRarity rolledRarity = RollUpgradeRarity();
+
+            // Wybieramy kartę z pozostałej puli: Wielostrzał może pojawić się WYŁĄCZNIE w rzadkości czerwonej (Legendary)
+            int chosenIndex = -1;
+            int randomStart = UnityEngine.Random.Range(i, poolCopy.Count);
+            for (int offset = 0; offset < poolCopy.Count - i; offset++)
+            {
+                int candidateIdx = i + ((randomStart - i + offset) % (poolCopy.Count - i));
+                UpgradeCardData candidate = poolCopy[candidateIdx];
+                if (candidate.type == UpgradeType.Multishot && rolledRarity != UpgradeRarity.Legendary)
+                    continue;
+                chosenIndex = candidateIdx;
+                break;
+            }
+            if (chosenIndex < 0)
+            {
+                chosenIndex = i;
+                if (poolCopy[chosenIndex].type == UpgradeType.Multishot)
+                    rolledRarity = UpgradeRarity.Legendary;
+            }
+
+            (poolCopy[i], poolCopy[chosenIndex]) = (poolCopy[chosenIndex], poolCopy[i]);
+
             UpgradeCardData offered = CreateScaledOfferedCard(poolCopy[i], rolledRarity);
             _currentOfferedCards[i] = offered;
 
@@ -414,7 +438,7 @@ public class UpgradeManager : MonoBehaviour
 
             case UpgradeType.Multishot:
                 if (weaponController != null)
-                    weaponController.pelletCount += Mathf.RoundToInt(card.value);
+                    weaponController.pelletCount = Mathf.Min(1 + MaxMultishotStacks, weaponController.pelletCount + 1);
                 break;
 
             case UpgradeType.Lifesteal:
@@ -623,7 +647,7 @@ public class UpgradeManager : MonoBehaviour
         outline.useGraphicAlpha = false;
     }
 
-    private static UpgradeCardData CreateScaledOfferedCard(UpgradeCardData baseCard, UpgradeRarity rarity)
+    private UpgradeCardData CreateScaledOfferedCard(UpgradeCardData baseCard, UpgradeRarity rarity)
     {
         float mult = GetRarityMultiplier(rarity);
         float scaled = baseCard.value * mult;
@@ -657,9 +681,10 @@ public class UpgradeManager : MonoBehaviour
                 break;
 
             case UpgradeType.Multishot:
-                scaled = rarity >= UpgradeRarity.Legendary ? 3f : (rarity >= UpgradeRarity.Rare ? 2f : 1f);
-                title = $"Wielostrzał +{scaled:0}";
-                desc = $"Broń wystrzeliwuje +{scaled:0} dodatkowe pociski naraz z lekkim rozrzutem.";
+                scaled = 1f;
+                int nextStack = Mathf.Min(MaxMultishotStacks, GetAcquiredStacks(UpgradeType.Multishot) + 1);
+                title = $"Wielostrzał +1 ({nextStack}/{MaxMultishotStacks})";
+                desc = "Broń wystrzeliwuje +1 dodatkowy pocisk naraz w lekkim wachlarzu (wyłącznie legendarna).";
                 break;
 
             case UpgradeType.Lifesteal:

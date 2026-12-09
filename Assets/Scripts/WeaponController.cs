@@ -22,6 +22,15 @@ public class WeaponController : MonoBehaviour
     public float fireRate = 4f;
     [Tooltip("Liczba pocisków wystrzeliwanych jednocześnie (1 = pojedynczy strzał, >1 = wielostrzał).")]
     public int pelletCount = 1;
+    [Header("Balans Wielostrzału (Multishot, max +2)")]
+    [Tooltip("Kątowy wachlarz w stopniach między sąsiednimi pociskami salwy (gdy pelletCount > 1).")]
+    public float multishotFanSpreadAngle = 2.6f;
+    [Range(0.45f, 1f)]
+    [Tooltip("Mnożnik obrażeń pojedynczego pocisku przy 2 pociskach naraz (0.82 = 1.64x maks. potencjału).")]
+    public float multishotTwoPelletDamageScale = 0.82f;
+    [Range(0.45f, 1f)]
+    [Tooltip("Mnożnik obrażeń pojedynczego pocisku przy 3 pociskach naraz (0.74 = 2.22x maks. potencjału).")]
+    public float multishotThreePelletDamageScale = 0.74f;
     [Tooltip("Kąt rozrzutu w stopniach, aktywny gdy pelletCount > 1.")]
     public float spreadAngle = 4.5f;
     [Tooltip("Liczba dodatkowych wrogów, których może przebić pojedynczy pocisk (0 = brak przebicia).")]
@@ -1464,14 +1473,16 @@ public class WeaponController : MonoBehaviour
     private void Shoot()
     {
         Transform originTransform = _cam != null ? _cam.transform : transform;
-        int shots = Mathf.Max(1, pelletCount);
+        int shots = Mathf.Clamp(pelletCount, 1, 3);
+        float pelletDmgMult = shots == 1 ? 1f : (shots == 2 ? multishotTwoPelletDamageScale : multishotThreePelletDamageScale);
 
         Vector3 visualStart = GetMuzzleWorldPosition(originTransform);
 
         for (int i = 0; i < shots; i++)
         {
-            Vector3 shootDirection = GetShotDirection(originTransform, shots > 1);
-            FireSingleRay(originTransform.position, shootDirection, visualStart);
+            float fanYaw = shots > 1 ? (i - (shots - 1) * 0.5f) * multishotFanSpreadAngle : 0f;
+            Vector3 shootDirection = GetShotDirection(originTransform, shots > 1, fanYaw);
+            FireSingleRay(originTransform.position, shootDirection, visualStart, pelletDmgMult);
         }
 
         // Narastanie rozrzutu (bloom) przy kolejnych szybkich strzałach / ogniu ciągłym
@@ -1504,14 +1515,14 @@ public class WeaponController : MonoBehaviour
         }
     }
 
-    private Vector3 GetShotDirection(Transform origin, bool isMultishot)
+    private Vector3 GetShotDirection(Transform origin, bool isMultishot, float fanYawOffset = 0f)
     {
         float effectiveSpread = ComputeCurrentSpreadAngle(isMultishot);
-        if (effectiveSpread <= 0.001f)
-            return origin.forward;
+        Vector2 randomOffset = effectiveSpread > 0.001f
+            ? UnityEngine.Random.insideUnitCircle * effectiveSpread
+            : Vector2.zero;
 
-        Vector2 randomOffset = UnityEngine.Random.insideUnitCircle * effectiveSpread;
-        Quaternion spreadRotation = Quaternion.Euler(randomOffset.y, randomOffset.x, 0f);
+        Quaternion spreadRotation = Quaternion.Euler(randomOffset.y, randomOffset.x + fanYawOffset, 0f);
         return (origin.rotation * spreadRotation) * Vector3.forward;
     }
 
@@ -1570,7 +1581,7 @@ public class WeaponController : MonoBehaviour
         _bloomPauseUntil = Time.time + (isRifle ? 0.10f : 0.09f);
     }
 
-    private void FireSingleRay(Vector3 rayOrigin, Vector3 direction, Vector3 tracerStart)
+    private void FireSingleRay(Vector3 rayOrigin, Vector3 direction, Vector3 tracerStart, float pelletDamageMultiplier = 1f)
     {
         Ray ray = new Ray(rayOrigin, direction);
         Vector3 tracerEnd = rayOrigin + direction * range;
@@ -1619,7 +1630,8 @@ public class WeaponController : MonoBehaviour
                         zombie.OnArmorOrHelmetHit(hit.point, hit.normal, isHelmet: true);
                     }
 
-                    float finalDamage = isHeadshot ? damage * headshotMultiplier : damage;
+                    float baseShotDamage = damage * pelletDamageMultiplier;
+                    float finalDamage = isHeadshot ? baseShotDamage * headshotMultiplier : baseShotDamage;
                     bool killed = zombie.TakeDamage(finalDamage, hit.point, direction, isHeadshot, isMelee: false);
                     HitmarkerUI.ShowHit(isHeadshot, killed);
 
