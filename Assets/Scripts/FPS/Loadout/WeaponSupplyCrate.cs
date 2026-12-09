@@ -27,6 +27,7 @@ namespace FPS.Systems
         public AudioClip openClip;
         public GameObject rifleAmmoBoxPrefab;
         public GameObject pistolAmmoBoxPrefab;
+        public GameObject shotgunAmmoBoxPrefab;
 
         private bool _isOpened;
         private Transform _lidPivot;
@@ -219,8 +220,9 @@ namespace FPS.Systems
                 );
             }
 
-            // 3) Paczka amunicji do wylosowanej broni (dedykowany model 3D dla karabinu i pistoletu, bez prymitywnego sześcianu)
-            GameObject ammoVisualPrefab = ammoType == AmmoType.Rifle ? rifleAmmoBoxPrefab : pistolAmmoBoxPrefab;
+            // 3) Paczka amunicji do wylosowanej broni (dedykowany model 3D dla karabinu, strzelb i pistoletu)
+            GameObject ammoVisualPrefab = ammoType == AmmoType.Shotgun ? shotgunAmmoBoxPrefab
+                : (ammoType == AmmoType.Rifle ? rifleAmmoBoxPrefab : pistolAmmoBoxPrefab);
             GameObject ammoDrop = CreateLootObject(
                 $"Drop_Ammo_{ammoType}",
                 spawnOrigin,

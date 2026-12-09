@@ -97,9 +97,13 @@ MonoBehaviour:
   explosionClip: {fileID: 0}
   explosionClipVariants: []
   pistolAmmoDropPrefab: {fileID: 4265423920720596101, guid: 2628a5fdeb57ee546814a3a2a174fa17, type: 3}
+  rifleAmmoDropPrefab: {fileID: 0}
+  shotgunAmmoDropPrefab: {fileID: 3255777616567913077, guid: ddd98b534b681914e8556a8446a2989b, type: 3}
   scrapDropPrefab: {fileID: 2225314309033460954, guid: a13af61754c311140a354b96f39dd80c, type: 3}
   woodPlankDropPrefab: {fileID: 5572598741537857463, guid: 6980069be96bd304ba92db5d9ceb7e75, type: 3}
   ammoDropChance: 0.12
+  rifleAmmoDropChance: 0.15
+  shotgunAmmoDropChance: 0.12
   woodDropChance: 0.28
   scrapDropChance: 0.22
 --- !u!136 &2635704216124382630

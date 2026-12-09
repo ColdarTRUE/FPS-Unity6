@@ -2976,6 +2976,8 @@ MonoBehaviour:
   katanaPreviewPrefab: {fileID: 919132149155446097, guid: d54a411c3299b8e42a61fc594f9ff1ea, type: 3}
   pistolPreviewPrefab: {fileID: 919132149155446097, guid: fcf13f185ad44014faf900861f251862, type: 3}
   riflePreviewPrefab: {fileID: 919132149155446097, guid: 52b0ed483ac26e345940c5413eec6364, type: 3}
+  novaPreviewPrefab: {fileID: 8715772225111104339, guid: 36e01ee0531919140afaddc8225a8333, type: 3}
+  sawedOffPreviewPrefab: {fileID: 5696367876168667300, guid: 8e1ee0fd8e56e544b91a3e689b772fff, type: 3}
   attachClip: {fileID: 8300000, guid: 1ceacd385ffb6ba489bde048f0de82a8, type: 3}
   unlockClip: {fileID: 8300000, guid: e3aa3f87ca8b0024aa686bfb41f523a4, type: 3}
   mainMenuUI: {fileID: 815265306}

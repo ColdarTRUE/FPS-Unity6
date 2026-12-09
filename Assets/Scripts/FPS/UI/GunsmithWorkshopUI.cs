@@ -21,6 +21,8 @@ namespace FPS.Systems.UI
         public GameObject katanaPreviewPrefab;
         public GameObject pistolPreviewPrefab;
         public GameObject riflePreviewPrefab;
+        public GameObject novaPreviewPrefab;
+        public GameObject sawedOffPreviewPrefab;
 
         [Header("Dźwięki mechaniczne Rusznikarza")]
         public AudioClip attachClip;
@@ -189,11 +191,13 @@ namespace FPS.Systems.UI
             CreateText("WorkshopTitle", topBar.transform, "<b>RUSZNIKARZ</b>  <size=68%><color=#94A3B8>WARSZTAT BRONI</color></size>", 30, TextAlignmentOptions.Left,
                 new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(28f, 0f), new Vector2(440f, 60f));
 
-            // Zakładki broni (Pałka / Katana / Pistolet / Karabin)
-            CreateWeaponTab(topBar.transform, GunsmithWeaponId.Bat, "PAŁKA", new Vector2(-235f, 0f));
-            CreateWeaponTab(topBar.transform, GunsmithWeaponId.Katana, "KATANA", new Vector2(-78f, 0f));
-            CreateWeaponTab(topBar.transform, GunsmithWeaponId.Pistol, "PISTOLET", new Vector2(78f, 0f));
-            CreateWeaponTab(topBar.transform, GunsmithWeaponId.Rifle, "KARABIN", new Vector2(235f, 0f));
+            // Zakładki broni (Pałka / Katana / Pistolet / Karabin / Nova / Obrzyn)
+            CreateWeaponTab(topBar.transform, GunsmithWeaponId.Bat, "PAŁKA", new Vector2(-330f, 0f));
+            CreateWeaponTab(topBar.transform, GunsmithWeaponId.Katana, "KATANA", new Vector2(-198f, 0f));
+            CreateWeaponTab(topBar.transform, GunsmithWeaponId.Pistol, "PISTOLET", new Vector2(-66f, 0f));
+            CreateWeaponTab(topBar.transform, GunsmithWeaponId.Rifle, "KARABIN", new Vector2(66f, 0f));
+            CreateWeaponTab(topBar.transform, GunsmithWeaponId.NovaShotgun, "NOVA", new Vector2(198f, 0f));
+            CreateWeaponTab(topBar.transform, GunsmithWeaponId.SawedOff, "OBRZYN", new Vector2(330f, 0f));
 
             // Licznik Punktów Umiejętności
             _skillPointsLabel = CreateText("SkillPointsLabel", topBar.transform, "PKT UMIEJĘTNOŚCI: 0", 20, TextAlignmentOptions.Right,
@@ -333,7 +337,9 @@ namespace FPS.Systems.UI
 
             GameObject prefab = weaponId == GunsmithWeaponId.Bat ? batPreviewPrefab
                 : (weaponId == GunsmithWeaponId.Katana ? katanaPreviewPrefab
-                : (weaponId == GunsmithWeaponId.Pistol ? pistolPreviewPrefab : riflePreviewPrefab));
+                : (weaponId == GunsmithWeaponId.Pistol ? pistolPreviewPrefab
+                : (weaponId == GunsmithWeaponId.NovaShotgun ? novaPreviewPrefab
+                : (weaponId == GunsmithWeaponId.SawedOff ? sawedOffPreviewPrefab : riflePreviewPrefab))));
 
             if (prefab == null)
                 return;

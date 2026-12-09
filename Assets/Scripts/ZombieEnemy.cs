@@ -45,10 +45,12 @@ public class ZombieEnemy : MonoBehaviour
     [Header("Łupy po śmierci (Deski / Złom / Amunicja)")]
     public GameObject pistolAmmoDropPrefab;
     public GameObject rifleAmmoDropPrefab;
+    public GameObject shotgunAmmoDropPrefab;
     public GameObject scrapDropPrefab;
     public GameObject woodPlankDropPrefab;
     [Range(0f, 1f)] public float ammoDropChance = 0.12f;
     [Range(0f, 1f)] public float rifleAmmoDropChance = 0.15f;
+    [Range(0f, 1f)] public float shotgunAmmoDropChance = 0.12f;
     [Range(0f, 1f)] public float woodDropChance = 0.28f;
     [Range(0f, 1f)] public float scrapDropChance = 0.22f;
 
@@ -310,17 +312,17 @@ public class ZombieEnemy : MonoBehaviour
             if (headMf != null && headMf.sharedMesh != null)
             {
                 Bounds hb = headMf.sharedMesh.bounds;
-                // Osadzamy na górnej połowie czaszki, z odkrytą twarzą/oczami i dopasowaniem dla Normal, Runner, Tank i Shield
+                // Osadzamy nisko i pewnie na linii brwi/skroni każdego typu zombie (bez lewitowania i z odkrytą twarzą)
                 _armorHelmetVisual.transform.localPosition = new Vector3(
                     hb.center.x,
-                    hb.center.y + hb.extents.y * 0.18f,
-                    hb.center.z
+                    hb.center.y + hb.extents.y * 0.04f,
+                    hb.center.z - hb.extents.z * 0.04f
                 );
                 _armorHelmetVisual.transform.localRotation = Quaternion.identity;
                 _armorHelmetVisual.transform.localScale = new Vector3(
-                    (hb.extents.x * 1.18f) / 0.255f,
-                    (hb.extents.y * 0.92f) / 0.235f,
-                    (hb.extents.z * 1.18f) / 0.275f
+                    (hb.extents.x * 1.14f) / 0.255f,
+                    (hb.extents.y * 1.02f) / 0.235f,
+                    (hb.extents.z * 1.15f) / 0.275f
                 );
             }
             else
@@ -1100,6 +1102,16 @@ public class ZombieEnemy : MonoBehaviour
             if (roll < cursor)
             {
                 SpawnRifleAmmoDrop(dropPos);
+                return;
+            }
+        }
+
+        if (shotgunAmmoDropPrefab != null && shotgunAmmoDropChance > 0f)
+        {
+            cursor += shotgunAmmoDropChance;
+            if (roll < cursor)
+            {
+                Instantiate(shotgunAmmoDropPrefab, dropPos, Quaternion.identity);
                 return;
             }
         }

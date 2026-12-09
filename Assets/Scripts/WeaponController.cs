@@ -31,6 +31,27 @@ public class WeaponController : MonoBehaviour
     [Range(0.45f, 1f)]
     [Tooltip("Mnożnik obrażeń pojedynczego pocisku przy 3 pociskach naraz (0.74 = 2.22x maks. potencjału).")]
     public float multishotThreePelletDamageScale = 0.74f;
+
+    [Header("Strzelby (Nova / Obrzyn) — ładowanie po 1 naboju")]
+    public bool isShotgunShellReload;
+    public int baseShotgunPellets = 1;
+    private bool _cancelShellReloadRequested;
+
+    public bool CancelShellReloadForShot()
+    {
+        if (!IsReloading || !isShotgunShellReload || CurrentAmmoInMag <= 0)
+            return false;
+        _cancelShellReloadRequested = true;
+        if (_reloadCoroutine != null)
+        {
+            StopCoroutine(_reloadCoroutine);
+            _reloadCoroutine = null;
+        }
+        IsReloading = false;
+        ReloadProgress = 0f;
+        NotifyAmmoStateChanged();
+        return true;
+    }
     [Tooltip("Kąt rozrzutu w stopniach, aktywny gdy pelletCount > 1.")]
     public float spreadAngle = 4.5f;
     [Tooltip("Liczba dodatkowych wrogów, których może przebić pojedynczy pocisk (0 = brak przebicia).")]
@@ -365,12 +386,22 @@ public class WeaponController : MonoBehaviour
             TryStartReload();
         }
 
-        // Blokada strzału w trakcie przeładowania
-        if (IsReloading)
-            return;
-
         // Strzelanie na LPM przy użyciu nowego UnityEngine.InputSystem
         bool isFiring = Mouse.current != null && Mouse.current.leftButton.isPressed;
+
+        // Dla strzelb (shell-by-shell reload): naciśnięcie strzału przerywa ładowanie, jeśli w tubie jest >= 1 nabój!
+        if (IsReloading)
+        {
+            if (isFiring && isShotgunShellReload && CurrentAmmoInMag > 0)
+            {
+                CancelShellReloadForShot();
+            }
+            else
+            {
+                return;
+            }
+        }
+
         if (isFiring && Time.time >= _nextFireTime)
         {
             _nextFireTime = Time.time + (1f / Mathf.Max(0.1f, fireRate));
@@ -473,6 +504,76 @@ public class WeaponController : MonoBehaviour
         bool playedMagOut = false;
         bool playedMagIn = false;
         bool playedRack = false;
+
+        if (isShotgunShellReload)
+        {
+            _cancelShellReloadRequested = false;
+            float perShellDuration = Mathf.Clamp(reloadDuration, 0.20f, 0.85f);
+            AudioClip shellInClip = pistolMagInClip != null ? pistolMagInClip : (rifleMagInClip != null ? rifleMagInClip : reloadClip);
+
+            while (CurrentAmmoInMag < magazineCapacity && ReserveAmmo > 0 && !_cancelShellReloadRequested)
+            {
+                float shellElapsed = 0f;
+                while (shellElapsed < perShellDuration && !_cancelShellReloadRequested)
+                {
+                    shellElapsed += Time.deltaTime;
+                    ReloadProgress = Mathf.Clamp01(shellElapsed / perShellDuration);
+                    Transform vm = hotbarController != null && hotbarController.CurrentViewModel != null
+                        ? hotbarController.CurrentViewModel.transform : null;
+                    if (vm != null)
+                    {
+                        float pulse = Mathf.Sin(ReloadProgress * Mathf.PI);
+                        vm.localPosition = _reloadStartPos + new Vector3(0.03f * pulse, -0.05f * pulse, -0.04f * pulse);
+                        vm.localRotation = _reloadStartRot * Quaternion.Euler(-16f * pulse, 8f * pulse, 22f * pulse);
+                    }
+                    NotifyAmmoStateChanged();
+                    yield return null;
+                }
+
+                if (_cancelShellReloadRequested)
+                    break;
+
+                if (ammoPool != null)
+                {
+                    int taken = ammoPool.ConsumeAmmo(currentAmmoType, 1);
+                    if (taken <= 0) break;
+                    CurrentAmmoInMag = Mathf.Min(magazineCapacity, CurrentAmmoInMag + taken);
+                }
+                else
+                {
+                    CurrentAmmoInMag = Mathf.Min(magazineCapacity, CurrentAmmoInMag + 1);
+                }
+
+                if (shellInClip != null && weaponAudioSource != null)
+                {
+                    weaponAudioSource.pitch = UnityEngine.Random.Range(0.82f, 0.92f);
+                    weaponAudioSource.PlayOneShot(shellInClip, reloadVolume * 0.9f);
+                }
+                NotifyAmmoStateChanged();
+            }
+
+            // Krótkie przeładowanie pompki na koniec (jeśli nie przerwano strzałem)
+            if (!_cancelShellReloadRequested && rackClip != null && weaponAudioSource != null)
+            {
+                weaponAudioSource.pitch = 0.85f;
+                weaponAudioSource.PlayOneShot(rackClip, reloadVolume * 0.85f);
+                yield return new WaitForSeconds(0.14f);
+            }
+
+            Transform endVm = hotbarController != null && hotbarController.CurrentViewModel != null
+                ? hotbarController.CurrentViewModel.transform : null;
+            if (endVm != null)
+            {
+                endVm.localPosition = _reloadStartPos;
+                endVm.localRotation = _reloadStartRot;
+            }
+
+            IsReloading = false;
+            ReloadProgress = 0f;
+            _reloadCoroutine = null;
+            NotifyAmmoStateChanged();
+            yield break;
+        }
 
         float duration = Mathf.Max(0.2f, reloadDuration);
         float elapsed = 0f;
@@ -1115,12 +1216,28 @@ public class WeaponController : MonoBehaviour
         if (_gunsmithFireRateMult > 0.01f)
             fireRate /= _gunsmithFireRateMult;
 
-        GunsmithWeaponId gId = weaponData.ammoType == AmmoType.Rifle ? GunsmithWeaponId.Rifle : GunsmithWeaponId.Pistol;
+        GunsmithWeaponId gId;
+        if (weaponData.ammoType == AmmoType.Shotgun)
+        {
+            gId = weaponData.displayName.IndexOf("Obrzyn", StringComparison.OrdinalIgnoreCase) >= 0
+                ? GunsmithWeaponId.SawedOff
+                : GunsmithWeaponId.NovaShotgun;
+        }
+        else
+        {
+            gId = weaponData.ammoType == AmmoType.Rifle ? GunsmithWeaponId.Rifle : GunsmithWeaponId.Pistol;
+        }
+
         GunsmithWeaponComputedStats gStats = GunsmithProgression.ComputeWeaponStats(gId);
-        float baseWeaponDmg = gId == GunsmithWeaponId.Rifle ? 30f : 25f;
-        float baseWeaponRoF = gId == GunsmithWeaponId.Rifle ? 8.6f : 3.3f;
-        int baseWeaponMag = gId == GunsmithWeaponId.Rifle ? 24 : 7;
-        float baseWeaponReload = gId == GunsmithWeaponId.Rifle ? 2.0f : 1.5f;
+        bool isShotgunWeapon = weaponData.ammoType == AmmoType.Shotgun;
+        bool isSawedOff = gId == GunsmithWeaponId.SawedOff;
+        float baseWeaponDmg = isShotgunWeapon ? (isSawedOff ? 21f : 16f) : (gId == GunsmithWeaponId.Rifle ? 30f : 25f);
+        float baseWeaponRoF = isShotgunWeapon ? (isSawedOff ? 1.35f : 1.15f) : (gId == GunsmithWeaponId.Rifle ? 8.6f : 3.3f);
+        int baseWeaponMag = isShotgunWeapon ? (isSawedOff ? 4 : 8) : (gId == GunsmithWeaponId.Rifle ? 24 : 7);
+        float baseWeaponReload = isShotgunWeapon ? (isSawedOff ? 0.38f : 0.44f) : (gId == GunsmithWeaponId.Rifle ? 2.0f : 1.5f);
+
+        isShotgunShellReload = isShotgunWeapon;
+        baseShotgunPellets = isShotgunWeapon ? (isSawedOff ? 7 : 6) : 1;
 
         bool isRifleWeapon = weaponData.ammoType == AmmoType.Rifle;
         float skillDmgMult = isRifleWeapon ? PlayerProgression.GetRifleDamageSkillMultiplier() : PlayerProgression.GetPistolDamageSkillMultiplier();
@@ -1473,14 +1590,17 @@ public class WeaponController : MonoBehaviour
     private void Shoot()
     {
         Transform originTransform = _cam != null ? _cam.transform : transform;
-        int shots = Mathf.Clamp(pelletCount, 1, 3);
-        float pelletDmgMult = shots == 1 ? 1f : (shots == 2 ? multishotTwoPelletDamageScale : multishotThreePelletDamageScale);
+        int multishotPellets = Mathf.Clamp(pelletCount, 1, 3);
+        int shots = isShotgunShellReload
+            ? Mathf.Max(1, baseShotgunPellets + (multishotPellets - 1) * 2)
+            : multishotPellets;
+        float pelletDmgMult = multishotPellets == 1 ? 1f : (multishotPellets == 2 ? multishotTwoPelletDamageScale : multishotThreePelletDamageScale);
 
         Vector3 visualStart = GetMuzzleWorldPosition(originTransform);
 
         for (int i = 0; i < shots; i++)
         {
-            float fanYaw = shots > 1 ? (i - (shots - 1) * 0.5f) * multishotFanSpreadAngle : 0f;
+            float fanYaw = (!isShotgunShellReload && shots > 1) ? (i - (shots - 1) * 0.5f) * multishotFanSpreadAngle : 0f;
             Vector3 shootDirection = GetShotDirection(originTransform, shots > 1, fanYaw);
             FireSingleRay(originTransform.position, shootDirection, visualStart, pelletDmgMult);
         }

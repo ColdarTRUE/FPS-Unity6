@@ -8085,6 +8085,7 @@ MonoBehaviour:
   maxQueuedImportantEvents: 2
   queuedEventTTLSeconds: 8
   queueMinPriority: 80
+  roundStartSingleLineWindowSeconds: 12
   lowHealthThreshold: 0.3
   killStreakCount: 4
   killStreakWindowSeconds: 6.5
@@ -14235,6 +14236,8 @@ MonoBehaviour:
   weaponHolder: {fileID: 1673934113}
   fppArmPrefab: {fileID: 919132149155446097, guid: 4b9f51e706e65f541a49049eedebd34e, type: 3}
   katanaViewModelPrefab: {fileID: 919132149155446097, guid: d54a411c3299b8e42a61fc594f9ff1ea, type: 3}
+  novaShotgunSlotData: {fileID: 11400000, guid: a4de736adad858147bd13695afb6db68, type: 2}
+  sawedOffSlotData: {fileID: 11400000, guid: e39117060580ef643934ab4b5a18bc42, type: 2}
   playerStats: {fileID: 1890819708415207119}
 --- !u!114 &3538725720221362167
 MonoBehaviour:
@@ -14494,6 +14497,8 @@ MonoBehaviour:
   multishotFanSpreadAngle: 2.6
   multishotTwoPelletDamageScale: 0.82
   multishotThreePelletDamageScale: 0.74
+  isShotgunShellReload: 0
+  baseShotgunPellets: 1
   spreadAngle: 4.5
   piercingCount: 0
   lifesteal: 0

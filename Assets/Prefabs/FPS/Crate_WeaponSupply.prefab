@@ -75,6 +75,7 @@ MonoBehaviour:
   openClip: {fileID: 0}
   rifleAmmoBoxPrefab: {fileID: 919132149155446097, guid: 887c13ced46668546a9947ae42836594, type: 3}
   pistolAmmoBoxPrefab: {fileID: 919132149155446097, guid: 313bf0a9edf854f41a4831a7c385b755, type: 3}
+  shotgunAmmoBoxPrefab: {fileID: 3255777616567913077, guid: ddd98b534b681914e8556a8446a2989b, type: 3}
 --- !u!1001 &5631953735265982764
 PrefabInstance:
   m_ObjectHideFlags: 0

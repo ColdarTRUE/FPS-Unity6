@@ -10,7 +10,9 @@ namespace FPS.Systems
         Bat = 0,
         Pistol = 1,
         Rifle = 2,
-        Katana = 3
+        Katana = 3,
+        NovaShotgun = 4,
+        SawedOff = 5
     }
 
     public enum AttachmentSlotType
@@ -93,7 +95,7 @@ namespace FPS.Systems
             get
             {
                 int val = PlayerPrefs.GetInt(StartingWeaponPrefsKey, (int)GunsmithWeaponId.Bat);
-                if (val < 0 || val > (int)GunsmithWeaponId.Katana)
+                if (val < 0 || val > (int)GunsmithWeaponId.SawedOff)
                     return GunsmithWeaponId.Bat;
                 return (GunsmithWeaponId)val;
             }
@@ -334,6 +336,110 @@ namespace FPS.Systems
                 displayName = "Karbonowy chwyt taktyczny", shortBonusText = "+26% szybkości cięcia  |  +6 DMG",
                 skillPointCost = 2, attackSpeedBonusPct = 26f, damageBonus = 6f
             });
+
+            // ==================== STRZELBA BOJOWA (NOVA) ====================
+            s_catalog.Add(new GunsmithAttachmentDef
+            {
+                id = "nova_muzzle_none", weapon = GunsmithWeaponId.NovaShotgun, slot = AttachmentSlotType.Muzzle,
+                displayName = "Standardowa lufa (baza)", shortBonusText = "Klasyczna pompa Nova",
+                skillPointCost = 0, isDefaultBase = true
+            });
+            s_catalog.Add(new GunsmithAttachmentDef
+            {
+                id = "nova_muzzle_choke", weapon = GunsmithWeaponId.NovaShotgun, slot = AttachmentSlotType.Muzzle,
+                displayName = "Czok precyzyjny", shortBonusText = "-22% rozrzutu śrutu",
+                skillPointCost = 2, spreadBonusPct = -22f
+            });
+            s_catalog.Add(new GunsmithAttachmentDef
+            {
+                id = "nova_muzzle_brake", weapon = GunsmithWeaponId.NovaShotgun, slot = AttachmentSlotType.Muzzle,
+                displayName = "Hamulec wylotowy", shortBonusText = "+3 DMG/śrut  |  -18% odrzutu",
+                skillPointCost = 3, damageBonus = 3f, recoilBonusPct = -18f
+            });
+
+            s_catalog.Add(new GunsmithAttachmentDef
+            {
+                id = "nova_mag_none", weapon = GunsmithWeaponId.NovaShotgun, slot = AttachmentSlotType.Magazine,
+                displayName = "Tuba standardowa (8 nab.)", shortBonusText = "Ładowanie po 1 naboju",
+                skillPointCost = 0, isDefaultBase = true
+            });
+            s_catalog.Add(new GunsmithAttachmentDef
+            {
+                id = "nova_mag_extended", weapon = GunsmithWeaponId.NovaShotgun, slot = AttachmentSlotType.Magazine,
+                displayName = "Powiększona tuba (+2 nab.)", shortBonusText = "+2 naboje w tubie (10 nab.)",
+                skillPointCost = 2, magazineBonus = 2
+            });
+            s_catalog.Add(new GunsmithAttachmentDef
+            {
+                id = "nova_mag_fastloader", weapon = GunsmithWeaponId.NovaShotgun, slot = AttachmentSlotType.Magazine,
+                displayName = "Szybki podajnik sportowy", shortBonusText = "-24% czasu ładowania naboju",
+                skillPointCost = 3, reloadTimeBonusPct = -24f
+            });
+
+            s_catalog.Add(new GunsmithAttachmentDef
+            {
+                id = "nova_optic_none", weapon = GunsmithWeaponId.NovaShotgun, slot = AttachmentSlotType.Optic,
+                displayName = "Muszka światłowodowa (baza)", shortBonusText = "Standardowe przyrządy",
+                skillPointCost = 0, isDefaultBase = true
+            });
+            s_catalog.Add(new GunsmithAttachmentDef
+            {
+                id = "nova_optic_reddot", weapon = GunsmithWeaponId.NovaShotgun, slot = AttachmentSlotType.Optic,
+                displayName = "Kolimator taktyczny", shortBonusText = "-15% rozrzutu  |  -10% odrzutu",
+                skillPointCost = 2, spreadBonusPct = -15f, recoilBonusPct = -10f
+            });
+
+            // ==================== OBRZYN (SAWED-OFF) ====================
+            s_catalog.Add(new GunsmithAttachmentDef
+            {
+                id = "sawed_muzzle_none", weapon = GunsmithWeaponId.SawedOff, slot = AttachmentSlotType.Muzzle,
+                displayName = "Ucięta lufa (baza)", shortBonusText = "Brutalny cios na bliski dystans",
+                skillPointCost = 0, isDefaultBase = true
+            });
+            s_catalog.Add(new GunsmithAttachmentDef
+            {
+                id = "sawed_muzzle_breacher", weapon = GunsmithWeaponId.SawedOff, slot = AttachmentSlotType.Muzzle,
+                displayName = "Korona szturmowa", shortBonusText = "+4 DMG/śrut  |  -10% rozrzutu",
+                skillPointCost = 2, damageBonus = 4f, spreadBonusPct = -10f
+            });
+            s_catalog.Add(new GunsmithAttachmentDef
+            {
+                id = "sawed_muzzle_comp", weapon = GunsmithWeaponId.SawedOff, slot = AttachmentSlotType.Muzzle,
+                displayName = "Kompensator ciężki", shortBonusText = "-25% odrzutu  |  +2 DMG/śrut",
+                skillPointCost = 3, recoilBonusPct = -25f, damageBonus = 2f
+            });
+
+            s_catalog.Add(new GunsmithAttachmentDef
+            {
+                id = "sawed_mag_none", weapon = GunsmithWeaponId.SawedOff, slot = AttachmentSlotType.Magazine,
+                displayName = "Krótka tuba (4 nab.)", shortBonusText = "Szybkie ładowanie po 1 naboju",
+                skillPointCost = 0, isDefaultBase = true
+            });
+            s_catalog.Add(new GunsmithAttachmentDef
+            {
+                id = "sawed_mag_shells", weapon = GunsmithWeaponId.SawedOff, slot = AttachmentSlotType.Magazine,
+                displayName = "Ładownica boczna", shortBonusText = "-28% czasu ładowania naboju",
+                skillPointCost = 2, reloadTimeBonusPct = -28f
+            });
+            s_catalog.Add(new GunsmithAttachmentDef
+            {
+                id = "sawed_mag_extended", weapon = GunsmithWeaponId.SawedOff, slot = AttachmentSlotType.Magazine,
+                displayName = "Przedłużona tuba (+2 nab.)", shortBonusText = "+2 naboje (6)  |  -10% ładowania",
+                skillPointCost = 3, magazineBonus = 2, reloadTimeBonusPct = -10f
+            });
+
+            s_catalog.Add(new GunsmithAttachmentDef
+            {
+                id = "sawed_optic_none", weapon = GunsmithWeaponId.SawedOff, slot = AttachmentSlotType.Optic,
+                displayName = "Ucięty chwyt (baza)", shortBonusText = "Maksymalna poręczność",
+                skillPointCost = 0, isDefaultBase = true
+            });
+            s_catalog.Add(new GunsmithAttachmentDef
+            {
+                id = "sawed_optic_grip", weapon = GunsmithWeaponId.SawedOff, slot = AttachmentSlotType.Optic,
+                displayName = "Chwyt taktyczny + muszka", shortBonusText = "-22% odrzutu  |  -14% rozrzutu",
+                skillPointCost = 2, recoilBonusPct = -22f, spreadBonusPct = -14f
+            });
         }
 
         public static AttachmentSlotType[] GetSlotsForWeapon(GunsmithWeaponId weapon)
@@ -490,7 +596,8 @@ namespace FPS.Systems
             }
 
             stats.attackSpeedOrFireRate *= (1f + speedBonusPct / 100f);
-            stats.reloadTime = Mathf.Max(0.35f, stats.reloadTime * (1f + reloadBonusPct / 100f));
+            float minReload = (weapon == GunsmithWeaponId.NovaShotgun || weapon == GunsmithWeaponId.SawedOff) ? 0.20f : 0.35f;
+            stats.reloadTime = Mathf.Max(minReload, stats.reloadTime * (1f + reloadBonusPct / 100f));
             stats.recoilMultiplier = Mathf.Clamp(1f + recoilBonusPct / 100f, 0.25f, 1.5f);
             stats.spreadMultiplier = Mathf.Clamp(1f + spreadBonusPct / 100f, 0.25f, 1.5f);
             stats.knockbackMultiplier = Mathf.Clamp(1f + knockbackBonusPct / 100f, 0.5f, 2.2f);
@@ -569,6 +676,34 @@ namespace FPS.Systems
                         baseSpreadDegrees = 0.95f,
                         effectiveSpreadDegrees = 0.95f,
                         knockbackMultiplier = 1f
+                    };
+
+                case GunsmithWeaponId.NovaShotgun:
+                    return new GunsmithWeaponComputedStats
+                    {
+                        damage = 16f, // x6 śrucin = 96 DMG z bliska
+                        attackSpeedOrFireRate = 1.15f,
+                        magazineCapacity = 8,
+                        reloadTime = 0.44f, // czas ładowania 1 naboju
+                        recoilMultiplier = 1f,
+                        spreadMultiplier = 1f,
+                        baseSpreadDegrees = 4.2f,
+                        effectiveSpreadDegrees = 4.2f,
+                        knockbackMultiplier = 1.35f
+                    };
+
+                case GunsmithWeaponId.SawedOff:
+                    return new GunsmithWeaponComputedStats
+                    {
+                        damage = 21f, // x7 śrucin = 147 DMG z bardzo bliska
+                        attackSpeedOrFireRate = 1.35f,
+                        magazineCapacity = 4,
+                        reloadTime = 0.38f, // szybkie ładowanie 1 naboju
+                        recoilMultiplier = 1.25f,
+                        spreadMultiplier = 1f,
+                        baseSpreadDegrees = 7.2f,
+                        effectiveSpreadDegrees = 7.2f,
+                        knockbackMultiplier = 1.55f
                     };
 
                 default: // Rifle

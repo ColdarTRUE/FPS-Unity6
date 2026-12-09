@@ -27,6 +27,10 @@ namespace FPS.Systems
         [SerializeField] private GameObject fppArmPrefab;
         [Tooltip("Model FPP Katany (Weapon_Katana.fbx) używany gdy gracz wybierze Katanę jako broń początkową.")]
         public GameObject katanaViewModelPrefab;
+        [Tooltip("Definicja slotu dla Strzelby bojowej (styl Nova z CS2).")]
+        public WeaponSlotData novaShotgunSlotData;
+        [Tooltip("Definicja slotu dla Obrzyna (Sawed-Off).")]
+        public WeaponSlotData sawedOffSlotData;
 
         [Header("Referencje (auto-wyszukiwane jeśli puste)")]
         [SerializeField] private PlayerStats playerStats;
@@ -84,6 +88,18 @@ namespace FPS.Systems
                 int rifleIdx = (int)HotbarSlotType.PrimaryWeapon;
                 if (slots[rifleIdx] != null) _unlockedSlots[rifleIdx] = true;
             }
+            else if (startWep == GunsmithWeaponId.NovaShotgun && novaShotgunSlotData != null)
+            {
+                int priIdx = (int)HotbarSlotType.PrimaryWeapon;
+                slots[priIdx] = novaShotgunSlotData;
+                _unlockedSlots[priIdx] = true;
+            }
+            else if (startWep == GunsmithWeaponId.SawedOff && sawedOffSlotData != null)
+            {
+                int secIdx = (int)HotbarSlotType.SecondaryWeapon;
+                slots[secIdx] = sawedOffSlotData;
+                _unlockedSlots[secIdx] = true;
+            }
         }
 
         private void Start()
@@ -103,6 +119,18 @@ namespace FPS.Systems
                 initialSlot = (int)HotbarSlotType.PrimaryWeapon;
                 if (ammoPool != null && ammoPool.GetAmmo(AmmoType.Rifle) < 60)
                     ammoPool.AddAmmo(AmmoType.Rifle, 60 - ammoPool.GetAmmo(AmmoType.Rifle));
+            }
+            else if (startWep == GunsmithWeaponId.NovaShotgun && IsSlotUnlocked((int)HotbarSlotType.PrimaryWeapon))
+            {
+                initialSlot = (int)HotbarSlotType.PrimaryWeapon;
+                if (ammoPool != null && ammoPool.GetAmmo(AmmoType.Shotgun) < 24)
+                    ammoPool.AddAmmo(AmmoType.Shotgun, 24 - ammoPool.GetAmmo(AmmoType.Shotgun));
+            }
+            else if (startWep == GunsmithWeaponId.SawedOff && IsSlotUnlocked((int)HotbarSlotType.SecondaryWeapon))
+            {
+                initialSlot = (int)HotbarSlotType.SecondaryWeapon;
+                if (ammoPool != null && ammoPool.GetAmmo(AmmoType.Shotgun) < 16)
+                    ammoPool.AddAmmo(AmmoType.Shotgun, 16 - ammoPool.GetAmmo(AmmoType.Shotgun));
             }
             else if (!IsSlotUnlocked(initialSlot))
             {
@@ -149,6 +177,29 @@ namespace FPS.Systems
                 return null;
 
             return slots[index];
+        }
+
+        public bool EquipShotgunWeapon(GunsmithWeaponId shotgunId, bool switchImmediately = true)
+        {
+            if (shotgunId == GunsmithWeaponId.NovaShotgun && novaShotgunSlotData != null)
+            {
+                int idx = (int)HotbarSlotType.PrimaryWeapon;
+                slots[idx] = novaShotgunSlotData;
+                _unlockedSlots[idx] = true;
+                OnSlotUnlocked?.Invoke(idx);
+                if (switchImmediately) SelectSlot(idx);
+                return true;
+            }
+            if (shotgunId == GunsmithWeaponId.SawedOff && sawedOffSlotData != null)
+            {
+                int idx = (int)HotbarSlotType.SecondaryWeapon;
+                slots[idx] = sawedOffSlotData;
+                _unlockedSlots[idx] = true;
+                OnSlotUnlocked?.Invoke(idx);
+                if (switchImmediately) SelectSlot(idx);
+                return true;
+            }
+            return false;
         }
 
         public bool IsSlotUnlocked(int index)
