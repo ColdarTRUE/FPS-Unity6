@@ -1874,14 +1874,14 @@ MonoBehaviour:
   - {fileID: 1529746173}
   - {fileID: 185398149}
   fallbackArenaRadius: 18
-  timeBetweenWaves: 3
+  timeBetweenWaves: 10
   spawnInterval: 0.45
   baseZombiesPerWave: 6
   extraZombiesPerWave: 4
   hpScalingPerWave: 0.22
   damageScalingPerWave: 0.12
   crateWaveNumber: 5
-  crateWaveBreakDuration: 30
+  crateWaveBreakDuration: 15
   weaponCratePrefab: {fileID: 176288389287583632, guid: a7be0f1f85172e44e8dee9f505cc6a78, type: 3}
   crateSpawnPosition: {x: 0, y: 0, z: 0}
   openWorldMode: 0
@@ -7938,6 +7938,7 @@ MonoBehaviour:
   - eventType: 0
     clips:
     - {fileID: 8300000, guid: 423a391c923416b489f2d0bf3d4be401, type: 3}
+    - {fileID: 8300000, guid: 28dcfb9eea15e8a4e87eaa21bfd66ee1, type: 3}
     priority: 100
     playOncePerSession: 1
     playOncePerWave: 0
@@ -7973,6 +7974,7 @@ MonoBehaviour:
   - eventType: 11
     clips:
     - {fileID: 8300000, guid: e94be8d77a7e0844dabe0efc4952f146, type: 3}
+    - {fileID: 8300000, guid: 76ace6b9e1721354e84db26574b22709, type: 3}
     priority: 72
     playOncePerSession: 0
     playOncePerWave: 1
@@ -7987,6 +7989,9 @@ MonoBehaviour:
   - eventType: 10
     clips:
     - {fileID: 8300000, guid: 144f9ba1c1da83241a58b7c56ab40769, type: 3}
+    - {fileID: 8300000, guid: ec9c9964016edd44f9e4a945237e6ea4, type: 3}
+    - {fileID: 8300000, guid: ce0f140548e1f18428205504fa2fe7d1, type: 3}
+    - {fileID: 8300000, guid: bf9d35371dd3f6b4d90a3547a3e477a1, type: 3}
     priority: 65
     playOncePerSession: 0
     playOncePerWave: 1
@@ -8000,6 +8005,13 @@ MonoBehaviour:
     playOncePerSession: 0
     playOncePerWave: 0
     cooldownSeconds: 22
+  - eventType: 13
+    clips:
+    - {fileID: 8300000, guid: e36b47900fa6b3647944911bb54ee61c, type: 3}
+    priority: 55
+    playOncePerSession: 0
+    playOncePerWave: 1
+    cooldownSeconds: 35
   - eventType: 12
     clips:
     - {fileID: 8300000, guid: 2b0bc87c2ede0824396dc960eee51a29, type: 3}
@@ -8017,6 +8029,9 @@ MonoBehaviour:
     playOncePerWave: 0
     cooldownSeconds: 60
   globalMinGapSeconds: 1.5
+  maxQueuedImportantEvents: 2
+  queuedEventTTLSeconds: 8
+  queueMinPriority: 80
   lowHealthThreshold: 0.3
   killStreakCount: 4
   killStreakWindowSeconds: 6.5

@@ -19,7 +19,8 @@ namespace FPS.Systems.Audio
         TankSpawned,
         UpgradePicked,
         LastMagazine,
-        WallTrapPlaced
+        WallTrapPlaced,
+        MedkitUsed
     }
 
     [Serializable]
@@ -98,10 +99,18 @@ namespace FPS.Systems.Audio
         [Header("Kategorie kwestii, priorytety i limity odtwarzania")]
         public List<AnnouncerCategoryConfig> categories = new List<AnnouncerCategoryConfig>();
 
-        [Header("Globalna ochrona przed spamem i seria zabójstw")]
+        [Header("Globalna ochrona przed spamem, kolejka i seria zabójstw")]
         [Range(0f, 10f)]
-        [Tooltip("Minimalna przerwa po zakończeniu kwestii przed kolejną o niższym/równym priorytecie.")]
+        [Tooltip("Minimalna przerwa po zakończeniu kwestii przed kolejną drobną reakcją.")]
         public float globalMinGapSeconds = 1.5f;
+        [Range(0, 4)]
+        [Tooltip("Maksymalna liczba ważnych zdarzeń oczekujących w kolejce, gdy komentator już mówi.")]
+        public int maxQueuedImportantEvents = 2;
+        [Range(2f, 20f)]
+        [Tooltip("Czas ważności (sekundy) zakolejkowanej kwestii — po upływie tego czasu nieaktualne zdarzenie jest pomijane.")]
+        public float queuedEventTTLSeconds = 8f;
+        [Tooltip("Minimalny priorytet kategorii uprawniający do wejścia do kolejki (niższe reakcje są pomijane gdy kanał jest zajęty).")]
+        public int queueMinPriority = 80;
         [Range(0.05f, 0.6f)]
         [Tooltip("Próg niskiego HP (0.30 = 30% max HP), poniżej którego komentator reaguje.")]
         public float lowHealthThreshold = 0.30f;
@@ -152,10 +161,19 @@ namespace FPS.Systems.Audio
         private AudioDistortionFilter _distortion;
         private AudioReverbFilter _reverb;
 
+        private struct QueuedAnnouncerEvent
+        {
+            public AnnouncerEventType EventType;
+            public float EnqueuedAt;
+        }
+
         private bool _hasPlayedIntro;
         private int _currentPlayingPriority = -1;
         private float _lastPlaybackEndTime = -999f;
         private readonly Queue<float> _recentKillTimes = new Queue<float>();
+        private readonly Queue<QueuedAnnouncerEvent> _pendingImportantQueue = new Queue<QueuedAnnouncerEvent>();
+
+        public int PendingQueueCount => _pendingImportantQueue.Count;
 
         public AudioSource Source => _source;
 
@@ -258,6 +276,45 @@ namespace FPS.Systems.Audio
                 _lastPlaybackEndTime = Time.unscaledTime;
                 OnSubtitleCleared?.Invoke();
             }
+
+            // Odtwarzanie ważnych zdarzeń z kolejki po zakończeniu bieżącej kwestii (z krótkim oddechem 0.35s)
+            if (_source != null && !_source.isPlaying && _pendingImportantQueue.Count > 0 && (Time.unscaledTime - _lastPlaybackEndTime) >= 0.35f)
+            {
+                TryDequeueAndPlayNext();
+            }
+        }
+
+        private void TryDequeueAndPlayNext()
+        {
+            float now = Time.unscaledTime;
+            while (_pendingImportantQueue.Count > 0)
+            {
+                QueuedAnnouncerEvent next = _pendingImportantQueue.Dequeue();
+                if ((now - next.EnqueuedAt) > queuedEventTTLSeconds)
+                    continue;
+
+                if (TryPlayEvent(next.EventType))
+                    return;
+            }
+        }
+
+        private bool EnqueueImportantEvent(AnnouncerEventType eventType)
+        {
+            if (maxQueuedImportantEvents <= 0 || _pendingImportantQueue.Count >= maxQueuedImportantEvents)
+                return false;
+
+            foreach (QueuedAnnouncerEvent existing in _pendingImportantQueue)
+            {
+                if (existing.EventType == eventType)
+                    return false;
+            }
+
+            _pendingImportantQueue.Enqueue(new QueuedAnnouncerEvent
+            {
+                EventType = eventType,
+                EnqueuedAt = Time.unscaledTime
+            });
+            return true;
         }
 
         public void EnsureFilterChain()
@@ -292,6 +349,7 @@ namespace FPS.Systems.Audio
             EnsureCategoryExists(AnnouncerEventType.LowHealth, 70, playOncePerSession: false, playOncePerWave: true, cooldown: 35f);
             EnsureCategoryExists(AnnouncerEventType.UpgradePicked, 65, playOncePerSession: false, playOncePerWave: true, cooldown: 25f);
             EnsureCategoryExists(AnnouncerEventType.KillStreak, 60, playOncePerSession: false, playOncePerWave: false, cooldown: 22f);
+            EnsureCategoryExists(AnnouncerEventType.MedkitUsed, 55, playOncePerSession: false, playOncePerWave: true, cooldown: 35f);
             EnsureCategoryExists(AnnouncerEventType.WallTrapPlaced, 52, playOncePerSession: true, playOncePerWave: false, cooldown: 60f);
             EnsureCategoryExists(AnnouncerEventType.FloorTrapPlaced, 50, playOncePerSession: true, playOncePerWave: false, cooldown: 60f);
 
@@ -421,13 +479,15 @@ namespace FPS.Systems.Audio
             if (cfg.cooldownSeconds > 0f && (now - cfg.lastPlayedTime) < cfg.cooldownSeconds)
                 return false;
 
-            // Ochrona przed nakładaniem: tylko wyższy priorytet może przerwać aktualnie grającą kwestię
+            // BLOKADA PRZERYWANIA: żaden nowy dźwięk nie może uciąć aktualnie odtwarzanej kwestii!
             if (_source != null && _source.isPlaying)
             {
-                if (cfg.priority <= _currentPlayingPriority)
-                    return false;
+                if (cfg.priority >= queueMinPriority)
+                    EnqueueImportantEvent(eventType);
+                return false;
             }
-            else if (cfg.priority < 80 && (now - _lastPlaybackEndTime) < globalMinGapSeconds)
+
+            if (cfg.priority < queueMinPriority && (now - _lastPlaybackEndTime) < globalMinGapSeconds)
             {
                 return false;
             }
@@ -595,6 +655,12 @@ namespace FPS.Systems.Audio
         {
             if (Instance == null) return;
             Instance.TryPlayEvent(AnnouncerEventType.LastMagazine);
+        }
+
+        public static void NotifyMedkitUsed()
+        {
+            if (Instance == null) return;
+            Instance.TryPlayEvent(AnnouncerEventType.MedkitUsed);
         }
 
         public static void NotifyLowHealth(float healthRatio)

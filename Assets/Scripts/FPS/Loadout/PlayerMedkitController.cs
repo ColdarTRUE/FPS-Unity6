@@ -512,6 +512,7 @@ namespace FPS.Systems
 
             OnMedkitCountChanged?.Invoke(_medkitCount, MaxMedkits);
             OnMedkitMessage?.Invoke($"Użyto apteczki: +{Mathf.RoundToInt(gained)} HP");
+            FPS.Systems.Audio.ArenaAnnouncer.NotifyMedkitUsed();
         }
 
         private void RestoreWeaponViewModel()

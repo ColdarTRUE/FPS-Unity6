@@ -30,7 +30,8 @@ public class WaveManager : MonoBehaviour
     public float fallbackArenaRadius = 18f;
 
     [Header("Konfiguracja Fal i Skalowania")]
-    public float timeBetweenWaves = 3f;
+    [Tooltip("Standardowa przerwa między kolejnymi falami (domyślnie 10s).")]
+    public float timeBetweenWaves = 10f;
     public float spawnInterval = 0.45f;
     public int baseZombiesPerWave = 6;
     public int extraZombiesPerWave = 4;
@@ -40,9 +41,9 @@ public class WaveManager : MonoBehaviour
     public float damageScalingPerWave = 0.12f;
 
     [Header("Przerwa przed 5. falą i Skrzynka z bronią")]
-    [Tooltip("Przed tą falą uruchamia się długa przerwa (30s) i pojawia się skrzynka na środku areny.")]
+    [Tooltip("Przed tą falą uruchamia się wydłużona przerwa (15s) i pojawia się skrzynka na środku areny.")]
     public int crateWaveNumber = 5;
-    public float crateWaveBreakDuration = 30f;
+    public float crateWaveBreakDuration = 15f;
     public GameObject weaponCratePrefab;
     public Vector3 crateSpawnPosition = new Vector3(0f, 0.5f, 0f);
 
