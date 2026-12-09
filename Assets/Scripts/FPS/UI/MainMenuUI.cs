@@ -474,11 +474,11 @@ namespace FPS.Systems.UI
         {
             if (_cheatGodModeButton != null)
             {
-                bool on = PlayerProgression.CheatGodMode;
+                bool on = PlayerProgression.DebugModeEnabled;
                 Image img = _cheatGodModeButton.GetComponent<Image>();
                 if (img != null) img.color = on ? new Color(0.16f, 0.56f, 0.30f, 0.96f) : new Color(0.22f, 0.25f, 0.32f, 0.96f);
                 if (_cheatGodModeLabel != null)
-                    _cheatGodModeLabel.text = $"God Mode (skrót B): {(on ? "WŁĄCZONY" : "WYŁĄCZONY")}";
+                    _cheatGodModeLabel.text = $"Tryb debugowania (F1): {(on ? "WŁĄCZONY" : "WYŁĄCZONY")}";
             }
 
             if (_cheatInfinityButton != null)
@@ -1122,14 +1122,14 @@ namespace FPS.Systems.UI
                 chTxt.raycastTarget = false;
 
                 _cheatGodModeButton = CreateModalButton(
-                    optionsPanel.transform, "CheatGodModeButton", "God Mode (skrót B): WYŁĄCZONY",
+                    optionsPanel.transform, "CheatGodModeButton", "Tryb debugowania (F1): WYŁĄCZONY",
                     new Vector2(0f, -50f), new Vector2(434f, 40f),
                     new Color(0.22f, 0.25f, 0.32f, 0.96f), sharedFont);
                 _cheatGodModeLabel = _cheatGodModeButton.GetComponentInChildren<TMP_Text>(true);
                 if (_cheatGodModeLabel != null) _cheatGodModeLabel.fontSize = 17f;
                 _cheatGodModeButton.onClick.AddListener(() =>
                 {
-                    PlayerProgression.CheatGodMode = !PlayerProgression.CheatGodMode;
+                    PlayerProgression.DebugModeEnabled = !PlayerProgression.DebugModeEnabled;
                     RefreshCheatsUI();
                     ClearUiSelection();
                 });

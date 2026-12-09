@@ -74,9 +74,10 @@ namespace FPS.Systems.UI
             if (kb == null || !kb.escapeKey.wasPressedThisFrame)
                 return;
 
-            // Nie otwieramy pauzy, gdy aktywny jest podgląd pułapki, TAB lub ekran ulepszeń
+            // Nie otwieramy pauzy, gdy aktywny jest podgląd pułapki, TAB, panel debugowania (F1) lub ekran ulepszeń
             if (!IsPauseOpen)
             {
+                if (DebugModeOverlayUI.IsMenuOpen) return;
                 if (UpgradeManager.IsUpgradeScreenOpen) return;
                 if (_hotbarController != null && _hotbarController.IsInventoryMenuOpen) return;
                 if (_playerInteractor != null && _playerInteractor.IsPlacementPreviewActive) return;
@@ -121,11 +122,11 @@ namespace FPS.Systems.UI
         {
             if (_godModeBtn != null)
             {
-                bool on = PlayerProgression.CheatGodMode;
+                bool on = PlayerProgression.DebugModeEnabled;
                 Image img = _godModeBtn.GetComponent<Image>();
                 if (img != null) img.color = on ? new Color(0.16f, 0.56f, 0.30f, 0.96f) : new Color(0.22f, 0.25f, 0.32f, 0.96f);
                 if (_godModeLabel != null)
-                    _godModeLabel.text = $"God Mode (skrót B): {(on ? "WŁĄCZONY" : "WYŁĄCZONY")}";
+                    _godModeLabel.text = $"Tryb debugowania (F1): {(on ? "WŁĄCZONY" : "WYŁĄCZONY")}";
             }
 
             if (_infinityBtn != null)
@@ -242,10 +243,10 @@ namespace FPS.Systems.UI
 
             CreateLabel(card.transform, "CheatsHeader", "— CHEATY —", 17f, FontStyles.Bold, new Color(1f, 0.80f, 0.30f, 1f), new Vector2(0f, -58f), new Vector2(400f, 24f), font);
 
-            _godModeBtn = CreateButton(card.transform, "GodModeBtn", "God Mode (skrót B): WYŁĄCZONY", new Vector2(0f, -100f), new Vector2(404f, 40f), new Color(0.22f, 0.25f, 0.32f, 1f), font, out _godModeLabel);
+            _godModeBtn = CreateButton(card.transform, "GodModeBtn", "Tryb debugowania (F1): WYŁĄCZONY", new Vector2(0f, -100f), new Vector2(404f, 40f), new Color(0.22f, 0.25f, 0.32f, 1f), font, out _godModeLabel);
             _godModeBtn.onClick.AddListener(() =>
             {
-                PlayerProgression.CheatGodMode = !PlayerProgression.CheatGodMode;
+                PlayerProgression.DebugModeEnabled = !PlayerProgression.DebugModeEnabled;
                 RefreshCheatsUI();
             });
 

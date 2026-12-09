@@ -140,7 +140,7 @@ public class PlayerStats : MonoBehaviour
         if (IsDead)
             return;
 
-        // Klawisz B: przełącznik Godmode (niezniszczalność)
+        // Klawisz B: szybki przełącznik God Mode (aktywuje też Tryb debugowania)
         if (Keyboard.current != null && Keyboard.current.bKey.wasPressedThisFrame)
         {
             ToggleGodmode();
@@ -161,6 +161,8 @@ public class PlayerStats : MonoBehaviour
     public void SetGodmode(bool enabled)
     {
         isGodmode = enabled;
+        if (enabled && !PlayerProgression.DebugModeEnabled)
+            PlayerProgression.DebugModeEnabled = true;
         if (PlayerProgression.CheatGodMode != enabled)
             PlayerProgression.CheatGodMode = enabled;
         UpdateUI();
@@ -356,7 +358,9 @@ public class PlayerStats : MonoBehaviour
 
         if (godmodeIndicatorText != null)
         {
-            bool showGod = isGodmode && !IsDead;
+            // Gdy aktywny jest zunifikowany znacznik DebugModeOverlayUI, nie dublujemy napisu na HUD-zie
+            bool handledByDebugOverlay = FPS.Systems.UI.DebugModeOverlayUI.Instance != null;
+            bool showGod = isGodmode && !IsDead && !handledByDebugOverlay;
             godmodeIndicatorText.gameObject.SetActive(showGod);
             if (showGod)
                 godmodeIndicatorText.text = "GODMODE: ON";

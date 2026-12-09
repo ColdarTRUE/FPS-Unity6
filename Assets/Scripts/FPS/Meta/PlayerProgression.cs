@@ -47,6 +47,7 @@ namespace FPS.Systems
         private const string MedkitSpeedLevelKey = "FPS_Skill_MedkitSpeed";
         private const string MedkitCapacityDropLevelKey = "FPS_Skill_MedkitCapDrop";
         private const string CheatGodModeKey = "FPS_Cheat_GodMode";
+        private const string CheatDebugModeKey = "FPS_Cheat_DebugMode";
         private const string CheatUnlockInfinityKey = "FPS_Cheat_UnlockInfinity";
         private const string MasterVolumeKey = "FPS_MasterVolume";
         private const string AnnouncerVolumeKey = "FPS_AnnouncerVolume";
@@ -140,6 +141,22 @@ namespace FPS.Systems
                 case 0: return "MAŁE";
                 case 2: return "DUŻE";
                 default: return "ŚREDNIE";
+            }
+        }
+
+        public static bool DebugModeEnabled
+        {
+            get => PlayerPrefs.GetInt(CheatDebugModeKey, 0) == 1;
+            set
+            {
+                bool current = DebugModeEnabled;
+                if (current == value) return;
+                PlayerPrefs.SetInt(CheatDebugModeKey, value ? 1 : 0);
+                if (!value && CheatGodMode)
+                    PlayerPrefs.SetInt(CheatGodModeKey, 0);
+                PlayerPrefs.Save();
+                OnCheatsChanged?.Invoke();
+                OnProgressionChanged?.Invoke();
             }
         }
 
@@ -557,6 +574,7 @@ namespace FPS.Systems
                 MedkitSpeedLevelKey,
                 MedkitCapacityDropLevelKey,
                 CheatGodModeKey,
+                CheatDebugModeKey,
                 CheatUnlockInfinityKey
             };
 

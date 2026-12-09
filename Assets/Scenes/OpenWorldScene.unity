@@ -22377,6 +22377,7 @@ GameObject:
   - component: {fileID: 847316234}
   - component: {fileID: 847316235}
   - component: {fileID: 847316236}
+  - component: {fileID: 847316237}
   m_Layer: 0
   m_Name: GameCanvas
   m_TagString: Untagged
@@ -22598,6 +22599,27 @@ MonoBehaviour:
   dockedUnderRadarTopLeft: {x: 20, y: -316}
   dockedIconSize: 54
   dockedIconSpacing: 10
+--- !u!114 &847316237
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 847316227}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8a135838a922b5d4694e144ffa9871c8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FPS.Systems.UI.DebugModeOverlayUI
+  woodItemData: {fileID: 11400000, guid: d6d2f5374c80d53498f0c797a911736c, type: 2}
+  scrapItemData: {fileID: 11400000, guid: 7a9d78a8880b0e545933002d6cd4b73c, type: 2}
+  floorTrapItemData: {fileID: 11400000, guid: f200796e8d5dded4b83f1010c433f1d6, type: 2}
+  electricTrapItemData: {fileID: 11400000, guid: 571a4195859ca9445b875d2a630808f1, type: 2}
+  supplyCratePrefab: {fileID: 176288389287583632, guid: a7be0f1f85172e44e8dee9f505cc6a78, type: 3}
+  floorTrapPrefab: {fileID: 3826492506194067382, guid: a1fec757ca555d0429d2569c6904fbd2, type: 3}
+  noclipSpeed: 12
+  noclipSprintMultiplier: 2.4
+  noclipLookSensitivity: 0.16
 --- !u!1 &849650712
 GameObject:
   m_ObjectHideFlags: 0
