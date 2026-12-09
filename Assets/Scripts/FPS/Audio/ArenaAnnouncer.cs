@@ -563,28 +563,29 @@ namespace FPS.Systems.Audio
             if (cfg.cooldownSeconds > 0f && (now - cfg.lastPlayedTime) < cfg.cooldownSeconds)
                 return false;
 
-            // Podczas pauzy (ESC) nie uruchamiamy nowego głosu — ważne zdarzenia trafiają do kolejki
+            // Podczas pauzy (ESC) nie uruchamiamy nowego głosu — ważne zdarzenia i jednorazówki trafiają do kolejki
             if (_isPausedByMenu)
             {
-                if (cfg.priority >= queueMinPriority)
+                if (cfg.priority >= queueMinPriority || cfg.playOncePerSession)
                     EnqueueImportantEvent(eventType);
                 return false;
             }
 
             // BLOKADA PRZERYWANIA: żaden nowy dźwięk nie może uciąć aktualnie odtwarzanej kwestii!
+            // Ważne zdarzenia ORAZ jednorazowe kwestie sesji (np. pierwsze postawienie pułapki ściennej/podłogowej) trafiają do kolejki.
             if (_source != null && _source.isPlaying)
             {
-                if (cfg.priority >= queueMinPriority)
+                if (cfg.priority >= queueMinPriority || cfg.playOncePerSession)
                     EnqueueImportantEvent(eventType);
                 return false;
             }
 
-            if (cfg.priority < queueMinPriority && (now - _lastPlaybackEndTime) < globalMinGapSeconds)
+            if (cfg.priority < queueMinPriority && !cfg.playOncePerSession && (now - _lastPlaybackEndTime) < globalMinGapSeconds)
             {
                 return false;
             }
 
-            AudioClip chosen = PickRandomClipNoImmediateRepeat(cfg);
+            AudioClip chosen = PickClipForCategory(cfg);
             if (chosen == null)
                 return false;
 
@@ -595,6 +596,27 @@ namespace FPS.Systems.Audio
             cfg.playedThisWave = true;
             cfg.lastPlayedTime = now;
             return true;
+        }
+
+        private static AudioClip PickClipForCategory(AnnouncerCategoryConfig cfg)
+        {
+            if (cfg == null || cfg.clips == null || cfg.clips.Count == 0)
+                return null;
+
+            // Przy pierwszym postawieniu pułapki ściennej w sesji priorytetowo odtwarzamy trap_wall_1
+            if (cfg.eventType == AnnouncerEventType.WallTrapPlaced && !cfg.playedThisSession)
+            {
+                for (int i = 0; i < cfg.clips.Count; i++)
+                {
+                    if (cfg.clips[i] != null && string.Equals(cfg.clips[i].name, "trap_wall_1", StringComparison.OrdinalIgnoreCase))
+                    {
+                        cfg.lastClipIndex = i;
+                        return cfg.clips[i];
+                    }
+                }
+            }
+
+            return PickRandomClipNoImmediateRepeat(cfg);
         }
 
         private static AudioClip PickRandomClipNoImmediateRepeat(AnnouncerCategoryConfig cfg)
