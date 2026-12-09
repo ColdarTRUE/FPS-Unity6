@@ -42,7 +42,7 @@ namespace FPS.Systems
                 bool shouldEnable = activeIds != null && activeIds.Contains(attId);
                 t.gameObject.SetActive(shouldEnable);
 
-                if (shouldEnable && (attId.Contains("suppressor") || attId.Contains("comp") || attId.Contains("brake") || attId.Contains("choke") || attId.Contains("breacher")))
+                if (shouldEnable && (attId.Contains("suppressor") || attId.Contains("comp") || attId.Contains("brake") || attId.Contains("choke") || attId.Contains("breacher") || attId.Contains("longbarrel")))
                     hasExtendedMuzzle = true;
             }
 
