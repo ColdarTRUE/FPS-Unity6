@@ -17,6 +17,13 @@ namespace FPS.Systems
         [Header("Amunicja startowa po otwarciu skrzynki")]
         [SerializeField] private int pistolStarterAmmo = 21;
         [SerializeField] private int rifleStarterAmmo = 60;
+        [SerializeField] private int shotgunStarterAmmo = 16;
+
+        [Header("Wagi losowania broni ze skrzyni (Karabin / Pistolet / Strzelba Nova / Obrzyn)")]
+        [SerializeField] private float rifleDropWeight = 28f;
+        [SerializeField] private float pistolDropWeight = 26f;
+        [SerializeField] private float novaDropWeight = 24f;
+        [SerializeField] private float sawedOffDropWeight = 22f;
 
         [Header("Animacja otwarcia i czas pozostania skrzyni")]
         [SerializeField] private float lidOpenDuration = 0.55f;
@@ -79,26 +86,39 @@ namespace FPS.Systems
             ParticleSystem sparks = SpawnGoldenSparks();
             Light glowLight = SpawnGoldenGlowLight();
 
-            // 2. Wybór broni (50/50 między Pistoletem a Karabinem)
-            int rifleSlot = (int)HotbarSlotType.PrimaryWeapon;
-            int pistolSlot = (int)HotbarSlotType.SecondaryWeapon;
-            bool rifleUnlocked = hotbar.IsSlotUnlocked(rifleSlot);
-            bool pistolUnlocked = hotbar.IsSlotUnlocked(pistolSlot);
-
+            // 2. Losowanie broni palnej ze skrzyni (Karabin / Pistolet / Strzelba Nova / Obrzyn)
+            GunsmithWeaponId rolledWeapon = RollCrateWeapon(hotbar);
             int chosenSlot;
-            if (!rifleUnlocked && !pistolUnlocked)
-                chosenSlot = Random.value < 0.5f ? pistolSlot : rifleSlot;
-            else if (!pistolUnlocked)
-                chosenSlot = pistolSlot;
-            else if (!rifleUnlocked)
-                chosenSlot = rifleSlot;
-            else
-                chosenSlot = Random.value < 0.5f ? pistolSlot : rifleSlot;
-
-            bool isRifle = chosenSlot == rifleSlot;
-            string weaponName = isRifle ? "KARABIN" : "PISTOLET";
-            AmmoType ammoType = isRifle ? AmmoType.Rifle : AmmoType.Pistol;
-            int ammoAmount = isRifle ? rifleStarterAmmo : pistolStarterAmmo;
+            string weaponName;
+            AmmoType ammoType;
+            int ammoAmount;
+            switch (rolledWeapon)
+            {
+                case GunsmithWeaponId.NovaShotgun:
+                    chosenSlot = (int)HotbarSlotType.PrimaryWeapon;
+                    weaponName = "STRZELBA NOVA";
+                    ammoType = AmmoType.Shotgun;
+                    ammoAmount = shotgunStarterAmmo;
+                    break;
+                case GunsmithWeaponId.SawedOff:
+                    chosenSlot = (int)HotbarSlotType.SecondaryWeapon;
+                    weaponName = "OBRZYN";
+                    ammoType = AmmoType.Shotgun;
+                    ammoAmount = shotgunStarterAmmo;
+                    break;
+                case GunsmithWeaponId.Rifle:
+                    chosenSlot = (int)HotbarSlotType.PrimaryWeapon;
+                    weaponName = "KARABIN";
+                    ammoType = AmmoType.Rifle;
+                    ammoAmount = rifleStarterAmmo;
+                    break;
+                default:
+                    chosenSlot = (int)HotbarSlotType.SecondaryWeapon;
+                    weaponName = "PISTOLET";
+                    ammoType = AmmoType.Pistol;
+                    ammoAmount = pistolStarterAmmo;
+                    break;
+            }
 
             int medkitsToDrop = 1;
             float bonusChance = PlayerProgression.GetMedkitBonusDropChance();
@@ -124,7 +144,7 @@ namespace FPS.Systems
                 if (!lootSpawned && t >= 0.42f)
                 {
                     lootSpawned = true;
-                    SpawnPhysicalCrateLoot(hotbar, chosenSlot, weaponName, ammoType, ammoAmount, medkitsToDrop);
+                    SpawnPhysicalCrateLoot(hotbar, rolledWeapon, chosenSlot, weaponName, ammoType, ammoAmount, medkitsToDrop);
                 }
 
                 yield return null;
@@ -134,7 +154,7 @@ namespace FPS.Systems
                 _lidPivot.localRotation = _lidClosedRot * Quaternion.Euler(lidOpenAngle, 0f, 0f);
 
             if (!lootSpawned)
-                SpawnPhysicalCrateLoot(hotbar, chosenSlot, weaponName, ammoType, ammoAmount, medkitsToDrop);
+                SpawnPhysicalCrateLoot(hotbar, rolledWeapon, chosenSlot, weaponName, ammoType, ammoAmount, medkitsToDrop);
 
             // 4. Skrzynia pozostaje otwarta na arenie przez kilka sekund ze złotymi iskrami
             float stayElapsed = 0f;
@@ -167,8 +187,29 @@ namespace FPS.Systems
             Destroy(gameObject);
         }
 
+        public GunsmithWeaponId RollCrateWeapon(WeaponHotbarController hotbar)
+        {
+            float wRifle = Mathf.Max(0f, rifleDropWeight);
+            float wPistol = Mathf.Max(0f, pistolDropWeight);
+            float wNova = (hotbar == null || hotbar.novaShotgunSlotData != null) ? Mathf.Max(0f, novaDropWeight) : 0f;
+            float wSawed = (hotbar == null || hotbar.sawedOffSlotData != null) ? Mathf.Max(0f, sawedOffDropWeight) : 0f;
+
+            float total = wRifle + wPistol + wNova + wSawed;
+            if (total <= 0.001f)
+                return GunsmithWeaponId.Rifle;
+
+            float roll = Random.value * total;
+            if (roll < wRifle) return GunsmithWeaponId.Rifle;
+            roll -= wRifle;
+            if (roll < wPistol) return GunsmithWeaponId.Pistol;
+            roll -= wPistol;
+            if (roll < wNova) return GunsmithWeaponId.NovaShotgun;
+            return GunsmithWeaponId.SawedOff;
+        }
+
         private void SpawnPhysicalCrateLoot(
             WeaponHotbarController hotbar,
+            GunsmithWeaponId rolledWeapon,
             int chosenSlot,
             string weaponName,
             AmmoType ammoType,
@@ -179,7 +220,16 @@ namespace FPS.Systems
             float groundY = transform.position.y + 0.22f;
 
             // 1) Broń palna na ziemię (kierunek w przód-prawo) — wyłącznie z aktywnymi dodatkami gracza (bez cudzych/wszystkich Att_*)
-            WeaponSlotData slotData = hotbar != null ? hotbar.GetSlot(chosenSlot) : null;
+            WeaponSlotData slotData = null;
+            if (hotbar != null)
+            {
+                if (rolledWeapon == GunsmithWeaponId.NovaShotgun && hotbar.novaShotgunSlotData != null)
+                    slotData = hotbar.novaShotgunSlotData;
+                else if (rolledWeapon == GunsmithWeaponId.SawedOff && hotbar.sawedOffSlotData != null)
+                    slotData = hotbar.sawedOffSlotData;
+                else
+                    slotData = hotbar.GetSlot(chosenSlot);
+            }
             GameObject weaponDrop = CreateLootObject(
                 $"Drop_{weaponName}",
                 spawnOrigin,
@@ -190,14 +240,14 @@ namespace FPS.Systems
             );
             WeaponAttachmentVisuals dropAtt = weaponDrop.GetComponentInChildren<WeaponAttachmentVisuals>(true);
             if (dropAtt == null) dropAtt = weaponDrop.AddComponent<WeaponAttachmentVisuals>();
-            dropAtt.weaponId = chosenSlot == (int)HotbarSlotType.PrimaryWeapon ? GunsmithWeaponId.Rifle : GunsmithWeaponId.Pistol;
+            dropAtt.weaponId = rolledWeapon;
             dropAtt.ApplyFromProgression();
 
             CrateLootPickup wPickup = weaponDrop.AddComponent<CrateLootPickup>();
             Vector3 wDir = (transform.forward * 0.85f + transform.right * 0.55f).normalized;
             wPickup.InitializeAndLaunch(
                 CrateLootKind.FirearmWeapon, weaponName, chosenSlot, ammoType, 1,
-                wDir * 2.35f + Vector3.up * 4.4f, groundY + 0.08f, 0.55f
+                wDir * 2.35f + Vector3.up * 4.4f, groundY + 0.08f, 0.55f, rolledWeapon
             );
 
             // 2) Apteczka(i) na ziemię (kierunek w przód-lewo)
@@ -233,7 +283,8 @@ namespace FPS.Systems
             );
             CrateLootPickup aPickup = ammoDrop.AddComponent<CrateLootPickup>();
             Vector3 aDir = (-transform.forward * 0.55f + transform.right * 0.85f).normalized;
-            string ammoLabel = ammoType == AmmoType.Rifle ? "Amunicja (Karabin)" : "Amunicja (Pistolet)";
+            string ammoLabel = ammoType == AmmoType.Shotgun ? "Amunicja (Strzelba)"
+                : (ammoType == AmmoType.Rifle ? "Amunicja (Karabin)" : "Amunicja (Pistolet)");
             float ammoRestY = ammoVisualPrefab != null ? (transform.position.y + 0.04f) : (groundY - 0.04f);
             aPickup.InitializeAndLaunch(
                 CrateLootKind.Ammo, ammoLabel, -1, ammoType, ammoAmount,

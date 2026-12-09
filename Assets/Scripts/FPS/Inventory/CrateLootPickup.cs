@@ -17,6 +17,7 @@ namespace FPS.Systems
     {
         public CrateLootKind lootKind;
         public int weaponSlotIndex = -1;
+        public GunsmithWeaponId gunsmithWeaponId = GunsmithWeaponId.Pistol;
         public string displayName = "Przedmiot";
         public AmmoType ammoType = AmmoType.Pistol;
         public int amount = 1;
@@ -42,11 +43,13 @@ namespace FPS.Systems
             int qty,
             Vector3 initialVelocity,
             float targetGroundY,
-            float pickupGraceDelay = 0.55f)
+            float pickupGraceDelay = 0.55f,
+            GunsmithWeaponId weaponId = GunsmithWeaponId.Pistol)
         {
             lootKind = kind;
             displayName = label;
             weaponSlotIndex = slotIdx;
+            gunsmithWeaponId = weaponId;
             ammoType = aType;
             amount = Mathf.Max(1, qty);
             _velocity = initialVelocity;

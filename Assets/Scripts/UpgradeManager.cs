@@ -107,38 +107,81 @@ public class UpgradeManager : MonoBehaviour
 
     public static UpgradeRarity GetMinRarityForUpgrade(UpgradeType type)
     {
-        return type == UpgradeType.Multishot ? UpgradeRarity.Legendary : UpgradeRarity.Common;
+        switch (type)
+        {
+            // Wyłącznie Czerwona (Legendarna)
+            case UpgradeType.Multishot:
+            case UpgradeType.DamagePercent:
+            case UpgradeType.FireRatePercent:
+            case UpgradeType.Piercing:
+            case UpgradeType.BurnBullets:
+            case UpgradeType.FreezeBullets:
+            case UpgradeType.Lifesteal:
+                return UpgradeRarity.Legendary;
+
+            // Wyłącznie Fioletowa (Epicka)
+            case UpgradeType.MaxHealthAndHeal:
+            case UpgradeType.MeleeDamage:
+            case UpgradeType.MeleeCleave:
+            case UpgradeType.MeleeStun:
+            case UpgradeType.TrapDamage:
+            case UpgradeType.ElectricTrapDamage:
+            case UpgradeType.PoisonFloorTrap:
+                return UpgradeRarity.Epic;
+
+            // Wyłącznie Niebieska (Rzadka)
+            case UpgradeType.LargerMagazine:
+            case UpgradeType.FasterReload:
+            case UpgradeType.MoveSpeedPercent:
+            case UpgradeType.MeleeRange:
+            case UpgradeType.MeleeSpeedAndKnockback:
+            case UpgradeType.TrapDurability:
+            case UpgradeType.ElectricTrapDurability:
+                return UpgradeRarity.Rare;
+
+            // Szara / Zielona (ekonomiczne i pomocnicze)
+            default:
+                return UpgradeRarity.Common;
+        }
     }
 
     public static UpgradeRarity GetMaxRarityForUpgrade(UpgradeType type)
     {
         switch (type)
         {
-            // Wyłącznie czerwona (Legendarna)
+            // Wyłącznie Czerwona (Legendarna)
             case UpgradeType.Multishot:
+            case UpgradeType.DamagePercent:
+            case UpgradeType.FireRatePercent:
+            case UpgradeType.Piercing:
+            case UpgradeType.BurnBullets:
+            case UpgradeType.FreezeBullets:
+            case UpgradeType.Lifesteal:
                 return UpgradeRarity.Legendary;
 
-            // Karty ekonomiczne / QoL — nigdy czerwone ani fioletowe (Szara / Zielona / Niebieska)
-            case UpgradeType.PickupRadius:
-            case UpgradeType.MoreFoundAmmo:
-            case UpgradeType.EfficientAmmoCrafting:
-                return UpgradeRarity.Rare;
-
-            // Karty taktyczne i mobilnościowe — Szara do Fioletowej (bez Czerwonej)
-            case UpgradeType.MoveSpeedPercent:
-            case UpgradeType.LargerMagazine:
-            case UpgradeType.FasterReload:
-            case UpgradeType.StaminaEfficiency:
-            case UpgradeType.TrapDurability:
-            case UpgradeType.ElectricTrapDurability:
-            case UpgradeType.MeleeRange:
-            case UpgradeType.MeleeSpeedAndKnockback:
+            // Wyłącznie Fioletowa (Epicka)
+            case UpgradeType.MaxHealthAndHeal:
+            case UpgradeType.MeleeDamage:
+            case UpgradeType.MeleeCleave:
             case UpgradeType.MeleeStun:
+            case UpgradeType.TrapDamage:
+            case UpgradeType.ElectricTrapDamage:
+            case UpgradeType.PoisonFloorTrap:
                 return UpgradeRarity.Epic;
 
-            // Główne karty bojowe / obrażeń / przeżycia — pełny zakres (Szara do Czerwonej)
+            // Wyłącznie Niebieska (Rzadka)
+            case UpgradeType.LargerMagazine:
+            case UpgradeType.FasterReload:
+            case UpgradeType.MoveSpeedPercent:
+            case UpgradeType.MeleeRange:
+            case UpgradeType.MeleeSpeedAndKnockback:
+            case UpgradeType.TrapDurability:
+            case UpgradeType.ElectricTrapDurability:
+                return UpgradeRarity.Rare;
+
+            // Szara / Zielona (nigdy niebieska, fioletowa ani czerwona)
             default:
-                return UpgradeRarity.Legendary;
+                return UpgradeRarity.Uncommon;
         }
     }
 
@@ -623,12 +666,13 @@ public class UpgradeManager : MonoBehaviour
 
     private static UpgradeRarity RollUpgradeRarity()
     {
-        // Wagi losowania: Szara 42%, Zielona 28%, Niebieska 16%, Fioletowa 10%, Czerwona 4%
+        // Wagi losowania dopasowane do twardych progów rzadkości kart:
+        // Szara 18%, Zielona 18%, Niebieska 28%, Fioletowa 22%, Czerwona 14%
         float roll = UnityEngine.Random.value * 100f;
-        if (roll < 42f) return UpgradeRarity.Common;
-        if (roll < 70f) return UpgradeRarity.Uncommon;
-        if (roll < 86f) return UpgradeRarity.Rare;
-        if (roll < 96f) return UpgradeRarity.Epic;
+        if (roll < 18f) return UpgradeRarity.Common;
+        if (roll < 36f) return UpgradeRarity.Uncommon;
+        if (roll < 64f) return UpgradeRarity.Rare;
+        if (roll < 86f) return UpgradeRarity.Epic;
         return UpgradeRarity.Legendary;
     }
 

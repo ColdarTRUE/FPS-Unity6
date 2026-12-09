@@ -678,11 +678,20 @@ namespace FPS.Systems
             switch (loot.lootKind)
             {
                 case CrateLootKind.FirearmWeapon:
-                    if (hotbarController != null && loot.weaponSlotIndex >= 0)
+                    if (hotbarController != null)
                     {
-                        hotbarController.UnlockSlot(loot.weaponSlotIndex, equipImmediately: true);
-                        ShowTransientPrompt($"ZDOBYTO BROŃ: {loot.displayName}! (Odblokowano ulepszenia broni palnej)", 3.2f);
-                        return true;
+                        if (loot.gunsmithWeaponId == GunsmithWeaponId.NovaShotgun || loot.gunsmithWeaponId == GunsmithWeaponId.SawedOff)
+                        {
+                            hotbarController.EquipShotgunWeapon(loot.gunsmithWeaponId, switchImmediately: true);
+                            ShowTransientPrompt($"ZDOBYTO BROŃ: {loot.displayName}! (Odblokowano ulepszenia broni palnej)", 3.2f);
+                            return true;
+                        }
+                        if (loot.weaponSlotIndex >= 0)
+                        {
+                            hotbarController.UnlockSlot(loot.weaponSlotIndex, equipImmediately: true);
+                            ShowTransientPrompt($"ZDOBYTO BROŃ: {loot.displayName}! (Odblokowano ulepszenia broni palnej)", 3.2f);
+                            return true;
+                        }
                     }
                     return false;
 
