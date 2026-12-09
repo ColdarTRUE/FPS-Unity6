@@ -309,8 +309,16 @@ namespace FPS.Systems
                 vis.transform.localPosition = Vector3.zero;
                 vis.transform.localRotation = Quaternion.identity;
                 vis.transform.localScale = Vector3.one * visualScale;
+                // Usuwamy ewentualne skrypty pickupów z klonowanego modelu wizualnego przed zdjęciem colliderów
+                foreach (AmmoPickup apComp in vis.GetComponentsInChildren<AmmoPickup>(true))
+                    Destroy(apComp);
+                foreach (WorldPickup wpComp in vis.GetComponentsInChildren<WorldPickup>(true))
+                    Destroy(wpComp);
                 foreach (Collider c in vis.GetComponentsInChildren<Collider>(true))
+                {
+                    c.enabled = false;
                     Destroy(c);
+                }
             }
             else
             {
