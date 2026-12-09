@@ -670,7 +670,7 @@ namespace FPS.Systems
                         damage = 25f,
                         attackSpeedOrFireRate = 3.3f,
                         magazineCapacity = 7,
-                        reloadTime = 1.5f,
+                        reloadTime = 2.05f,
                         recoilMultiplier = 1f,
                         spreadMultiplier = 1f,
                         baseSpreadDegrees = 0.95f,
@@ -684,7 +684,7 @@ namespace FPS.Systems
                         damage = 16f, // x6 śrucin = 96 DMG z bliska
                         attackSpeedOrFireRate = 1.15f,
                         magazineCapacity = 8,
-                        reloadTime = 0.44f, // czas ładowania 1 naboju
+                        reloadTime = 0.58f, // czas ładowania 1 naboju
                         recoilMultiplier = 1f,
                         spreadMultiplier = 1f,
                         baseSpreadDegrees = 4.2f,
@@ -698,7 +698,7 @@ namespace FPS.Systems
                         damage = 21f, // x7 śrucin = 147 DMG z bardzo bliska
                         attackSpeedOrFireRate = 1.35f,
                         magazineCapacity = 4,
-                        reloadTime = 0.38f, // szybkie ładowanie 1 naboju
+                        reloadTime = 0.50f, // czas ładowania 1 naboju
                         recoilMultiplier = 1.25f,
                         spreadMultiplier = 1f,
                         baseSpreadDegrees = 7.2f,
@@ -712,7 +712,7 @@ namespace FPS.Systems
                         damage = 30f,
                         attackSpeedOrFireRate = 8.6f,
                         magazineCapacity = 24,
-                        reloadTime = 2.0f,
+                        reloadTime = 2.65f,
                         recoilMultiplier = 1f,
                         spreadMultiplier = 1f,
                         baseSpreadDegrees = 1.20f,

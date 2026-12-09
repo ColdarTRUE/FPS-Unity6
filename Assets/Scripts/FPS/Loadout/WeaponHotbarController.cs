@@ -299,11 +299,20 @@ namespace FPS.Systems
                 // Stosujemy zamontowane u Rusznikarza dodatki 3D na widoku FPP
                 WeaponAttachmentVisuals attVis = _currentViewModel.GetComponent<WeaponAttachmentVisuals>();
                 if (attVis == null) attVis = _currentViewModel.AddComponent<WeaponAttachmentVisuals>();
-                attVis.weaponId = data.slotType == HotbarSlotType.PrimaryWeapon
-                    ? GunsmithWeaponId.Rifle
-                    : (data.slotType == HotbarSlotType.SecondaryWeapon
-                        ? GunsmithWeaponId.Pistol
-                        : (spawnKatana ? GunsmithWeaponId.Katana : GunsmithWeaponId.Bat));
+                if (data.ammoType == AmmoType.Shotgun)
+                {
+                    attVis.weaponId = data.displayName.IndexOf("Obrzyn", StringComparison.OrdinalIgnoreCase) >= 0
+                        ? GunsmithWeaponId.SawedOff
+                        : GunsmithWeaponId.NovaShotgun;
+                }
+                else
+                {
+                    attVis.weaponId = data.slotType == HotbarSlotType.PrimaryWeapon
+                        ? GunsmithWeaponId.Rifle
+                        : (data.slotType == HotbarSlotType.SecondaryWeapon
+                            ? GunsmithWeaponId.Pistol
+                            : (spawnKatana ? GunsmithWeaponId.Katana : GunsmithWeaponId.Bat));
+                }
                 attVis.ApplyFromProgression();
 
                 // Podpinamy widoczną dłoń i przedramię FPP zsynchronizowane z ruchem broni/pałki

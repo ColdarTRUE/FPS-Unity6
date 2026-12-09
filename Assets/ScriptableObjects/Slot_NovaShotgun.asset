@@ -20,4 +20,4 @@ MonoBehaviour:
   usesAmmo: 1
   ammoType: 2
   magazineCapacity: 8
-  reloadTime: 0.44
+  reloadTime: 0.58

@@ -191,13 +191,23 @@ namespace FPS.Systems.UI
             CreateText("WorkshopTitle", topBar.transform, "<b>RUSZNIKARZ</b>  <size=68%><color=#94A3B8>WARSZTAT BRONI</color></size>", 30, TextAlignmentOptions.Left,
                 new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(28f, 0f), new Vector2(440f, 60f));
 
-            // Zakładki broni (Pałka / Katana / Pistolet / Karabin / Nova / Obrzyn)
-            CreateWeaponTab(topBar.transform, GunsmithWeaponId.Bat, "PAŁKA", new Vector2(-330f, 0f));
-            CreateWeaponTab(topBar.transform, GunsmithWeaponId.Katana, "KATANA", new Vector2(-198f, 0f));
-            CreateWeaponTab(topBar.transform, GunsmithWeaponId.Pistol, "PISTOLET", new Vector2(-66f, 0f));
-            CreateWeaponTab(topBar.transform, GunsmithWeaponId.Rifle, "KARABIN", new Vector2(66f, 0f));
-            CreateWeaponTab(topBar.transform, GunsmithWeaponId.NovaShotgun, "NOVA", new Vector2(198f, 0f));
-            CreateWeaponTab(topBar.transform, GunsmithWeaponId.SawedOff, "OBRZYN", new Vector2(330f, 0f));
+            // Zakładki broni w czystym pasku HorizontalLayoutGroup (zero nakładania między zakładkami a nagłówkiem)
+            GameObject weaponTabsBar = CreateRect("WeaponTabsBar", topBar.transform,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(-20f, 0f), new Vector2(780f, 48f));
+            HorizontalLayoutGroup wtHlg = weaponTabsBar.AddComponent<HorizontalLayoutGroup>();
+            wtHlg.spacing = 8f;
+            wtHlg.childControlWidth = true;
+            wtHlg.childControlHeight = true;
+            wtHlg.childForceExpandWidth = true;
+            wtHlg.childForceExpandHeight = true;
+
+            CreateWeaponTab(weaponTabsBar.transform, GunsmithWeaponId.Bat, "PAŁKA");
+            CreateWeaponTab(weaponTabsBar.transform, GunsmithWeaponId.Katana, "KATANA");
+            CreateWeaponTab(weaponTabsBar.transform, GunsmithWeaponId.Pistol, "PISTOLET");
+            CreateWeaponTab(weaponTabsBar.transform, GunsmithWeaponId.Rifle, "KARABIN");
+            CreateWeaponTab(weaponTabsBar.transform, GunsmithWeaponId.NovaShotgun, "NOVA");
+            CreateWeaponTab(weaponTabsBar.transform, GunsmithWeaponId.SawedOff, "OBRZYN");
 
             // Licznik Punktów Umiejętności
             _skillPointsLabel = CreateText("SkillPointsLabel", topBar.transform, "PKT UMIEJĘTNOŚCI: 0", 20, TextAlignmentOptions.Right,
@@ -296,10 +306,10 @@ namespace FPS.Systems.UI
             _attachmentCardsContainer = cardsBox.transform;
         }
 
-        private void CreateWeaponTab(Transform parent, GunsmithWeaponId weaponId, string label, Vector2 anchoredPos)
+        private void CreateWeaponTab(Transform parent, GunsmithWeaponId weaponId, string label)
         {
             Button btn = CreateStyledButton("Tab_" + weaponId, parent, label, new Color(0.15f, 0.19f, 0.25f, 1f),
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), anchoredPos, new Vector2(148f, 48f));
+                Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
             btn.onClick.AddListener(() => SelectWeapon(weaponId));
             _weaponTabButtons[weaponId] = btn;
         }
@@ -359,6 +369,18 @@ namespace FPS.Systems.UI
                 _previewWeaponObj.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
                 _previewWeaponObj.transform.localScale = Vector3.one * 1.45f;
             }
+            else if (weaponId == GunsmithWeaponId.NovaShotgun)
+            {
+                _previewWeaponObj.transform.localPosition = new Vector3(-0.14f, -0.02f, 0f);
+                _previewWeaponObj.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+                _previewWeaponObj.transform.localScale = Vector3.one * 0.95f;
+            }
+            else if (weaponId == GunsmithWeaponId.SawedOff)
+            {
+                _previewWeaponObj.transform.localPosition = new Vector3(-0.08f, -0.02f, 0f);
+                _previewWeaponObj.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+                _previewWeaponObj.transform.localScale = Vector3.one * 1.25f;
+            }
             else
             {
                 _previewWeaponObj.transform.localPosition = new Vector3(0f, -0.04f, -0.14f);
@@ -387,9 +409,15 @@ namespace FPS.Systems.UI
 
             if (_weaponTitleLabel != null)
             {
-                _weaponTitleLabel.text = _selectedWeapon == GunsmithWeaponId.Bat ? "PAŁKA (WALKA WRĘCZ)"
-                    : (_selectedWeapon == GunsmithWeaponId.Katana ? "KATANA (BROŃ BIAŁA)"
-                    : (_selectedWeapon == GunsmithWeaponId.Pistol ? "PISTOLET" : "KARABIN SZTURMOWY"));
+                switch (_selectedWeapon)
+                {
+                    case GunsmithWeaponId.Bat:         _weaponTitleLabel.text = "PAŁKA (WALKA WRĘCZ)"; break;
+                    case GunsmithWeaponId.Katana:      _weaponTitleLabel.text = "KATANA (BROŃ BIAŁA)"; break;
+                    case GunsmithWeaponId.Pistol:      _weaponTitleLabel.text = "PISTOLET"; break;
+                    case GunsmithWeaponId.NovaShotgun: _weaponTitleLabel.text = "STRZELBA NOVA (POMPKA)"; break;
+                    case GunsmithWeaponId.SawedOff:    _weaponTitleLabel.text = "OBRZYN (SAWED-OFF)"; break;
+                    default:                           _weaponTitleLabel.text = "KARABIN SZTURMOWY"; break;
+                }
             }
 
             if (_setStartingWeaponButton != null)
@@ -543,10 +571,13 @@ namespace FPS.Systems.UI
             }
             else
             {
-                string dmgLine = FormatStatLine("Obrażenia", current.damage, preview.damage, "0", higherIsBetter: true);
+                bool isShotgun = _selectedWeapon == GunsmithWeaponId.NovaShotgun || _selectedWeapon == GunsmithWeaponId.SawedOff;
+                string dmgLabel = isShotgun ? "Obrażenia / śrut" : "Obrażenia";
+                string relSuffix = isShotgun ? " s/nab." : " s";
+                string dmgLine = FormatStatLine(dmgLabel, current.damage, preview.damage, "0", higherIsBetter: true);
                 string rofLine = FormatStatLine("Szybkostrzelność", current.attackSpeedOrFireRate, preview.attackSpeedOrFireRate, "0.0", higherIsBetter: true, suffix: " /s");
                 string magLine = FormatStatLine("Magazynek", current.magazineCapacity, preview.magazineCapacity, "0", higherIsBetter: true, suffix: " nab.");
-                string relLine = FormatStatLine("Przeładowanie", current.reloadTime, preview.reloadTime, "0.00", higherIsBetter: false, suffix: " s");
+                string relLine = FormatStatLine("Przeładowanie", current.reloadTime, preview.reloadTime, "0.00", higherIsBetter: false, suffix: relSuffix);
                 string recLine = FormatStatLine("Odrzut", current.recoilMultiplier * 100f, preview.recoilMultiplier * 100f, "0", higherIsBetter: false, suffix: "%");
                 string sprLine = FormatStatLine("Rozrzut", current.effectiveSpreadDegrees, preview.effectiveSpreadDegrees, "0.00", higherIsBetter: false, suffix: "°");
                 string supTag = preview.isSuppressed ? "   <color=#4ADE80>[TŁUMIK AKTYWNY]</color>" : "";

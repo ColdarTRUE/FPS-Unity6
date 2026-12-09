@@ -59,12 +59,44 @@ public class WeaponController : MonoBehaviour
     [Tooltip("Punkty HP przywracane graczowi za każde zabójstwo.")]
     public float lifesteal = 0f;
 
+    [Serializable]
+    public struct WeaponFalloffProfile
+    {
+        [Min(0f)]
+        [Tooltip("Dystans (w metrach), do którego broń zadaje 100% bazowych obrażeń.")]
+        public float minDistance;
+        [Min(0.1f)]
+        [Tooltip("Dystans (w metrach), przy którym obrażenia osiągają minimalny mnożnik.")]
+        public float maxDistance;
+        [Range(0.05f, 1f)]
+        [Tooltip("Minimalny mnożnik obrażeń na maksymalnym dystansie i powyżej.")]
+        public float minDamageMultiplier;
+
+        public float Evaluate(float distance)
+        {
+            if (distance <= minDistance || maxDistance <= minDistance)
+                return 1f;
+            float t = Mathf.Clamp01((distance - minDistance) / (maxDistance - minDistance));
+            return Mathf.SmoothStep(1f, Mathf.Clamp(minDamageMultiplier, 0.05f, 1f), t);
+        }
+    }
+
+    [Header("Spadek Obrażeń z Dystansem (Damage Falloff wg klasy broni)")]
+    [Tooltip("Karabin — daleki dystans, późny i łagodny spadek obrażeń.")]
+    public WeaponFalloffProfile rifleFalloff = new WeaponFalloffProfile { minDistance = 32f, maxDistance = 75f, minDamageMultiplier = 0.72f };
+    [Tooltip("Pistolet — krótki/średni dystans, wyraźny spadek na dalszym dystansie.")]
+    public WeaponFalloffProfile pistolFalloff = new WeaponFalloffProfile { minDistance = 14f, maxDistance = 38f, minDamageMultiplier = 0.42f };
+    [Tooltip("Strzelba Nova — bliski zasięg, szybki spadek obrażeń z odległością.")]
+    public WeaponFalloffProfile novaFalloff = new WeaponFalloffProfile { minDistance = 7f, maxDistance = 22f, minDamageMultiplier = 0.22f };
+    [Tooltip("Obrzyn (Sawed-Off) — bardzo bliski zasięg, bardzo stromy spadek obrażeń.")]
+    public WeaponFalloffProfile sawedOffFalloff = new WeaponFalloffProfile { minDistance = 4.5f, maxDistance = 15f, minDamageMultiplier = 0.15f };
+
     [Header("Magazynek i Przeładowanie (Pistolet / Broń aktywna)")]
     public AmmoType currentAmmoType = AmmoType.Pistol;
     [Min(1)]
     public int magazineCapacity = 7;
     [Min(0.2f)]
-    public float reloadDuration = 1.5f;
+    public float reloadDuration = 2.05f;
     [Tooltip("Automatycznie rozpoczyna przeładowanie przy próbie strzału na pustym magazynku (gdy jest zapas).")]
     public bool autoReloadOnEmptyTrigger = true;
     public Color shotDamageNumberColor = new Color(1f, 0.92f, 0.25f, 1f);
@@ -210,6 +242,7 @@ public class WeaponController : MonoBehaviour
     private bool _gunsmithBaseCaptured;
     private bool _gunsmithMeleeApplied;
     private bool _gunsmithIsSuppressed;
+    private GunsmithWeaponId _activeGunsmithWeaponId = GunsmithWeaponId.Pistol;
     private float _gunsmithDamageDelta;
     private float _gunsmithFireRateMult = 1f;
     private float _gunsmithRecoilMult = 1f;
@@ -508,7 +541,7 @@ public class WeaponController : MonoBehaviour
         if (isShotgunShellReload)
         {
             _cancelShellReloadRequested = false;
-            float perShellDuration = Mathf.Clamp(reloadDuration, 0.20f, 0.85f);
+            float perShellDuration = Mathf.Clamp(reloadDuration, 0.22f, 1.20f);
             AudioClip shellInClip = pistolMagInClip != null ? pistolMagInClip : (rifleMagInClip != null ? rifleMagInClip : reloadClip);
 
             while (CurrentAmmoInMag < magazineCapacity && ReserveAmmo > 0 && !_cancelShellReloadRequested)
@@ -1228,13 +1261,14 @@ public class WeaponController : MonoBehaviour
             gId = weaponData.ammoType == AmmoType.Rifle ? GunsmithWeaponId.Rifle : GunsmithWeaponId.Pistol;
         }
 
+        _activeGunsmithWeaponId = gId;
         GunsmithWeaponComputedStats gStats = GunsmithProgression.ComputeWeaponStats(gId);
         bool isShotgunWeapon = weaponData.ammoType == AmmoType.Shotgun;
         bool isSawedOff = gId == GunsmithWeaponId.SawedOff;
         float baseWeaponDmg = isShotgunWeapon ? (isSawedOff ? 21f : 16f) : (gId == GunsmithWeaponId.Rifle ? 30f : 25f);
         float baseWeaponRoF = isShotgunWeapon ? (isSawedOff ? 1.35f : 1.15f) : (gId == GunsmithWeaponId.Rifle ? 8.6f : 3.3f);
         int baseWeaponMag = isShotgunWeapon ? (isSawedOff ? 4 : 8) : (gId == GunsmithWeaponId.Rifle ? 24 : 7);
-        float baseWeaponReload = isShotgunWeapon ? (isSawedOff ? 0.38f : 0.44f) : (gId == GunsmithWeaponId.Rifle ? 2.0f : 1.5f);
+        float baseWeaponReload = isShotgunWeapon ? (isSawedOff ? 0.50f : 0.58f) : (gId == GunsmithWeaponId.Rifle ? 2.65f : 2.05f);
 
         isShotgunShellReload = isShotgunWeapon;
         baseShotgunPellets = isShotgunWeapon ? (isSawedOff ? 7 : 6) : 1;
@@ -1701,6 +1735,22 @@ public class WeaponController : MonoBehaviour
         _bloomPauseUntil = Time.time + (isRifle ? 0.10f : 0.09f);
     }
 
+    public WeaponFalloffProfile GetActiveFalloffProfile()
+    {
+        switch (_activeGunsmithWeaponId)
+        {
+            case GunsmithWeaponId.Rifle:       return rifleFalloff;
+            case GunsmithWeaponId.NovaShotgun: return novaFalloff;
+            case GunsmithWeaponId.SawedOff:    return sawedOffFalloff;
+            default:                           return pistolFalloff;
+        }
+    }
+
+    public float EvaluateDamageFalloff(float distance)
+    {
+        return GetActiveFalloffProfile().Evaluate(distance);
+    }
+
     private void FireSingleRay(Vector3 rayOrigin, Vector3 direction, Vector3 tracerStart, float pelletDamageMultiplier = 1f)
     {
         Ray ray = new Ray(rayOrigin, direction);
@@ -1753,7 +1803,8 @@ public class WeaponController : MonoBehaviour
                     // Headshoty wymagają odblokowania w Drzewku Umiejętności (0/5 = 1.00x, 1/5 = 1.10x .. 5/5 = 1.50x)
                     bool headshotActive = isHeadshot && FPS.Systems.PlayerProgression.IsHeadshotUnlocked;
                     float effectiveHeadshotMult = headshotActive ? FPS.Systems.PlayerProgression.GetHeadshotMultiplier() : 1.0f;
-                    float baseShotDamage = damage * pelletDamageMultiplier;
+                    float falloffMult = EvaluateDamageFalloff(hit.distance);
+                    float baseShotDamage = damage * pelletDamageMultiplier * falloffMult;
                     float finalDamage = baseShotDamage * effectiveHeadshotMult;
                     bool killed = zombie.TakeDamage(finalDamage, hit.point, direction, headshotActive, isMelee: false);
                     HitmarkerUI.ShowHit(headshotActive, killed);

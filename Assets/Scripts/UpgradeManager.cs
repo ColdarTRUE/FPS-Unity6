@@ -747,9 +747,9 @@ public class UpgradeManager : MonoBehaviour
                 break;
 
             case UpgradeType.TrapDurability:
-                scaled = 6f;
-                title = $"Wytrzymałość pułapki +6 ({nextLvl}/{maxLvl})";
-                desc = "Wszystkie pułapki podłogowe zyskują +6 użyć (łącznie +30 użyć na 5/5).";
+                scaled = 20f;
+                title = $"Wytrzymałość pułapki +20 ({nextLvl}/{maxLvl})";
+                desc = "Wszystkie pułapki podłogowe zyskują +20 użyć (łącznie +100 użyć na 5/5).";
                 break;
 
             case UpgradeType.TrapDamage:
@@ -759,9 +759,9 @@ public class UpgradeManager : MonoBehaviour
                 break;
 
             case UpgradeType.ElectricTrapDurability:
-                scaled = 6f;
-                title = $"Wytrzymałość prądowej +6 ({nextLvl}/{maxLvl})";
-                desc = "Wszystkie pułapki ścienne zyskują +6 użyć (łącznie +30 użyć na 5/5).";
+                scaled = 20f;
+                title = $"Wytrzymałość prądowej +20 ({nextLvl}/{maxLvl})";
+                desc = "Wszystkie pułapki ścienne zyskują +20 użyć (łącznie +100 użyć na 5/5).";
                 break;
 
             case UpgradeType.ElectricTrapDamage:
@@ -924,9 +924,9 @@ public class UpgradeManager : MonoBehaviour
             new UpgradeCardData { title = "Szybsze przeładowanie (-6%)", description = "Skraca czas przeładowania o -6% (-30% na 5/5).", type = UpgradeType.FasterReload, value = 6f },
             new UpgradeCardData { title = "Więcej amunicji (+10%)", description = "Zwiększa ilość znajdowanej amunicji o +10% (+50% na 5/5).", type = UpgradeType.MoreFoundAmmo, value = 10f },
             new UpgradeCardData { title = "Crafting amunicji (+10%)", description = "Zwiększa uzysk amunicji z craftingu o +10% (+50% na 5/5).", type = UpgradeType.EfficientAmmoCrafting, value = 10f },
-            new UpgradeCardData { title = "Wytrzymałość pułapki (+6)", description = "Pułapki podłogowe zyskują +6 użyć (+30 na 5/5).", type = UpgradeType.TrapDurability, value = 6f },
+            new UpgradeCardData { title = "Wytrzymałość pułapki (+20)", description = "Pułapki podłogowe zyskują +20 użyć (+100 na 5/5).", type = UpgradeType.TrapDurability, value = 20f },
             new UpgradeCardData { title = "Obrażenia pułapki (+3 DMG)", description = "Pułapki podłogowe zadają +3 DMG/tick (+15 na 5/5).", type = UpgradeType.TrapDamage, value = 3f },
-            new UpgradeCardData { title = "Wytrzymałość prądowej (+6)", description = "Pułapki ścienne zyskują +6 użyć (+30 na 5/5).", type = UpgradeType.ElectricTrapDurability, value = 6f },
+            new UpgradeCardData { title = "Wytrzymałość prądowej (+20)", description = "Pułapki ścienne zyskują +20 użyć (+100 na 5/5).", type = UpgradeType.ElectricTrapDurability, value = 20f },
             new UpgradeCardData { title = "Obrażenia prądowej (+3 DMG)", description = "Pułapki ścienne zadają +3 DMG/impuls (+15 na 5/5).", type = UpgradeType.ElectricTrapDamage, value = 3f },
             new UpgradeCardData { title = "Lepsza kondycja (-7%)", description = "Zmniejsza zużycie kondycji o -7% (-35% na 5/5).", type = UpgradeType.StaminaEfficiency, value = 7f },
             new UpgradeCardData { title = "Podpalające pociski (+12%)", description = "Trafienie z broni palnej daje +12% szansy na Podpalenie (60% na 5/5).", type = UpgradeType.BurnBullets, value = 12f },
