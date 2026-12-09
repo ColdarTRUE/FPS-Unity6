@@ -28,11 +28,13 @@ namespace FPS.Systems.UI
         [SerializeField] private float colorBlendSpeed = 18f;
 
         [Header("Dynamiczny rozrzut (Spread)")]
-        [SerializeField] private float spreadSmoothSpeed = 16f;
-        [SerializeField] private float armBaseRadiusPx = 10f;
-        [SerializeField] private float maxArmOffsetPx = 95f;
-        [SerializeField] private float minShotgunRadiusPx = 24f;
-        [SerializeField] private float maxShotgunRadiusPx = 175f;
+        [SerializeField] private float spreadSmoothSpeed = 18f;
+        [SerializeField] private float armMinOffsetPx = 6f;
+        [SerializeField] private float armSpreadScale = 0.75f;
+        [SerializeField] private float maxArmOffsetPx = 85f;
+        [SerializeField] private float shotgunSpreadScale = 0.42f;
+        [SerializeField] private float minShotgunRadiusPx = 16f;
+        [SerializeField] private float maxShotgunRadiusPx = 76f;
 
         private Image[] _lineImages;
         private RectTransform[] _armRects;
@@ -125,9 +127,9 @@ namespace FPS.Systems.UI
             _shotgunCircleRt.anchorMax = new Vector2(0.5f, 0.5f);
             _shotgunCircleRt.pivot = new Vector2(0.5f, 0.5f);
             _shotgunCircleRt.anchoredPosition = Vector2.zero;
-            _shotgunCircleRt.sizeDelta = new Vector2(120f, 120f);
+            _shotgunCircleRt.sizeDelta = new Vector2(88f, 88f);
 
-            _circleSprite = CreateCircleSprite(128);
+            _circleSprite = CreateCircleSprite(256);
             _shotgunCircleImage = circleGo.GetComponent<Image>();
             _shotgunCircleImage.sprite = _circleSprite;
             _shotgunCircleImage.color = defaultColor;
@@ -146,8 +148,8 @@ namespace FPS.Systems.UI
             Color32[] pixels = new Color32[size * size];
             float center = (size - 1) * 0.5f;
             float outerRadius = size * 0.47f;
-            float innerRadius = outerRadius - 3.2f;
-            float feather = 1.4f;
+            float innerRadius = outerRadius - 2.6f;
+            float feather = 1.2f;
 
             for (int y = 0; y < size; y++)
             {
@@ -255,7 +257,9 @@ namespace FPS.Systems.UI
             _currentSpreadDegrees = Mathf.Lerp(_currentSpreadDegrees, targetSpreadDeg, spreadBlend);
 
             float coneRadiusPx = ComputeSpreadRadiusPixels(_currentSpreadDegrees);
-            float armSpreadOffset = isMelee ? 0f : Mathf.Clamp(coneRadiusPx - armBaseRadiusPx, 0f, maxArmOffsetPx);
+            float armSpreadOffset = isMelee
+                ? 0f
+                : Mathf.Clamp(armMinOffsetPx + coneRadiusPx * armSpreadScale, armMinOffsetPx, maxArmOffsetPx);
 
             for (int i = 0; i < _lineImages.Length; i++)
             {
@@ -277,7 +281,7 @@ namespace FPS.Systems.UI
                 _shotgunCircleImage.color = _currentColor;
                 if (isShotgun)
                 {
-                    float circleRadius = Mathf.Clamp(coneRadiusPx, minShotgunRadiusPx, maxShotgunRadiusPx);
+                    float circleRadius = Mathf.Clamp(coneRadiusPx * shotgunSpreadScale, minShotgunRadiusPx, maxShotgunRadiusPx);
                     _shotgunCircleRt.sizeDelta = Vector2.one * (circleRadius * 2f);
                 }
             }
