@@ -172,7 +172,7 @@ namespace FPS.Systems
                 }
 
                 // Charakterystyczny czerwony prostokąt (box logo) na klatce piersiowej (+Z) z białym pochyłym napisem "Super"
-                GameObject boxLogo = AddChamferedPart(_torso, "PremiumBoxLogo", new Vector3(0f, 0.345f, 0.176f), new Vector3(0.245f, 0.088f, 0.014f), Vector3.zero, boxLogoRed);
+                GameObject boxLogo = AddChamferedPart(_torso, "PremiumBoxLogo", new Vector3(0f, 0.345f, 0.180f), new Vector3(0.245f, 0.088f, 0.016f), Vector3.zero, boxLogoRed);
                 if (boxLogo != null)
                 {
                     GameObject txtGo = new GameObject(CustomPrefix + "SuperLogoText");
@@ -182,7 +182,7 @@ namespace FPS.Systems
                     txtGo.transform.localPosition = new Vector3(0f, 0f, 0.56f);
                     txtGo.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
                     // Kompensacja skali rodzica, by litery zachowały proporcje 1:1
-                    txtGo.transform.localScale = new Vector3(1f / 0.245f, 1f / 0.088f, 1f / 0.014f);
+                    txtGo.transform.localScale = new Vector3(1f / 0.245f, 1f / 0.088f, 1f / 0.016f);
 
                     TextMeshPro tmp = txtGo.AddComponent<TextMeshPro>();
                     tmp.text = "Super";
@@ -244,6 +244,33 @@ namespace FPS.Systems
                     AddPart(_rightLeg, "RunnerStripeR", new Vector3(0.088f, -0.34f, 0.01f), new Vector3(0.016f, 0.56f, 0.048f), Vector3.zero, stripeMat);
                 }
             }
+            else if (pantsId == "pants_premium")
+            {
+                // Spodnie Premium: białe joggery streetwear spójne z Bluzą Premium + czerwone lampasy i naszywka box-logo
+                Material joggerWhite = MakeUrpMat(new Color(0.95f, 0.96f, 0.97f, 1f), 0.78f, 0f);
+                Material joggerTrim = MakeUrpMat(new Color(0.84f, 0.86f, 0.89f, 1f), 0.82f, 0f);
+                Material boxRed = MakeUrpMat(new Color(0.88f, 0.08f, 0.12f, 1f), 0.65f, 0f);
+
+                if (_pelvis != null)
+                {
+                    AddChamferedPart(_pelvis, "PremiumWaist", new Vector3(0f, 0.02f, 0f), new Vector3(0.435f, 0.14f, 0.275f), Vector3.zero, joggerWhite);
+                    AddChamferedPart(_pelvis, "PremiumWaistBand", new Vector3(0f, 0.07f, 0f), new Vector3(0.440f, 0.045f, 0.280f), Vector3.zero, joggerTrim);
+                }
+                if (_leftLeg != null)
+                {
+                    AddChamferedPart(_leftLeg, "PremiumLegL", new Vector3(0f, -0.33f, 0.01f), new Vector3(0.174f, 0.61f, 0.192f), Vector3.zero, joggerWhite);
+                    AddChamferedPart(_leftLeg, "PremiumCuffL", new Vector3(0f, -0.63f, 0.01f), new Vector3(0.162f, 0.065f, 0.178f), Vector3.zero, joggerTrim);
+                    AddChamferedPart(_leftLeg, "PremiumStripeL", new Vector3(-0.090f, -0.33f, 0.01f), new Vector3(0.016f, 0.56f, 0.042f), Vector3.zero, boxRed);
+                    // Mała czerwona naszywka box-logo na lewym udzie (+Z)
+                    AddChamferedPart(_leftLeg, "PremiumThighPatch", new Vector3(0f, -0.22f, 0.106f), new Vector3(0.095f, 0.036f, 0.012f), Vector3.zero, boxRed);
+                }
+                if (_rightLeg != null)
+                {
+                    AddChamferedPart(_rightLeg, "PremiumLegR", new Vector3(0f, -0.33f, 0.01f), new Vector3(0.174f, 0.61f, 0.192f), Vector3.zero, joggerWhite);
+                    AddChamferedPart(_rightLeg, "PremiumCuffR", new Vector3(0f, -0.63f, 0.01f), new Vector3(0.162f, 0.065f, 0.178f), Vector3.zero, joggerTrim);
+                    AddChamferedPart(_rightLeg, "PremiumStripeR", new Vector3(0.090f, -0.33f, 0.01f), new Vector3(0.016f, 0.56f, 0.042f), Vector3.zero, boxRed);
+                }
+            }
         }
 
         private void BuildBoots(string bootsId)
@@ -276,6 +303,24 @@ namespace FPS.Systems
                     // Pomarańczowy amortyzator sprężynowy przy pięcie i podeszwie
                     AddPart(leg, "SpringCoilBack", new Vector3(0f, -0.77f, -0.095f), new Vector3(0.115f, 0.14f, 0.055f), Vector3.zero, springAccent);
                     AddPart(leg, "SpringSole", new Vector3(0f, -0.872f, 0.055f), new Vector3(0.186f, 0.032f, 0.296f), Vector3.zero, springAccent);
+                }
+            }
+            else if (bootsId == "boots_premium")
+            {
+                // Buty Premium: białe sneakersy high-top z czerwoną podeszwą, językiem i akcentem pięty
+                Material sneakerWhite = MakeUrpMat(new Color(0.96f, 0.97f, 0.98f, 1f), 0.70f, 0f);
+                Material sneakerGrey = MakeUrpMat(new Color(0.84f, 0.86f, 0.89f, 1f), 0.75f, 0f);
+                Material boxRed = MakeUrpMat(new Color(0.88f, 0.08f, 0.12f, 1f), 0.58f, 0f);
+
+                foreach (Transform leg in new[] { _leftLeg, _rightLeg })
+                {
+                    if (leg == null) continue;
+                    AddChamferedPart(leg, "PremiumSneakerCollar", new Vector3(0f, -0.71f, 0.015f), new Vector3(0.178f, 0.195f, 0.196f), Vector3.zero, sneakerWhite);
+                    AddChamferedPart(leg, "PremiumSneakerUpper", new Vector3(0f, -0.825f, 0.055f), new Vector3(0.184f, 0.112f, 0.298f), Vector3.zero, sneakerWhite);
+                    AddChamferedPart(leg, "PremiumSneakerToeCap", new Vector3(0f, -0.835f, 0.175f), new Vector3(0.176f, 0.082f, 0.072f), Vector3.zero, sneakerGrey);
+                    AddChamferedPart(leg, "PremiumSneakerSole", new Vector3(0f, -0.878f, 0.055f), new Vector3(0.190f, 0.036f, 0.306f), Vector3.zero, boxRed);
+                    AddChamferedPart(leg, "PremiumSneakerTongue", new Vector3(0f, -0.715f, 0.116f), new Vector3(0.105f, 0.145f, 0.026f), new Vector3(-10f, 0f, 0f), boxRed);
+                    AddChamferedPart(leg, "PremiumSneakerHeelTab", new Vector3(0f, -0.745f, -0.090f), new Vector3(0.112f, 0.105f, 0.026f), Vector3.zero, boxRed);
                 }
             }
         }
@@ -404,12 +449,13 @@ namespace FPS.Systems
                     rings[r][p] = new Vector3(oct[p].x * yScales[r], yLevels[r], oct[p].y * yScales[r]);
             }
 
+            // Poprawna kolejność wierzchołków (zewnętrzne normale w lewoskrętnym układzie Unity!)
             for (int r = 0; r < 3; r++)
             {
                 for (int p = 0; p < 8; p++)
                 {
                     int pn = (p + 1) % 8;
-                    AddQuad(rings[r][p], rings[r + 1][p], rings[r + 1][pn], rings[r][pn]);
+                    AddQuad(rings[r][p], rings[r][pn], rings[r + 1][pn], rings[r + 1][p]);
                 }
             }
 
@@ -418,13 +464,18 @@ namespace FPS.Systems
             for (int p = 0; p < 8; p++)
             {
                 int pn = (p + 1) % 8;
-                AddTri(bot, rings[0][p], rings[0][pn]);
-                AddTri(top, rings[3][pn], rings[3][p]);
+                AddTri(bot, rings[0][pn], rings[0][p]);
+                AddTri(top, rings[3][p], rings[3][pn]);
             }
+
+            var uvs = new Vector2[verts.Count];
+            for (int i = 0; i < verts.Count; i++)
+                uvs[i] = new Vector2(verts[i].x + 0.5f, verts[i].y + 0.5f);
 
             Mesh m = new Mesh { name = "LowPolyChamferedPart" };
             m.SetVertices(verts);
             m.SetTriangles(tris, 0);
+            m.SetUVs(0, uvs);
             m.RecalculateNormals();
             m.RecalculateBounds();
             s_chamferedLowPolyMesh = m;

@@ -159,6 +159,13 @@ namespace FPS.Systems
                 bonusDescription = "+10% prędkości ruchu i sprintu  |  -12% kosztu kondycji.",
                 moveSpeedBonusPct = 0.10f, staminaCostBonusPct = -0.12f
             });
+            s_catalog.Add(new CustomizationItemDef
+            {
+                id = "pants_premium", slot = CustomizationSlot.Pants, skillPointCost = 5,
+                displayName = "Spodnie Premium",
+                bonusDescription = "+10% prędkości ruchu  |  -10% zużycia kondycji (komplet Premium).",
+                moveSpeedBonusPct = 0.10f, staminaCostBonusPct = -0.10f
+            });
 
             // ==================== 4. BUTY ====================
             s_catalog.Add(new CustomizationItemDef
@@ -180,6 +187,13 @@ namespace FPS.Systems
                 displayName = "Buty sprężynowe",
                 bonusDescription = "+22% wyższy skok  |  +6% prędkości ruchu.",
                 jumpHeightBonusPct = 0.22f, moveSpeedBonusPct = 0.06f
+            });
+            s_catalog.Add(new CustomizationItemDef
+            {
+                id = "boots_premium", slot = CustomizationSlot.Boots, skillPointCost = 5,
+                displayName = "Buty Premium",
+                bonusDescription = "+10% prędkości ruchu  |  +15% wyższy skok  |  -10% zużycia kondycji.",
+                moveSpeedBonusPct = 0.10f, jumpHeightBonusPct = 0.15f, staminaCostBonusPct = -0.10f
             });
 
             // ==================== 5. RĘKAWICZKI (FPP + TPS) ====================
