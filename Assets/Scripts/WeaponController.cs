@@ -235,6 +235,13 @@ public class WeaponController : MonoBehaviour
     private Coroutine _meleeSwingCoroutine;
     private Vector3 _reloadStartPos;
     private Quaternion _reloadStartRot = Quaternion.identity;
+    private Transform _revolverCylinderTr;
+    private Vector3 _revolverCylinderBasePos;
+    private Quaternion _revolverCylinderBaseRot = Quaternion.identity;
+    private Transform _revolverSpeedloaderAttTr;
+    private Vector3 _revolverSpeedloaderBasePos;
+    private Transform _revolverHeavyMagAttTr;
+    private Vector3 _revolverHeavyMagBasePos;
     private readonly Dictionary<int, int> _savedMagAmmoBySlot = new Dictionary<int, int>();
     private readonly Dictionary<int, WeaponSlotData> _savedWeaponDataBySlot = new Dictionary<int, WeaponSlotData>();
     private int _lastFirearmSlotIndex = -1;
@@ -635,18 +642,21 @@ public class WeaponController : MonoBehaviour
 
         float duration = Mathf.Max(0.2f, reloadDuration);
         float elapsed = 0f;
+        bool isRevolver = _activeGunsmithWeaponId == GunsmithWeaponId.Revolver;
+        if (isRevolver)
+            CacheRevolverCylinderForReload(startVm);
 
         while (elapsed < duration)
         {
             elapsed += Time.deltaTime;
             ReloadProgress = Mathf.Clamp01(elapsed / duration);
 
-            if (!playedMagOut && ReloadProgress >= 0.20f)
+            if (!playedMagOut && ReloadProgress >= (isRevolver ? 0.16f : 0.20f))
             {
                 playedMagOut = true;
                 PlayReloadPhaseClip(magOutClip);
             }
-            if (!playedMagIn && ReloadProgress >= 0.56f)
+            if (!playedMagIn && ReloadProgress >= (isRevolver ? 0.54f : 0.56f))
             {
                 playedMagIn = true;
                 PlayReloadPhaseClip(magInClip);
@@ -657,7 +667,10 @@ public class WeaponController : MonoBehaviour
                 PlayReloadPhaseClip(rackClip);
             }
 
-            ApplyReloadViewModelPose(ReloadProgress, isRifle);
+            if (isRevolver)
+                ApplyRevolverCs2ReloadPose(ReloadProgress);
+            else
+                ApplyReloadViewModelPose(ReloadProgress, isRifle);
             NotifyAmmoStateChanged();
             yield return null;
         }
@@ -1180,10 +1193,209 @@ public class WeaponController : MonoBehaviour
         return (uu * u) * p0 + (3f * uu * t) * p1 + (3f * u * tt) * p2 + (tt * t) * p3;
     }
 
+    private void CacheRevolverCylinderForReload(Transform vm)
+    {
+        _revolverCylinderTr = null;
+        _revolverSpeedloaderAttTr = null;
+        _revolverHeavyMagAttTr = null;
+        if (vm == null) return;
+
+        foreach (Transform t in vm.GetComponentsInChildren<Transform>(true))
+        {
+            if (t.name == "Revolver_Cylinder")
+            {
+                _revolverCylinderTr = t;
+                _revolverCylinderBasePos = t.localPosition;
+                _revolverCylinderBaseRot = t.localRotation;
+            }
+            else if (t.name == "Att_revolver_mag_speedloader")
+            {
+                _revolverSpeedloaderAttTr = t;
+                _revolverSpeedloaderBasePos = t.localPosition;
+            }
+            else if (t.name == "Att_revolver_mag_heavy")
+            {
+                _revolverHeavyMagAttTr = t;
+                _revolverHeavyMagBasePos = t.localPosition;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Wielofazowa animacja przeładowania rewolweru w stylu CS2 (R8 Revolver):
+    /// 1) 0.00–0.20: Przechył broni w bok i płynne wysunięcie 6-komorowego bębenka w lewo z obrotem,
+    /// 2) 0.20–0.44: Dynamiczne szarpnięcie wyrzutnika (wypchnięcie pustych łusek) i swobodny obrót bębenka,
+    /// 3) 0.44–0.70: Włożenie nowego ładunku / szybkoładowacza z wyraźnym impulsem osadzenia w komorach,
+    /// 4) 0.70–0.85: Sprężysty ruch nadgarstka (CS2 wrist-flick) zatrzaskujący bębenek w ramie z dobiciem (EaseOutBack),
+    /// 5) 0.85–1.00: Płynne wyhamowanie broni i bębenka dokładnie do pozycji bazowej.
+    /// </summary>
+    public void ApplyRevolverCs2ReloadPose(float t)
+    {
+        Transform vm = hotbarController != null && hotbarController.CurrentViewModel != null
+            ? hotbarController.CurrentViewModel.transform
+            : null;
+        if (vm == null) return;
+
+        if (_revolverCylinderTr == null)
+            CacheRevolverCylinderForReload(vm);
+
+        Vector3 shoulderPivot = new Vector3(0.16f, -0.22f, -0.46f);
+        Vector3 euler;
+        Vector3 extraPos;
+
+        // Kluczowe pozy broni
+        Vector3 swingOutRot = new Vector3(-16f, -14f, 38f);
+        Vector3 swingOutPos = new Vector3(0.052f, -0.014f, 0.024f);
+
+        Vector3 ejectPeakRot = new Vector3(-34f, -10f, 44f);
+        Vector3 ejectPeakPos = new Vector3(0.060f, 0.036f, -0.022f);
+
+        Vector3 loadReadyRot = new Vector3(14f, -16f, 34f);
+        Vector3 loadReadyPos = new Vector3(0.048f, -0.042f, 0.018f);
+
+        Vector3 loadSeatRot = new Vector3(4f, -13f, 30f);
+        Vector3 loadSeatPos = new Vector3(0.044f, -0.010f, 0.008f);
+
+        Vector3 snapFlickRot = new Vector3(-10f, 8f, -14f);
+        Vector3 snapFlickPos = new Vector3(-0.018f, 0.016f, 0.012f);
+
+        // Parametry ruchu wyodrębnionego bębenka (Revolver_Model ma rotY=180°, więc +X lokalnie = w lewo gracza)
+        float cylSwing = 0f;     // 0 = w ramie, 1 = w pełni wysunięty na bok
+        float cylSpinDeg = 0f;   // obrót bębenka wokół własnej osi (Z lokalnie)
+        float cylSeatPush = 0f;  // osiowe dobicie ładunku do bębenka
+
+        if (t < 0.20f)
+        {
+            // Faza 1 (0.00–0.20): przechył rewolweru i wysunięcie bębenka
+            float u = EaseInOutCubic(t / 0.20f);
+            euler = EvalCubicBezier(Vector3.zero, new Vector3(-12f, -6f, 16f), new Vector3(-18f, -13f, 34f), swingOutRot, u);
+            extraPos = EvalCubicBezier(Vector3.zero, new Vector3(0.022f, 0.008f, 0.010f), new Vector3(0.046f, -0.008f, 0.022f), swingOutPos, u);
+            cylSwing = EaseOutCubic(Mathf.Clamp01((t - 0.06f) / 0.14f));
+            cylSpinDeg = 120f * cylSwing;
+        }
+        else if (t < 0.44f)
+        {
+            // Faza 2 (0.20–0.44): energiczne wyrzucenie pustych łusek (impuls do góry/tyłu) i przejście do ładowania
+            float u = (t - 0.20f) / 0.24f;
+            if (u < 0.42f)
+            {
+                float k = EaseOutCubic(u / 0.42f);
+                euler = EvalCubicBezier(swingOutRot, new Vector3(-28f, -12f, 42f), new Vector3(-36f, -10f, 45f), ejectPeakRot, k);
+                extraPos = EvalCubicBezier(swingOutPos, new Vector3(0.058f, 0.018f, -0.006f), new Vector3(0.062f, 0.040f, -0.026f), ejectPeakPos, k);
+            }
+            else
+            {
+                float k = EaseInOutCubic((u - 0.42f) / 0.58f);
+                euler = EvalCubicBezier(ejectPeakRot, new Vector3(-12f, -13f, 40f), new Vector3(12f, -15f, 35f), loadReadyRot, k);
+                extraPos = EvalCubicBezier(ejectPeakPos, new Vector3(0.054f, -0.008f, 0.002f), new Vector3(0.050f, -0.044f, 0.018f), loadReadyPos, k);
+            }
+            cylSwing = 1f;
+            cylSpinDeg = 120f + 180f * EaseInOutCubic(u);
+        }
+        else if (t < 0.70f)
+        {
+            // Faza 3 (0.44–0.70): włożenie nowego ładunku / szybkoładowacza z wyraźnym dobiciem w komory
+            float u = (t - 0.44f) / 0.26f;
+            if (u < 0.46f)
+            {
+                float k = EaseInOutCubic(u / 0.46f);
+                euler = Vector3.Lerp(loadReadyRot, new Vector3(18f, -16f, 35f), k);
+                extraPos = Vector3.Lerp(loadReadyPos, new Vector3(0.048f, -0.052f, 0.022f), k);
+                cylSpinDeg = 300f;
+            }
+            else
+            {
+                float k = EaseOutBack((u - 0.46f) / 0.54f);
+                euler = Vector3.LerpUnclamped(new Vector3(18f, -16f, 35f), loadSeatRot, k);
+                extraPos = Vector3.LerpUnclamped(new Vector3(0.048f, -0.052f, 0.022f), loadSeatPos, k);
+                cylSeatPush = Mathf.Sin(Mathf.Clamp01((u - 0.46f) / 0.35f) * Mathf.PI);
+                cylSpinDeg = 300f + 30f * Mathf.Clamp01((u - 0.46f) / 0.54f);
+            }
+            cylSwing = 1f;
+        }
+        else if (t < 0.85f)
+        {
+            // Faza 4 (0.70–0.85): CS2 wrist-flick — zdecydowane zatrzaśnięcie bębenka w ramie ze sprężystym dobiciem!
+            float u = (t - 0.70f) / 0.15f;
+            float snap = EaseOutBack(u);
+            euler = Vector3.LerpUnclamped(loadSeatRot, snapFlickRot, snap);
+            extraPos = Vector3.LerpUnclamped(loadSeatPos, snapFlickPos, snap);
+
+            // Bębenek zatrzaskuje się szybko w pierwszej połowie ruchu nadgarstka
+            float closeT = EaseOutBack(Mathf.Clamp01(u / 0.65f));
+            cylSwing = Mathf.Clamp01(1f - closeT);
+            cylSpinDeg = 330f + 30f * Mathf.Clamp01(u / 0.65f);
+        }
+        else
+        {
+            // Faza 5 (0.85–1.00): płynne wyhamowanie dokładnie do pozycji celowania (Vector3.zero / Quaternion.identity)
+            float u = EaseInOutCubic((t - 0.85f) / 0.15f);
+            euler = EvalCubicBezier(snapFlickRot, new Vector3(-4f, 3f, -5f), new Vector3(1.5f, -1f, 2f), Vector3.zero, u);
+            extraPos = EvalCubicBezier(snapFlickPos, new Vector3(-0.008f, 0.008f, 0.006f), new Vector3(0.003f, 0.002f, -0.002f), Vector3.zero, u);
+            cylSwing = 0f;
+            cylSpinDeg = 360f;
+        }
+
+        Quaternion targetRot = Quaternion.Euler(euler);
+        Vector3 targetPos = shoulderPivot + (targetRot * -shoulderPivot) + extraPos;
+
+        if (t < 0.10f)
+        {
+            float blendIn = EaseOutCubic(t / 0.10f);
+            targetPos = Vector3.Lerp(_reloadStartPos, targetPos, blendIn);
+            targetRot = Quaternion.Slerp(_reloadStartRot, targetRot, blendIn);
+        }
+
+        vm.localPosition = targetPos;
+        vm.localRotation = targetRot;
+
+        // Aplikujemy animację wyodrębnionego bębenka (wysunięcie w bok po łuku dźwigni + obrót + impuls osadzenia)
+        if (_revolverCylinderTr != null)
+        {
+            Vector3 cylOffset = new Vector3(
+                0.054f * cylSwing,
+                -0.016f * cylSwing + 0.008f * Mathf.Sin(cylSwing * Mathf.PI),
+                -0.010f * cylSeatPush);
+            _revolverCylinderTr.localPosition = _revolverCylinderBasePos + cylOffset;
+            _revolverCylinderTr.localRotation = _revolverCylinderBaseRot * Quaternion.Euler(0f, 0f, cylSpinDeg);
+
+            if (_revolverSpeedloaderAttTr != null)
+                _revolverSpeedloaderAttTr.localPosition = _revolverSpeedloaderBasePos + cylOffset;
+            if (_revolverHeavyMagAttTr != null)
+                _revolverHeavyMagAttTr.localPosition = _revolverHeavyMagBasePos + cylOffset;
+        }
+    }
+
+    private static float EaseOutBack(float t)
+    {
+        t = Mathf.Clamp01(t);
+        const float c1 = 1.70158f;
+        const float c3 = c1 + 1f;
+        float x = t - 1f;
+        return 1f + c3 * x * x * x + c1 * x * x;
+    }
+
     private void ResetReloadViewModelPose()
     {
         _reloadStartPos = Vector3.zero;
         _reloadStartRot = Quaternion.identity;
+
+        if (_revolverCylinderTr != null)
+        {
+            _revolverCylinderTr.localPosition = _revolverCylinderBasePos;
+            _revolverCylinderTr.localRotation = _revolverCylinderBaseRot;
+            _revolverCylinderTr = null;
+        }
+        if (_revolverSpeedloaderAttTr != null)
+        {
+            _revolverSpeedloaderAttTr.localPosition = _revolverSpeedloaderBasePos;
+            _revolverSpeedloaderAttTr = null;
+        }
+        if (_revolverHeavyMagAttTr != null)
+        {
+            _revolverHeavyMagAttTr.localPosition = _revolverHeavyMagBasePos;
+            _revolverHeavyMagAttTr = null;
+        }
 
         Transform vm = hotbarController != null && hotbarController.CurrentViewModel != null
             ? hotbarController.CurrentViewModel.transform
