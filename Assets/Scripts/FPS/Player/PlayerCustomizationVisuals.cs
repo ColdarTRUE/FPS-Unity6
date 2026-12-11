@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace FPS.Systems
 {
@@ -145,6 +147,59 @@ namespace FPS.Systems
                 // Naramienniki ochronne
                 AddPart(_torso, "PauldronL", new Vector3(-0.275f, 0.43f, -0.01f), new Vector3(0.12f, 0.14f, 0.24f), new Vector3(0f, 0f, 14f), plateMat);
                 AddPart(_torso, "PauldronR", new Vector3(0.275f, 0.43f, -0.01f), new Vector3(0.12f, 0.14f, 0.24f), new Vector3(0f, 0f, -14f), plateMat);
+            }
+            else if (torsoId == "torso_premium_hoodie")
+            {
+                // Biała bluza z kapturem (Bluza Premium) — URP Lit, matowa bawełna (Smoothness ~0.22)
+                Material hoodieWhite = MakeUrpMat(new Color(0.95f, 0.96f, 0.97f, 1f), 0.78f, 0f);
+                Material hoodieTrim = MakeUrpMat(new Color(0.84f, 0.86f, 0.89f, 1f), 0.82f, 0f);
+                Material boxLogoRed = MakeUrpMat(new Color(0.88f, 0.08f, 0.12f, 1f), 0.65f, 0f);
+
+                // Fazowany korpus białej bluzy + ściągacz + kieszeń kangurka + złożony kaptur + sznurki
+                AddChamferedPart(_torso, "PremiumHoodieCore", new Vector3(0f, 0.265f, -0.015f), new Vector3(0.478f, 0.515f, 0.365f), Vector3.zero, hoodieWhite);
+                AddChamferedPart(_torso, "PremiumHoodieHem", new Vector3(0f, 0.022f, -0.015f), new Vector3(0.468f, 0.068f, 0.355f), Vector3.zero, hoodieTrim);
+                AddChamferedPart(_torso, "PremiumHoodiePocket", new Vector3(0f, 0.135f, 0.172f), new Vector3(0.295f, 0.145f, 0.036f), Vector3.zero, hoodieTrim);
+                AddChamferedPart(_torso, "PremiumHoodieCollar", new Vector3(0f, 0.515f, -0.055f), new Vector3(0.320f, 0.115f, 0.245f), new Vector3(-12f, 0f, 0f), hoodieWhite);
+                AddChamferedPart(_torso, "PremiumHoodieCordL", new Vector3(-0.048f, 0.435f, 0.172f), new Vector3(0.014f, 0.115f, 0.014f), Vector3.zero, hoodieTrim);
+                AddChamferedPart(_torso, "PremiumHoodieCordR", new Vector3(0.048f, 0.435f, 0.172f), new Vector3(0.014f, 0.115f, 0.014f), Vector3.zero, hoodieTrim);
+
+                // Białe rękawy bluzy na obu ramionach
+                foreach (Transform arm in new[] { _leftArm, _rightArm })
+                {
+                    if (arm == null) continue;
+                    AddChamferedPart(arm, "PremiumHoodieSleeve", new Vector3(0f, -0.21f, 0.005f), new Vector3(0.148f, 0.46f, 0.148f), Vector3.zero, hoodieWhite);
+                    AddChamferedPart(arm, "PremiumHoodieCuff", new Vector3(0f, -0.445f, 0.005f), new Vector3(0.142f, 0.055f, 0.142f), Vector3.zero, hoodieTrim);
+                }
+
+                // Charakterystyczny czerwony prostokąt (box logo) na klatce piersiowej (+Z) z białym pochyłym napisem "Super"
+                GameObject boxLogo = AddChamferedPart(_torso, "PremiumBoxLogo", new Vector3(0f, 0.345f, 0.176f), new Vector3(0.245f, 0.088f, 0.014f), Vector3.zero, boxLogoRed);
+                if (boxLogo != null)
+                {
+                    GameObject txtGo = new GameObject(CustomPrefix + "SuperLogoText");
+                    txtGo.layer = _torso.gameObject.layer;
+                    txtGo.transform.SetParent(boxLogo.transform, false);
+                    // TextMeshPro domyślnie skierowany w -Z -> obrót 180° wokół Y ustawia napis przodem do +Z
+                    txtGo.transform.localPosition = new Vector3(0f, 0f, 0.56f);
+                    txtGo.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                    // Kompensacja skali rodzica, by litery zachowały proporcje 1:1
+                    txtGo.transform.localScale = new Vector3(1f / 0.245f, 1f / 0.088f, 1f / 0.014f);
+
+                    TextMeshPro tmp = txtGo.AddComponent<TextMeshPro>();
+                    tmp.text = "Super";
+                    tmp.fontStyle = FontStyles.Bold | FontStyles.Italic;
+                    tmp.fontSize = 0.62f;
+                    tmp.alignment = TextAlignmentOptions.Center;
+                    tmp.color = Color.white;
+                    tmp.textWrappingMode = TextWrappingModes.NoWrap;
+                    tmp.rectTransform.sizeDelta = new Vector2(0.24f, 0.086f);
+                    MeshRenderer txtMr = txtGo.GetComponent<MeshRenderer>();
+                    if (txtMr != null)
+                    {
+                        txtMr.shadowCastingMode = ShadowCastingMode.Off;
+                        txtMr.receiveShadows = false;
+                    }
+                    _spawnedParts.Add(txtGo);
+                }
             }
         }
 
@@ -309,6 +364,90 @@ namespace FPS.Systems
             if (glovesId == "gloves_tactical") return new Color(0.20f, 0.25f, 0.18f, 1f);
             if (glovesId == "gloves_reinforced") return new Color(0.16f, 0.18f, 0.23f, 1f);
             return new Color(0.84f, 0.68f, 0.56f, 1f);
+        }
+
+        private static Mesh s_chamferedLowPolyMesh;
+
+        private static Mesh GetChamferedLowPolyMesh()
+        {
+            if (s_chamferedLowPolyMesh != null)
+                return s_chamferedLowPolyMesh;
+
+            // Dedykowana, płasko cieniowana siatka low-poly z fazowanymi krawędziami (bez surowego Cube)
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
+            void AddTri(Vector3 a, Vector3 b, Vector3 c)
+            {
+                int i = verts.Count;
+                verts.Add(a); verts.Add(b); verts.Add(c);
+                tris.Add(i); tris.Add(i + 1); tris.Add(i + 2);
+            }
+            void AddQuad(Vector3 a, Vector3 b, Vector3 c, Vector3 d)
+            {
+                AddTri(a, b, c); AddTri(a, c, d);
+            }
+
+            Vector2[] oct = {
+                new Vector2(-0.42f,  0.50f), new Vector2( 0.42f,  0.50f),
+                new Vector2( 0.50f,  0.42f), new Vector2( 0.50f, -0.42f),
+                new Vector2( 0.42f, -0.50f), new Vector2(-0.42f, -0.50f),
+                new Vector2(-0.50f, -0.42f), new Vector2(-0.50f,  0.42f)
+            };
+
+            float[] yLevels = { -0.50f, -0.43f, 0.43f, 0.50f };
+            float[] yScales = { 0.88f, 1.00f, 1.00f, 0.88f };
+            Vector3[][] rings = new Vector3[4][];
+            for (int r = 0; r < 4; r++)
+            {
+                rings[r] = new Vector3[8];
+                for (int p = 0; p < 8; p++)
+                    rings[r][p] = new Vector3(oct[p].x * yScales[r], yLevels[r], oct[p].y * yScales[r]);
+            }
+
+            for (int r = 0; r < 3; r++)
+            {
+                for (int p = 0; p < 8; p++)
+                {
+                    int pn = (p + 1) % 8;
+                    AddQuad(rings[r][p], rings[r + 1][p], rings[r + 1][pn], rings[r][pn]);
+                }
+            }
+
+            Vector3 bot = new Vector3(0f, -0.50f, 0f);
+            Vector3 top = new Vector3(0f, 0.50f, 0f);
+            for (int p = 0; p < 8; p++)
+            {
+                int pn = (p + 1) % 8;
+                AddTri(bot, rings[0][p], rings[0][pn]);
+                AddTri(top, rings[3][pn], rings[3][p]);
+            }
+
+            Mesh m = new Mesh { name = "LowPolyChamferedPart" };
+            m.SetVertices(verts);
+            m.SetTriangles(tris, 0);
+            m.RecalculateNormals();
+            m.RecalculateBounds();
+            s_chamferedLowPolyMesh = m;
+            return m;
+        }
+
+        private GameObject AddChamferedPart(Transform parent, string partName, Vector3 localPos, Vector3 localScale, Vector3 localEuler, Material mat)
+        {
+            GameObject go = new GameObject(CustomPrefix + partName);
+            go.layer = parent.gameObject.layer;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localRotation = Quaternion.Euler(localEuler);
+            go.transform.localScale = localScale;
+
+            MeshFilter mf = go.AddComponent<MeshFilter>();
+            mf.sharedMesh = GetChamferedLowPolyMesh();
+
+            MeshRenderer mr = go.AddComponent<MeshRenderer>();
+            if (mat != null) mr.sharedMaterial = mat;
+
+            _spawnedParts.Add(go);
+            return go;
         }
 
         private void AddPart(Transform parent, string partName, Vector3 localPos, Vector3 localScale, Vector3 localEuler, Material mat)

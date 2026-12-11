@@ -255,8 +255,6 @@ namespace FPS.Systems.UI
 
             if (isOpen)
             {
-                if (hotbarController != null && hotbarController.IsInventoryMenuOpen)
-                    hotbarController.SetInventoryMenuOpen(false);
                 if (interactPromptText != null)
                     interactPromptText.gameObject.SetActive(false);
                 if (trapInspectPanel != null)

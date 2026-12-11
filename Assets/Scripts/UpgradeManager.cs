@@ -202,11 +202,16 @@ public class UpgradeManager : MonoBehaviour
     private readonly UpgradeCardData[] _currentOfferedCards = new UpgradeCardData[3];
     private readonly List<AcquiredRunUpgrade> _acquiredUpgrades = new List<AcquiredRunUpgrade>();
     private int _pendingLevelUps = 0;
+    private static UpgradeManager _activeInstance;
     private bool _isPanelOpen = false;
     private int _remainingRerolls = 0;
     private int _maxRerollsThisRun = 0;
 
-    public static bool IsUpgradeScreenOpen { get; private set; }
+    public static bool IsUpgradeScreenOpen =>
+        _activeInstance != null
+        && _activeInstance._isPanelOpen
+        && _activeInstance.upgradePanel != null
+        && _activeInstance.upgradePanel.activeInHierarchy;
     public IReadOnlyList<AcquiredRunUpgrade> AcquiredUpgrades => _acquiredUpgrades;
     public event Action OnUpgradesChanged;
     public event Action<bool> OnUpgradeScreenToggled;
@@ -218,6 +223,7 @@ public class UpgradeManager : MonoBehaviour
 
     private void Awake()
     {
+        _activeInstance = this;
         if (playerStats == null)
             playerStats = FindAnyObjectByType<PlayerStats>();
 
@@ -260,12 +266,14 @@ public class UpgradeManager : MonoBehaviour
         if (upgradePanel != null)
             upgradePanel.SetActive(false);
 
-        IsUpgradeScreenOpen = false;
+        _isPanelOpen = false;
     }
 
     private void OnDestroy()
     {
-        IsUpgradeScreenOpen = false;
+        if (_activeInstance == this)
+            _activeInstance = null;
+        _isPanelOpen = false;
     }
 
     private void SetupButtons()
@@ -337,8 +345,10 @@ public class UpgradeManager : MonoBehaviour
 
     private void OpenUpgradeScreen()
     {
+        _activeInstance = this;
         _isPanelOpen = true;
-        IsUpgradeScreenOpen = true;
+        if (upgradePanel != null)
+            upgradePanel.SetActive(true);
         OnUpgradeScreenToggled?.Invoke(true);
 
         // Pauzujemy czas gry i wyłączamy sterowanie ruchem/kamerą/bronią oraz odblokowujemy kursor
@@ -965,7 +975,6 @@ public class UpgradeManager : MonoBehaviour
     private void CloseUpgradeScreen()
     {
         _isPanelOpen = false;
-        IsUpgradeScreenOpen = false;
 
         if (upgradePanel != null)
             upgradePanel.SetActive(false);
@@ -993,9 +1002,8 @@ public class UpgradeManager : MonoBehaviour
 
     public void ForceCloseOnDeath()
     {
-        bool wasOpen = _isPanelOpen || IsUpgradeScreenOpen;
+        bool wasOpen = _isPanelOpen;
         _isPanelOpen = false;
-        IsUpgradeScreenOpen = false;
         _pendingLevelUps = 0;
 
         if (upgradePanel != null)

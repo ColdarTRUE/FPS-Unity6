@@ -130,6 +130,13 @@ namespace FPS.Systems
                 bonusDescription = "+15 Maksymalnego HP  |  -15% otrzymywanych obrażeń.",
                 bonusMaxHp = 15f, damageReductionPct = 0.15f
             });
+            s_catalog.Add(new CustomizationItemDef
+            {
+                id = "torso_premium_hoodie", slot = CustomizationSlot.Torso, skillPointCost = 5,
+                displayName = "Bluza Premium",
+                bonusDescription = "+10% zdobywanego XP  |  +10% prędkości ruchu  |  -10% zużycia kondycji.",
+                xpBonusPct = 0.10f, moveSpeedBonusPct = 0.10f, staminaCostBonusPct = -0.10f
+            });
 
             // ==================== 3. SPODNIE ====================
             s_catalog.Add(new CustomizationItemDef
