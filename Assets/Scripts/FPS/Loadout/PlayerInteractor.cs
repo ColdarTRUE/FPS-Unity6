@@ -704,6 +704,13 @@ namespace FPS.Systems
                             RoguelikeArenaManager.Instance.SetEquippedInstance(targetSlot, loot.roguelikeWeapon);
                         }
 
+                        if (loot.gunsmithWeaponId == GunsmithWeaponId.Katana
+                            || loot.gunsmithWeaponId == GunsmithWeaponId.Bat)
+                        {
+                            hotbarController.EquipMeleeWeapon(loot.gunsmithWeaponId, switchImmediately: true);
+                            ShowTransientPrompt($"ZDOBYTO BROŃ: {loot.displayName}!", 3.2f);
+                            return true;
+                        }
                         if (loot.gunsmithWeaponId == GunsmithWeaponId.NovaShotgun
                             || loot.gunsmithWeaponId == GunsmithWeaponId.SawedOff
                             || loot.gunsmithWeaponId == GunsmithWeaponId.Revolver)

@@ -269,6 +269,7 @@ public class WeaponController : MonoBehaviour
     private float _baseSpreadAngle;
     private bool _gunsmithBaseCaptured;
     private bool _gunsmithMeleeApplied;
+    private GunsmithWeaponId _lastAppliedMeleeWeaponId = GunsmithWeaponId.Bat;
     private bool _gunsmithIsSuppressed;
     private GunsmithWeaponId _activeGunsmithWeaponId = GunsmithWeaponId.Pistol;
     private float _gunsmithDamageDelta;
@@ -1645,11 +1646,12 @@ public class WeaponController : MonoBehaviour
             }
         }
 
-        if (_gunsmithMeleeApplied)
+        if (_gunsmithMeleeApplied && _lastAppliedMeleeWeaponId == (IsUsingKatana ? GunsmithWeaponId.Katana : GunsmithWeaponId.Bat))
             return;
 
         _gunsmithMeleeApplied = true;
         GunsmithWeaponId meleeId = IsUsingKatana ? GunsmithWeaponId.Katana : GunsmithWeaponId.Bat;
+        _lastAppliedMeleeWeaponId = meleeId;
         GunsmithWeaponComputedStats meleeStats = GunsmithProgression.ComputeWeaponStats(
             meleeId,
             previewOverrideId: null,

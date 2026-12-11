@@ -608,6 +608,59 @@ namespace FPS.Systems.UI
             if (inventoryTabPanel == null || _weaponInspectPanel != null)
                 return;
 
+            // Powiększamy i wyśrodkowujemy główne okno TAB (Ekwipunek / Crafting / Ulepszenia),
+            // z bezpiecznym marginesem nad dolnym paskiem szybkiego wyboru [1]-[5/H]
+            if (tabMenuRoot != null)
+            {
+                RectTransform rootRt = tabMenuRoot.GetComponent<RectTransform>();
+                if (rootRt != null)
+                {
+                    rootRt.anchorMin = new Vector2(0.5f, 0.5f);
+                    rootRt.anchorMax = new Vector2(0.5f, 0.5f);
+                    rootRt.pivot = new Vector2(0.5f, 0.5f);
+                    rootRt.sizeDelta = new Vector2(960f, 580f);
+                    rootRt.anchoredPosition = new Vector2(0f, 54f);
+                }
+
+                Transform tabHeader = tabMenuRoot.transform.Find("TabHeader");
+                if (tabHeader != null)
+                {
+                    RectTransform thRt = tabHeader as RectTransform;
+                    if (thRt != null)
+                    {
+                        thRt.anchorMin = new Vector2(0f, 1f);
+                        thRt.anchorMax = new Vector2(1f, 1f);
+                        thRt.pivot = new Vector2(0.5f, 1f);
+                        thRt.anchoredPosition = new Vector2(0f, -12f);
+                        thRt.sizeDelta = new Vector2(-28f, 52f);
+                    }
+                    foreach (TMP_Text tabLbl in tabHeader.GetComponentsInChildren<TMP_Text>(true))
+                    {
+                        tabLbl.fontSize = 17f;
+                        tabLbl.fontStyle = FontStyles.Bold;
+                    }
+                }
+
+                GameObject[] tabPanels = { inventoryTabPanel, craftingTabPanel, upgradesTabPanel };
+                for (int i = 0; i < tabPanels.Length; i++)
+                {
+                    if (tabPanels[i] == null) continue;
+                    RectTransform tpRt = tabPanels[i].GetComponent<RectTransform>();
+                    if (tpRt != null)
+                    {
+                        tpRt.anchorMin = Vector2.zero;
+                        tpRt.anchorMax = Vector2.one;
+                        tpRt.offsetMin = new Vector2(16f, 16f);
+                        tpRt.offsetMax = new Vector2(-16f, -74f);
+                    }
+                }
+
+                if (upgradesSummaryText != null)
+                    upgradesSummaryText.fontSize = 16f;
+                if (upgradesListText != null)
+                    upgradesListText.fontSize = 15.5f;
+            }
+
             // Lewa część zakładki Ekwipunek: sloty surowców
             if (inventorySlotsContainer != null)
             {
@@ -615,9 +668,9 @@ namespace FPS.Systems.UI
                 if (invRt != null)
                 {
                     invRt.anchorMin = new Vector2(0f, 0f);
-                    invRt.anchorMax = new Vector2(0.44f, 1f);
-                    invRt.offsetMin = new Vector2(4f, 4f);
-                    invRt.offsetMax = new Vector2(-4f, -4f);
+                    invRt.anchorMax = new Vector2(0.43f, 1f);
+                    invRt.offsetMin = new Vector2(6f, 6f);
+                    invRt.offsetMax = new Vector2(-6f, -6f);
                 }
             }
 
@@ -625,13 +678,13 @@ namespace FPS.Systems.UI
             _weaponInspectPanel = new GameObject("WeaponInspectPanel", typeof(RectTransform), typeof(Image), typeof(Outline));
             _weaponInspectPanel.transform.SetParent(inventoryTabPanel.transform, false);
             RectTransform panelRt = _weaponInspectPanel.GetComponent<RectTransform>();
-            panelRt.anchorMin = new Vector2(0.45f, 0f);
+            panelRt.anchorMin = new Vector2(0.445f, 0f);
             panelRt.anchorMax = new Vector2(1f, 1f);
-            panelRt.offsetMin = new Vector2(4f, 4f);
-            panelRt.offsetMax = new Vector2(-4f, -4f);
+            panelRt.offsetMin = new Vector2(6f, 6f);
+            panelRt.offsetMax = new Vector2(-6f, -6f);
 
             Image panelBg = _weaponInspectPanel.GetComponent<Image>();
-            panelBg.color = new Color(0.07f, 0.09f, 0.13f, 0.94f);
+            panelBg.color = new Color(0.07f, 0.09f, 0.13f, 0.95f);
 
             _weaponInspectOutline = _weaponInspectPanel.GetComponent<Outline>();
             _weaponInspectOutline.effectColor = new Color(0.32f, 0.65f, 0.95f, 0.85f);
@@ -644,11 +697,11 @@ namespace FPS.Systems.UI
             headerRt.anchorMin = new Vector2(0f, 1f);
             headerRt.anchorMax = new Vector2(1f, 1f);
             headerRt.pivot = new Vector2(0.5f, 1f);
-            headerRt.anchoredPosition = new Vector2(0f, -8f);
-            headerRt.sizeDelta = new Vector2(-20f, 24f);
+            headerRt.anchoredPosition = new Vector2(0f, -10f);
+            headerRt.sizeDelta = new Vector2(-24f, 28f);
             TextMeshProUGUI headerTxt = headerGo.GetComponent<TextMeshProUGUI>();
             headerTxt.text = "INSPEKCJA BRONI";
-            headerTxt.fontSize = 15f;
+            headerTxt.fontSize = 18f;
             headerTxt.fontStyle = FontStyles.Bold;
             headerTxt.color = new Color(0.68f, 0.85f, 1f, 1f);
             headerTxt.alignment = TextAlignmentOptions.Left;
@@ -660,11 +713,11 @@ namespace FPS.Systems.UI
             tabsRt.anchorMin = new Vector2(0f, 1f);
             tabsRt.anchorMax = new Vector2(1f, 1f);
             tabsRt.pivot = new Vector2(0.5f, 1f);
-            tabsRt.anchoredPosition = new Vector2(0f, -34f);
-            tabsRt.sizeDelta = new Vector2(-20f, 30f);
+            tabsRt.anchoredPosition = new Vector2(0f, -42f);
+            tabsRt.sizeDelta = new Vector2(-24f, 36f);
 
             HorizontalLayoutGroup hlg = tabsGo.GetComponent<HorizontalLayoutGroup>();
-            hlg.spacing = 6f;
+            hlg.spacing = 8f;
             hlg.childControlWidth = true;
             hlg.childControlHeight = true;
             hlg.childForceExpandWidth = true;
@@ -698,7 +751,7 @@ namespace FPS.Systems.UI
                 lblRt.offsetMax = new Vector2(-4f, -2f);
                 TextMeshProUGUI lbl = lblGo.GetComponent<TextMeshProUGUI>();
                 lbl.text = defaultLabels[i];
-                lbl.fontSize = 12f;
+                lbl.fontSize = 14f;
                 lbl.fontStyle = FontStyles.Bold;
                 lbl.alignment = TextAlignmentOptions.Center;
                 lbl.color = Color.white;
@@ -711,11 +764,11 @@ namespace FPS.Systems.UI
             RectTransform bodyRt = bodyGo.GetComponent<RectTransform>();
             bodyRt.anchorMin = new Vector2(0f, 0f);
             bodyRt.anchorMax = new Vector2(1f, 1f);
-            bodyRt.offsetMin = new Vector2(12f, 10f);
-            bodyRt.offsetMax = new Vector2(-12f, -72f);
+            bodyRt.offsetMin = new Vector2(14f, 12f);
+            bodyRt.offsetMax = new Vector2(-14f, -86f);
 
             TextMeshProUGUI bodyTxt = bodyGo.GetComponent<TextMeshProUGUI>();
-            bodyTxt.fontSize = 13.5f;
+            bodyTxt.fontSize = 15.5f;
             bodyTxt.color = new Color(0.92f, 0.94f, 0.97f, 1f);
             bodyTxt.alignment = TextAlignmentOptions.TopLeft;
             bodyTxt.textWrappingMode = TextWrappingModes.Normal;
@@ -866,7 +919,7 @@ namespace FPS.Systems.UI
                 : (gId == GunsmithWeaponId.Katana ? "KATANA" : data.displayName.ToUpperInvariant());
 
             StringBuilder sb = new StringBuilder();
-            sb.AppendLine($"<size=17><b><color={rarityHex}>{weaponTitle}</color></b></size>  <color={rarityHex}>[{rarityLabel}]</color>");
+            sb.AppendLine($"<size=20><b><color={rarityHex}>{weaponTitle}</color></b></size>  <color={rarityHex}>[{rarityLabel}]</color>");
 
             if (isMelee)
             {
@@ -937,7 +990,7 @@ namespace FPS.Systems.UI
             {
                 for (int i = 0; i < rInst.affixes.Count; i++)
                 {
-                    sb.AppendLine($"  <color=#8BFF9A>★ {rInst.affixes[i].displayText}</color>");
+                    sb.AppendLine($"  <color=#8BFF9A>[*] {rInst.affixes[i].displayText}</color>");
                     anySpecial = true;
                 }
             }

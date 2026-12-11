@@ -40,6 +40,7 @@ namespace FPS.Systems
         private readonly bool[] _unlockedSlots = new bool[HotbarSize];
         private GameObject _currentViewModel;
         private int _activeSlotIndex = 1;
+        private GunsmithWeaponId _equippedMeleeWeaponId = GunsmithWeaponId.Bat;
 
         public int ActiveSlotIndex => _activeSlotIndex;
         public WeaponSlotData ActiveWeapon => GetSlot(_activeSlotIndex);
@@ -51,7 +52,7 @@ namespace FPS.Systems
         public bool IsRifleUnlocked => IsSlotUnlocked((int)HotbarSlotType.PrimaryWeapon);
         public bool IsPistolUnlocked => IsSlotUnlocked((int)HotbarSlotType.SecondaryWeapon);
         public bool HasAnyFirearmUnlocked => IsRifleUnlocked || IsPistolUnlocked;
-        public bool IsKatanaSelected => !RoguelikeArenaManager.IsRoguelikeMode && GunsmithProgression.StartingWeapon == GunsmithWeaponId.Katana;
+        public bool IsKatanaSelected => _equippedMeleeWeaponId == GunsmithWeaponId.Katana;
 
         public event Action<int, WeaponSlotData> OnActiveSlotChanged;
         public event Action<int> OnSlotUnlocked;
@@ -83,6 +84,9 @@ namespace FPS.Systems
             GunsmithWeaponId startWep = RoguelikeArenaManager.IsRoguelikeMode
                 ? GunsmithWeaponId.Bat
                 : GunsmithProgression.StartingWeapon;
+            _equippedMeleeWeaponId = (!RoguelikeArenaManager.IsRoguelikeMode && startWep == GunsmithWeaponId.Katana)
+                ? GunsmithWeaponId.Katana
+                : GunsmithWeaponId.Bat;
             if (startWep == GunsmithWeaponId.Pistol)
             {
                 int pistolIdx = (int)HotbarSlotType.SecondaryWeapon;
@@ -228,6 +232,27 @@ namespace FPS.Systems
                 return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// Zamienia broń białą w slocie [3] (np. Pałka -> Katana lub Katana -> Pałka) i natychmiast odświeża model FPP/TPS oraz HUD.
+        /// </summary>
+        public bool EquipMeleeWeapon(GunsmithWeaponId meleeId, bool switchImmediately = true)
+        {
+            int idx = (int)HotbarSlotType.MeleeWeapon;
+            if (idx < 0 || idx >= HotbarSize || slots[idx] == null)
+                return false;
+
+            _equippedMeleeWeaponId = (meleeId == GunsmithWeaponId.Katana)
+                ? GunsmithWeaponId.Katana
+                : GunsmithWeaponId.Bat;
+            _unlockedSlots[idx] = true;
+            OnSlotUnlocked?.Invoke(idx);
+
+            if (switchImmediately || _activeSlotIndex == idx)
+                SelectSlot(idx);
+
+            return true;
         }
 
         public bool IsSlotUnlocked(int index)
