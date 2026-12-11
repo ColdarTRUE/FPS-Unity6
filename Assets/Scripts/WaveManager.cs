@@ -43,8 +43,11 @@ public class WaveManager : MonoBehaviour
     [Header("Przerwa przed 5. falą i Skrzynka z bronią")]
     [Tooltip("Przed tą falą uruchamia się wydłużona przerwa (15s) i pojawia się skrzynka na środku areny.")]
     public int crateWaveNumber = 5;
-    [Tooltip("Jeśli true (np. Duża Arena Roguelike), skrzynka pojawia się na środku od crateWaveNumber (np. 2. fali) w KAŻDEJ kolejnej przerwie między falami.")]
+    [Tooltip("Jeśli true (np. Duża Arena Roguelike), skrzynka pojawia się od crateWaveNumber (np. 2. fali) cyklicznie co crateWaveInterval fal (np. 2, 6, 10, 14...).")]
     public bool spawnCrateEveryWaveFromMin = false;
+    [Min(1)]
+    [Tooltip("Co ile fal pojawia się kolejna centralna skrzynka w trybie cyklicznym (np. 4 => fale 2, 6, 10, 14...).")]
+    public int crateWaveInterval = 4;
     public float crateWaveBreakDuration = 15f;
     public GameObject weaponCratePrefab;
     public Vector3 crateSpawnPosition = new Vector3(0f, 0.5f, 0f);
@@ -102,16 +105,26 @@ public class WaveManager : MonoBehaviour
         StartCoroutine(WaveLoopRoutine());
     }
 
+    public bool ShouldSpawnCrateBeforeRound(int nextRound)
+    {
+        if (nextRound < crateWaveNumber)
+            return false;
+
+        if (!spawnCrateEveryWaveFromMin)
+            return nextRound == crateWaveNumber;
+
+        int interval = Mathf.Max(1, crateWaveInterval);
+        return (nextRound - crateWaveNumber) % interval == 0;
+    }
+
     private IEnumerator WaveLoopRoutine()
     {
         while (playerStats == null || !playerStats.IsDead)
         {
             int nextRound = CurrentRound + 1;
 
-            bool isCrateBreak = spawnCrateEveryWaveFromMin
-                ? (nextRound >= crateWaveNumber)
-                : (nextRound == crateWaveNumber);
-            float timer = (nextRound == crateWaveNumber) ? crateWaveBreakDuration : timeBetweenWaves;
+            bool isCrateBreak = ShouldSpawnCrateBeforeRound(nextRound);
+            float timer = isCrateBreak ? crateWaveBreakDuration : timeBetweenWaves;
 
             if (isCrateBreak && weaponCratePrefab != null)
             {
@@ -234,7 +247,38 @@ public class WaveManager : MonoBehaviour
             pos = navHit.position;
         }
 
+        // Usuwamy ewentualną starą nieotwartą skrzynkę w tym samym punkcie, aby nie dublować obiektów na podeście
+        FPS.Systems.WeaponSupplyCrate[] existingCrates = FindObjectsByType<FPS.Systems.WeaponSupplyCrate>(FindObjectsSortMode.None);
+        for (int i = 0; i < existingCrates.Length; i++)
+        {
+            if (existingCrates[i] != null && Vector3.Distance(existingCrates[i].transform.position, pos) < 2.2f)
+                Destroy(existingCrates[i].gameObject);
+        }
+
         Instantiate(weaponCratePrefab, pos, Quaternion.identity);
+        StartCoroutine(SpawnCrateBeaconPulseRoutine(pos));
+    }
+
+    private IEnumerator SpawnCrateBeaconPulseRoutine(Vector3 pos)
+    {
+        GameObject lightGo = new GameObject("CrateSpawnBeaconLight");
+        lightGo.transform.position = pos + Vector3.up * 1.4f;
+        Light l = lightGo.AddComponent<Light>();
+        l.type = LightType.Point;
+        l.color = new Color(1f, 0.78f, 0.25f, 1f);
+        l.range = 14f;
+        l.intensity = 9f;
+
+        float dur = 1.6f;
+        float elapsed = 0f;
+        while (elapsed < dur && lightGo != null)
+        {
+            elapsed += Time.deltaTime;
+            l.intensity = Mathf.Lerp(9f, 0f, elapsed / dur);
+            yield return null;
+        }
+        if (lightGo != null)
+            Destroy(lightGo);
     }
 
     private void SpawnOpenWorldInitialCrates()

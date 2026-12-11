@@ -177,7 +177,7 @@ namespace FPS.Systems
             // Zawsze śledzimy stan ziemi i prędkość spadania (nawet podczas przeładowania/zamachu, by uniknąć fałszywych impulsów po powrocie)
             Vector3 vel = playerController != null ? playerController.velocity : Vector3.zero;
             bool isGrounded = playerController == null || playerController.isGrounded;
-            bool isBusyAnimation = weaponController != null && (weaponController.IsReloading || weaponController.IsMeleeSwinging);
+            bool isBusyAnimation = weaponController != null && (weaponController.IsReloading || weaponController.IsMeleeSwinging || weaponController.IsPumpActionActive);
             bool isAimingFocus = weaponController != null && weaponController.IsAimingFocus;
 
             _focusBlend = Mathf.Lerp(_focusBlend, isAimingFocus ? 1f : 0f, ExpSmooth(12f, dt));

@@ -298,6 +298,13 @@ public class WeaponController : MonoBehaviour
     private GameObject _muzzleFlashObj;
     private Light _muzzleFlashLight;
     private Coroutine _muzzleFlashCoroutine;
+    private Coroutine _pumpActionCoroutine;
+    private Transform _pumpForendTr;
+    private Vector3 _pumpForendBaseLocalPos;
+    private Transform _pumpExtraGripTr;
+    private Vector3 _pumpExtraGripBaseLocalPos;
+    private Transform _pumpViewModelTr;
+    public bool IsPumpActionActive => _pumpActionCoroutine != null;
     private readonly Queue<LineRenderer> _tracerPool = new Queue<LineRenderer>();
     private readonly List<PooledImpactMark> _impactMarks = new List<PooledImpactMark>();
     private int _impactMarkWriteIndex = 0;
@@ -402,6 +409,7 @@ public class WeaponController : MonoBehaviour
 
     private void OnDisable()
     {
+        CancelShotgunPumpAction();
         CancelReload();
 
         foreach (LineRenderer lr in GetComponentsInChildren<LineRenderer>())
@@ -519,6 +527,7 @@ public class WeaponController : MonoBehaviour
         if (ReserveAmmo <= 0)
             return false;
 
+        CancelShotgunPumpAction();
         _reloadCoroutine = StartCoroutine(ReloadRoutine());
         return true;
     }
@@ -620,12 +629,10 @@ public class WeaponController : MonoBehaviour
                 NotifyAmmoStateChanged();
             }
 
-            // Krótkie przeładowanie pompki na koniec (jeśli nie przerwano strzałem)
-            if (!_cancelShellReloadRequested && rackClip != null && weaponAudioSource != null)
+            // Płynne przeładowanie pompki (pump-action) na zakończenie ładowania nabojów (jeśli nie przerwano strzałem)
+            if (!_cancelShellReloadRequested)
             {
-                weaponAudioSource.pitch = 0.85f;
-                weaponAudioSource.PlayOneShot(rackClip, reloadVolume * 0.85f);
-                yield return new WaitForSeconds(0.14f);
+                yield return StartCoroutine(ShotgunPumpActionRoutine(0f, 0.36f, playAudio: true));
             }
 
             Transform endVm = hotbarController != null && hotbarController.CurrentViewModel != null
@@ -1458,6 +1465,7 @@ public class WeaponController : MonoBehaviour
         if (_lastFirearmSlotIndex >= 0)
             _savedMagAmmoBySlot[_lastFirearmSlotIndex] = CurrentAmmoInMag;
 
+        CancelShotgunPumpAction();
         CancelReload();
         _currentBloomSpread = 0f;
 
@@ -1976,6 +1984,188 @@ public class WeaponController : MonoBehaviour
             weaponAudioSource.pitch = UnityEngine.Random.Range(0.95f, 1.05f);
             weaponAudioSource.PlayOneShot(activeShotClip, activeVolume);
         }
+
+        // Animacja pump-action po każdym strzale ze strzelby (Nova / Obrzyn)
+        if (isShotgunShellReload)
+        {
+            float maxCycleDur = Mathf.Clamp((1f / Mathf.Max(0.4f, fireRate)) - 0.14f, 0.24f, 0.44f);
+            TriggerShotgunPumpAction(delayBeforePump: 0.10f, cycleDuration: maxCycleDur);
+        }
+    }
+
+    private void TriggerShotgunPumpAction(float delayBeforePump, float cycleDuration)
+    {
+        CancelShotgunPumpAction();
+        _pumpActionCoroutine = StartCoroutine(ShotgunPumpActionRoutine(delayBeforePump, cycleDuration, playAudio: true));
+    }
+
+    public void CancelShotgunPumpAction()
+    {
+        if (_pumpActionCoroutine != null)
+        {
+            StopCoroutine(_pumpActionCoroutine);
+            _pumpActionCoroutine = null;
+        }
+
+        if (_pumpForendTr != null)
+            _pumpForendTr.localPosition = _pumpForendBaseLocalPos;
+        if (_pumpExtraGripTr != null)
+            _pumpExtraGripTr.localPosition = _pumpExtraGripBaseLocalPos;
+        if (_pumpViewModelTr != null && !IsReloading)
+        {
+            _pumpViewModelTr.localPosition = Vector3.zero;
+            _pumpViewModelTr.localRotation = Quaternion.identity;
+        }
+
+        _pumpForendTr = null;
+        _pumpExtraGripTr = null;
+        _pumpViewModelTr = null;
+    }
+
+    private void CacheShotgunPumpParts(Transform vm)
+    {
+        _pumpForendTr = null;
+        _pumpExtraGripTr = null;
+        _pumpViewModelTr = vm;
+        if (vm == null) return;
+
+        foreach (Transform t in vm.GetComponentsInChildren<Transform>(true))
+        {
+            if (t.name == "PumpForend" || t.name == "WoodForend" || t.name == "Shotgun_Pump")
+            {
+                _pumpForendTr = t;
+                _pumpForendBaseLocalPos = t.localPosition;
+            }
+            else if (t.name == "TacticalForegrip")
+            {
+                _pumpExtraGripTr = t;
+                _pumpExtraGripBaseLocalPos = t.localPosition;
+            }
+        }
+    }
+
+    private IEnumerator ShotgunPumpActionRoutine(float delayBeforePump, float cycleDuration, bool playAudio)
+    {
+        if (delayBeforePump > 0f)
+            yield return new WaitForSeconds(delayBeforePump);
+
+        Transform vm = hotbarController != null && hotbarController.CurrentViewModel != null
+            ? hotbarController.CurrentViewModel.transform
+            : null;
+        if (vm == null || !isShotgunShellReload)
+        {
+            _pumpActionCoroutine = null;
+            yield break;
+        }
+
+        CacheShotgunPumpParts(vm);
+        bool isSawedOff = _activeGunsmithWeaponId == GunsmithWeaponId.SawedOff;
+        float slideDistance = isSawedOff ? 0.068f : 0.098f;
+        float dur = Mathf.Max(0.22f, cycleDuration);
+
+        Vector3 vmBasePos = IsReloading ? _reloadStartPos : Vector3.zero;
+        Quaternion vmBaseRot = IsReloading ? _reloadStartRot : Quaternion.identity;
+
+        AudioClip rackSfx = rifleBoltRackClip != null ? rifleBoltRackClip : pistolSlideRackClip;
+        bool playedBackClick = false;
+        bool playedFwdClick = false;
+
+        float elapsed = 0f;
+        while (elapsed < dur)
+        {
+            if (vm == null || !isShotgunShellReload)
+                break;
+
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / dur);
+
+            float slide01;
+            float tilt01;
+
+            if (t < 0.15f)
+            {
+                // Faza 1: lekkie przechylenie broni po odrzucie
+                float u = EaseOutCubic(t / 0.15f);
+                slide01 = 0f;
+                tilt01 = u * 0.65f;
+            }
+            else if (t < 0.48f)
+            {
+                // Faza 2: energiczne ściągnięcie czółenka / pompki w tył
+                if (playAudio && !playedBackClick && rackSfx != null && weaponAudioSource != null)
+                {
+                    playedBackClick = true;
+                    weaponAudioSource.pitch = isSawedOff ? 0.94f : 0.82f;
+                    weaponAudioSource.PlayOneShot(rackSfx, reloadVolume * 0.72f);
+                }
+                float u = EaseInOutCubic((t - 0.15f) / 0.33f);
+                slide01 = u;
+                tilt01 = Mathf.Lerp(0.65f, 1f, u);
+            }
+            else if (t < 0.58f)
+            {
+                // Faza 3: krótki stop w tylnym położeniu (wyrzut łuski)
+                slide01 = 1f;
+                tilt01 = 1f;
+            }
+            else if (t < 0.86f)
+            {
+                // Faza 4: zdecydowane popchnięcie pompki w przód i zaryglowanie
+                if (playAudio && !playedFwdClick && rackSfx != null && weaponAudioSource != null)
+                {
+                    playedFwdClick = true;
+                    weaponAudioSource.pitch = isSawedOff ? 1.08f : 0.96f;
+                    weaponAudioSource.PlayOneShot(rackSfx, reloadVolume * 0.62f);
+                }
+                float u = EaseOutCubic((t - 0.58f) / 0.28f);
+                slide01 = 1f - u;
+                tilt01 = Mathf.Lerp(1f, 0.25f, u);
+            }
+            else
+            {
+                // Faza 5: miękki powrót broni do linii celowania
+                float u = EaseInOutCubic((t - 0.86f) / 0.14f);
+                slide01 = 0f;
+                tilt01 = Mathf.Lerp(0.25f, 0f, u);
+            }
+
+            Vector3 slideDelta = new Vector3(0f, 0f, -slideDistance * slide01);
+            if (_pumpForendTr != null)
+                _pumpForendTr.localPosition = _pumpForendBaseLocalPos + slideDelta;
+            if (_pumpExtraGripTr != null)
+                _pumpExtraGripTr.localPosition = _pumpExtraGripBaseLocalPos + slideDelta;
+
+            // Subtelny, fizyczny balans całej strzelby podczas przeładowania pompki
+            Vector3 bodyOffset = new Vector3(
+                0.008f * tilt01,
+                -0.010f * tilt01 + 0.004f * slide01,
+                -0.018f * slide01
+            );
+            Quaternion bodyRot = Quaternion.Euler(
+                -5.5f * tilt01 - 2.5f * slide01,
+                3.0f * tilt01,
+                9.5f * tilt01
+            );
+            vm.localPosition = vmBasePos + bodyOffset;
+            vm.localRotation = vmBaseRot * bodyRot;
+
+            yield return null;
+        }
+
+        if (_pumpForendTr != null)
+            _pumpForendTr.localPosition = _pumpForendBaseLocalPos;
+        if (_pumpExtraGripTr != null)
+            _pumpExtraGripTr.localPosition = _pumpExtraGripBaseLocalPos;
+        if (vm != null)
+        {
+            vm.localPosition = vmBasePos;
+            vm.localRotation = vmBaseRot;
+        }
+
+        _pumpForendTr = null;
+        _pumpExtraGripTr = null;
+        _pumpViewModelTr = null;
+        _pumpActionCoroutine = null;
     }
 
     private Vector3 GetShotDirection(Transform origin, bool isMultishot, float fanYawOffset = 0f)

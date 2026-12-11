@@ -60,6 +60,15 @@ namespace FPS.Systems.UI
         private float _dryFireFlashUntil;
         private float _medkitPromptUntil;
 
+        // Panel inspekcji broni w ekwipunku (TAB)
+        private GameObject _weaponInspectPanel;
+        private Outline _weaponInspectOutline;
+        private TMP_Text _weaponInspectBodyText;
+        private readonly Button[] _inspectSlotButtons = new Button[3];
+        private readonly TMP_Text[] _inspectSlotLabels = new TMP_Text[3];
+        private readonly Image[] _inspectSlotBgImages = new Image[3];
+        private int _inspectedWeaponSlotIndex = -1;
+
         private void Awake()
         {
             if (hotbarController == null) hotbarController = FindAnyObjectByType<WeaponHotbarController>();
@@ -226,6 +235,10 @@ namespace FPS.Systems.UI
         private void HandleActiveWeaponChanged(int activeIndex, WeaponSlotData _)
         {
             RefreshHotbarUI();
+            if (activeIndex >= 0 && activeIndex <= 2)
+                _inspectedWeaponSlotIndex = activeIndex;
+            if (tabMenuRoot != null && tabMenuRoot.activeSelf)
+                RefreshWeaponInspectUI();
             if (weaponController != null)
                 weaponController.NotifyAmmoStateChanged();
         }
@@ -246,6 +259,9 @@ namespace FPS.Systems.UI
                     interactPromptText.gameObject.SetActive(false);
                 if (trapInspectPanel != null)
                     trapInspectPanel.SetActive(false);
+
+                if (hotbarController != null && hotbarController.ActiveSlotIndex >= 0 && hotbarController.ActiveSlotIndex <= 2)
+                    _inspectedWeaponSlotIndex = hotbarController.ActiveSlotIndex;
 
                 RefreshInventoryAndCraftingUI();
                 RefreshUpgradesTabUI();
@@ -583,6 +599,384 @@ namespace FPS.Systems.UI
                     _spawnedCraftingRows.Add(rowUI);
                 }
             }
+
+            BuildWeaponInspectPanel();
+        }
+
+        private void BuildWeaponInspectPanel()
+        {
+            if (inventoryTabPanel == null || _weaponInspectPanel != null)
+                return;
+
+            // Lewa część zakładki Ekwipunek: sloty surowców
+            if (inventorySlotsContainer != null)
+            {
+                RectTransform invRt = inventorySlotsContainer as RectTransform;
+                if (invRt != null)
+                {
+                    invRt.anchorMin = new Vector2(0f, 0f);
+                    invRt.anchorMax = new Vector2(0.44f, 1f);
+                    invRt.offsetMin = new Vector2(4f, 4f);
+                    invRt.offsetMax = new Vector2(-4f, -4f);
+                }
+            }
+
+            // Prawa część zakładki Ekwipunek: Inspekcja broni (statystyki, dodatki, rzadkość i afiksy)
+            _weaponInspectPanel = new GameObject("WeaponInspectPanel", typeof(RectTransform), typeof(Image), typeof(Outline));
+            _weaponInspectPanel.transform.SetParent(inventoryTabPanel.transform, false);
+            RectTransform panelRt = _weaponInspectPanel.GetComponent<RectTransform>();
+            panelRt.anchorMin = new Vector2(0.45f, 0f);
+            panelRt.anchorMax = new Vector2(1f, 1f);
+            panelRt.offsetMin = new Vector2(4f, 4f);
+            panelRt.offsetMax = new Vector2(-4f, -4f);
+
+            Image panelBg = _weaponInspectPanel.GetComponent<Image>();
+            panelBg.color = new Color(0.07f, 0.09f, 0.13f, 0.94f);
+
+            _weaponInspectOutline = _weaponInspectPanel.GetComponent<Outline>();
+            _weaponInspectOutline.effectColor = new Color(0.32f, 0.65f, 0.95f, 0.85f);
+            _weaponInspectOutline.effectDistance = new Vector2(2f, -2f);
+
+            // Nagłówek
+            GameObject headerGo = new GameObject("Header", typeof(RectTransform), typeof(TextMeshProUGUI));
+            headerGo.transform.SetParent(_weaponInspectPanel.transform, false);
+            RectTransform headerRt = headerGo.GetComponent<RectTransform>();
+            headerRt.anchorMin = new Vector2(0f, 1f);
+            headerRt.anchorMax = new Vector2(1f, 1f);
+            headerRt.pivot = new Vector2(0.5f, 1f);
+            headerRt.anchoredPosition = new Vector2(0f, -8f);
+            headerRt.sizeDelta = new Vector2(-20f, 24f);
+            TextMeshProUGUI headerTxt = headerGo.GetComponent<TextMeshProUGUI>();
+            headerTxt.text = "INSPEKCJA BRONI";
+            headerTxt.fontSize = 15f;
+            headerTxt.fontStyle = FontStyles.Bold;
+            headerTxt.color = new Color(0.68f, 0.85f, 1f, 1f);
+            headerTxt.alignment = TextAlignmentOptions.Left;
+
+            // Pasek wyboru slotu broni [1] [2] [3]
+            GameObject tabsGo = new GameObject("WeaponSlotTabs", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            tabsGo.transform.SetParent(_weaponInspectPanel.transform, false);
+            RectTransform tabsRt = tabsGo.GetComponent<RectTransform>();
+            tabsRt.anchorMin = new Vector2(0f, 1f);
+            tabsRt.anchorMax = new Vector2(1f, 1f);
+            tabsRt.pivot = new Vector2(0.5f, 1f);
+            tabsRt.anchoredPosition = new Vector2(0f, -34f);
+            tabsRt.sizeDelta = new Vector2(-20f, 30f);
+
+            HorizontalLayoutGroup hlg = tabsGo.GetComponent<HorizontalLayoutGroup>();
+            hlg.spacing = 6f;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = true;
+            hlg.childForceExpandHeight = true;
+
+            string[] defaultLabels = { "[1] GŁÓWNA", "[2] BOCZNA", "[3] BIAŁA" };
+            for (int i = 0; i < 3; i++)
+            {
+                int slotIdx = i;
+                GameObject btnGo = new GameObject("InspectSlotBtn_" + i, typeof(RectTransform), typeof(Image), typeof(Button));
+                btnGo.transform.SetParent(tabsGo.transform, false);
+                Image img = btnGo.GetComponent<Image>();
+                img.color = new Color(0.14f, 0.17f, 0.23f, 1f);
+                _inspectSlotBgImages[i] = img;
+
+                Button btn = btnGo.GetComponent<Button>();
+                btn.targetGraphic = img;
+                btn.onClick.AddListener(() =>
+                {
+                    _inspectedWeaponSlotIndex = slotIdx;
+                    RefreshWeaponInspectUI();
+                });
+                _inspectSlotButtons[i] = btn;
+
+                GameObject lblGo = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+                lblGo.transform.SetParent(btnGo.transform, false);
+                RectTransform lblRt = lblGo.GetComponent<RectTransform>();
+                lblRt.anchorMin = Vector2.zero;
+                lblRt.anchorMax = Vector2.one;
+                lblRt.offsetMin = new Vector2(4f, 2f);
+                lblRt.offsetMax = new Vector2(-4f, -2f);
+                TextMeshProUGUI lbl = lblGo.GetComponent<TextMeshProUGUI>();
+                lbl.text = defaultLabels[i];
+                lbl.fontSize = 12f;
+                lbl.fontStyle = FontStyles.Bold;
+                lbl.alignment = TextAlignmentOptions.Center;
+                lbl.color = Color.white;
+                _inspectSlotLabels[i] = lbl;
+            }
+
+            // Treść statystyk i atrybutów broni
+            GameObject bodyGo = new GameObject("WeaponStatsBody", typeof(RectTransform), typeof(TextMeshProUGUI));
+            bodyGo.transform.SetParent(_weaponInspectPanel.transform, false);
+            RectTransform bodyRt = bodyGo.GetComponent<RectTransform>();
+            bodyRt.anchorMin = new Vector2(0f, 0f);
+            bodyRt.anchorMax = new Vector2(1f, 1f);
+            bodyRt.offsetMin = new Vector2(12f, 10f);
+            bodyRt.offsetMax = new Vector2(-12f, -72f);
+
+            TextMeshProUGUI bodyTxt = bodyGo.GetComponent<TextMeshProUGUI>();
+            bodyTxt.fontSize = 13.5f;
+            bodyTxt.color = new Color(0.92f, 0.94f, 0.97f, 1f);
+            bodyTxt.alignment = TextAlignmentOptions.TopLeft;
+            bodyTxt.textWrappingMode = TextWrappingModes.Normal;
+            bodyTxt.overflowMode = TextOverflowModes.Ellipsis;
+            bodyTxt.richText = true;
+            _weaponInspectBodyText = bodyTxt;
+        }
+
+        private GunsmithWeaponId ResolveSlotWeaponId(int slotIndex, WeaponSlotData slotData)
+        {
+            if (slotData == null)
+                return GunsmithWeaponId.Bat;
+
+            if (slotData.slotType == HotbarSlotType.MeleeWeapon || !slotData.usesAmmo)
+                return (hotbarController != null && hotbarController.IsKatanaSelected)
+                    ? GunsmithWeaponId.Katana
+                    : GunsmithWeaponId.Bat;
+
+            if (slotData.ammoType == AmmoType.Shotgun)
+            {
+                return (!string.IsNullOrEmpty(slotData.displayName)
+                    && slotData.displayName.IndexOf("Obrzyn", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                    ? GunsmithWeaponId.SawedOff
+                    : GunsmithWeaponId.NovaShotgun;
+            }
+
+            if (slotData.ammoType == AmmoType.Pistol
+                && !string.IsNullOrEmpty(slotData.displayName)
+                && slotData.displayName.IndexOf("Rewolwer", System.StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return GunsmithWeaponId.Revolver;
+            }
+
+            return slotData.ammoType == AmmoType.Rifle ? GunsmithWeaponId.Rifle : GunsmithWeaponId.Pistol;
+        }
+
+        private void RefreshWeaponInspectUI()
+        {
+            if (_weaponInspectBodyText == null || hotbarController == null)
+                return;
+
+            // Upewnij się, że wybrany slot jest odblokowany; w przeciwnym razie wybierz aktywny lub pierwszy odblokowany
+            if (_inspectedWeaponSlotIndex < 0 || _inspectedWeaponSlotIndex > 2
+                || !hotbarController.IsSlotUnlocked(_inspectedWeaponSlotIndex))
+            {
+                if (hotbarController.ActiveSlotIndex >= 0 && hotbarController.ActiveSlotIndex <= 2
+                    && hotbarController.IsSlotUnlocked(hotbarController.ActiveSlotIndex))
+                {
+                    _inspectedWeaponSlotIndex = hotbarController.ActiveSlotIndex;
+                }
+                else
+                {
+                    _inspectedWeaponSlotIndex = 2;
+                    for (int i = 0; i < 3; i++)
+                    {
+                        if (hotbarController.IsSlotUnlocked(i))
+                        {
+                            _inspectedWeaponSlotIndex = i;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            // Aktualizacja zakładek [1] [2] [3]
+            for (int i = 0; i < 3; i++)
+            {
+                bool unlocked = hotbarController.IsSlotUnlocked(i);
+                WeaponSlotData sd = hotbarController.GetSlot(i);
+                if (_inspectSlotButtons[i] != null)
+                    _inspectSlotButtons[i].interactable = unlocked;
+
+                if (_inspectSlotLabels[i] != null)
+                {
+                    string shortName = "---";
+                    if (unlocked && sd != null)
+                    {
+                        shortName = (i == (int)HotbarSlotType.MeleeWeapon && hotbarController.IsKatanaSelected)
+                            ? "Katana"
+                            : sd.displayName;
+                    }
+                    _inspectSlotLabels[i].text = $"[{i + 1}] {shortName}";
+                    _inspectSlotLabels[i].color = unlocked ? Color.white : new Color(0.52f, 0.56f, 0.62f, 0.7f);
+                }
+
+                if (_inspectSlotBgImages[i] != null)
+                {
+                    bool selected = i == _inspectedWeaponSlotIndex;
+                    _inspectSlotBgImages[i].color = !unlocked
+                        ? new Color(0.10f, 0.11f, 0.14f, 0.7f)
+                        : (selected ? new Color(0.18f, 0.56f, 0.30f, 1f) : new Color(0.15f, 0.19f, 0.26f, 1f));
+                }
+            }
+
+            WeaponSlotData data = hotbarController.GetSlot(_inspectedWeaponSlotIndex);
+            if (data == null || !hotbarController.IsSlotUnlocked(_inspectedWeaponSlotIndex))
+            {
+                _weaponInspectBodyText.text = "<color=#9AA5B4>Brak odblokowanej broni w tym slocie.</color>";
+                return;
+            }
+
+            bool isRoguelike = RoguelikeArenaManager.IsRoguelikeMode;
+            RoguelikeWeaponInstance rInst = isRoguelike
+                ? RoguelikeArenaManager.Instance.GetEquippedInstance(_inspectedWeaponSlotIndex)
+                : null;
+            GunsmithWeaponId gId = rInst != null ? rInst.weaponId : ResolveSlotWeaponId(_inspectedWeaponSlotIndex, data);
+            bool isMelee = gId == GunsmithWeaponId.Bat || gId == GunsmithWeaponId.Katana;
+            bool isActiveSlot = hotbarController.ActiveSlotIndex == _inspectedWeaponSlotIndex;
+
+            GunsmithWeaponComputedStats stats = GunsmithProgression.ComputeWeaponStats(
+                gId, null, includeSkillTree: true, ignoreGunsmithAttachments: isRoguelike);
+
+            float dmg = rInst != null ? rInst.damage : stats.damage;
+            int pellets = rInst != null ? rInst.pelletCount : Mathf.Max(1, stats.pelletCount);
+            float rof = rInst != null ? rInst.fireRate : stats.attackSpeedOrFireRate;
+            int magCap = rInst != null ? rInst.magazineCapacity : stats.magazineCapacity;
+            float reload = rInst != null ? rInst.reloadTime : stats.reloadTime;
+
+            // Dla aktywnego slotu odczytujemy realne wartości z WeaponController (z uwzględnieniem kart Level Up)
+            if (isActiveSlot && weaponController != null)
+            {
+                if (isMelee)
+                {
+                    dmg = weaponController.meleeDamage;
+                    rof = 1f / Mathf.Max(0.1f, weaponController.meleeSwingCooldown);
+                }
+                else
+                {
+                    dmg = weaponController.damage;
+                    rof = weaponController.fireRate;
+                    magCap = weaponController.magazineCapacity;
+                    reload = weaponController.reloadDuration;
+                }
+            }
+
+            Color borderCol = rInst != null
+                ? RoguelikeWeaponInstance.GetRarityColor(rInst.rarity)
+                : new Color(0.32f, 0.65f, 0.95f, 0.9f);
+            if (_weaponInspectOutline != null)
+                _weaponInspectOutline.effectColor = borderCol;
+
+            string rarityHex = rInst != null ? RoguelikeWeaponInstance.GetRarityHex(rInst.rarity) : "#8FB8DE";
+            string rarityLabel = rInst != null
+                ? RoguelikeWeaponInstance.GetRarityLabel(rInst.rarity).ToUpperInvariant()
+                : (isRoguelike ? "BAZOWA" : "STANDARDOWA");
+            string weaponTitle = (rInst != null && !string.IsNullOrEmpty(rInst.weaponDisplayName))
+                ? rInst.weaponDisplayName.ToUpperInvariant()
+                : (gId == GunsmithWeaponId.Katana ? "KATANA" : data.displayName.ToUpperInvariant());
+
+            StringBuilder sb = new StringBuilder();
+            sb.AppendLine($"<size=17><b><color={rarityHex}>{weaponTitle}</color></b></size>  <color={rarityHex}>[{rarityLabel}]</color>");
+
+            if (isMelee)
+            {
+                float mRange = weaponController != null ? weaponController.meleeRange : (3.1f + PlayerProgression.GetTotalPermanentMeleeRangeBonus());
+                int stunPct = weaponController != null ? Mathf.RoundToInt(weaponController.meleeStunChance * 100f) : Mathf.RoundToInt(stats.meleeStunBonus * 100f);
+                sb.AppendLine($"• Obrażenia: <b><color=#FFD95A>{dmg:0.#} DMG</color></b>   • Szybkość ataku: <b>{rof:0.00}/s</b>");
+                sb.AppendLine($"• Zasięg: <b>{mRange:0.0} m</b>   • Szansa ogłuszenia: <b>{stunPct}%</b>");
+            }
+            else
+            {
+                string dmgLine = pellets > 1
+                    ? $"{pellets}×{dmg:0.#} = <b><color=#FFD95A>{dmg * pellets:0.#} DMG</color></b>"
+                    : $"<b><color=#FFD95A>{dmg:0.#} DMG</color></b>";
+                string reloadUnit = (gId == GunsmithWeaponId.NovaShotgun || gId == GunsmithWeaponId.SawedOff) ? "s / nab." : "s";
+                int reserve = ammoPool != null ? ammoPool.GetAmmo(data.ammoType) : 0;
+                string magText = isActiveSlot && weaponController != null
+                    ? $"{weaponController.CurrentAmmoInMag}/{magCap} (zapas: {reserve})"
+                    : $"{magCap} (zapas: {reserve})";
+                sb.AppendLine($"• Obrażenia: {dmgLine}   • Szybkostrzelność: <b>{rof:0.00}/s</b>");
+                sb.AppendLine($"• Magazynek: <b>{magText}</b>   • Przeładowanie: <b>{reload:0.00}{reloadUnit}</b>");
+            }
+
+            // Zamontowane dodatki 3D
+            sb.AppendLine();
+            sb.AppendLine("<color=#8FB8DE><b>ZAMONTOWANE DODATKI:</b></color>");
+            if (isRoguelike)
+            {
+                if (rInst != null && rInst.rolledAttachmentNames != null && rInst.rolledAttachmentNames.Count > 0)
+                {
+                    for (int i = 0; i < rInst.rolledAttachmentNames.Count; i++)
+                        sb.AppendLine($"  • {rInst.rolledAttachmentNames[i]}");
+                }
+                else
+                {
+                    sb.AppendLine("  <color=#8E9AA8>Brak (wersja bazowa)</color>");
+                }
+            }
+            else
+            {
+                var slotsForWep = GunsmithProgression.GetSlotsForWeapon(gId);
+                bool anyEquipped = false;
+                if (slotsForWep != null)
+                {
+                    for (int i = 0; i < slotsForWep.Length; i++)
+                    {
+                        string eqId = GunsmithProgression.GetEquippedAttachmentId(gId, slotsForWep[i]);
+                        if (!string.IsNullOrEmpty(eqId))
+                        {
+                            var def = GunsmithProgression.FindById(eqId);
+                            if (def != null)
+                            {
+                                sb.AppendLine($"  • {def.displayName}");
+                                anyEquipped = true;
+                            }
+                        }
+                    }
+                }
+                if (!anyEquipped)
+                    sb.AppendLine("  <color=#8E9AA8>Brak zamontowanych dodatków</color>");
+            }
+
+            // Atrybuty specjalne (afiksy Roguelike + aktywne modyfikatory rundy)
+            sb.AppendLine();
+            sb.AppendLine("<color=#FFD95A><b>ATRYBUTY SPECJALNE:</b></color>");
+            bool anySpecial = false;
+
+            if (rInst != null && rInst.affixes != null && rInst.affixes.Count > 0)
+            {
+                for (int i = 0; i < rInst.affixes.Count; i++)
+                {
+                    sb.AppendLine($"  <color=#8BFF9A>★ {rInst.affixes[i].displayText}</color>");
+                    anySpecial = true;
+                }
+            }
+
+            if (weaponController != null)
+            {
+                if (!isMelee && weaponController.pelletCount > 1)
+                {
+                    sb.AppendLine($"  • Wielostrzał (Level Up): <b>+{weaponController.pelletCount - 1} poc.</b>");
+                    anySpecial = true;
+                }
+                if (!isMelee && weaponController.piercingCount > 0)
+                {
+                    sb.AppendLine($"  • Przebicie: <b>+{weaponController.piercingCount} wrogów</b>");
+                    anySpecial = true;
+                }
+                if (!isMelee && weaponController.burnChance > 0.001f)
+                {
+                    sb.AppendLine($"  • Podpalające pociski: <b>{Mathf.RoundToInt(weaponController.burnChance * 100f)}%</b>");
+                    anySpecial = true;
+                }
+                if (!isMelee && weaponController.freezeChance > 0.001f)
+                {
+                    sb.AppendLine($"  • Mrożące pociski (Level Up): <b>{Mathf.RoundToInt(weaponController.freezeChance * 100f)}%</b>");
+                    anySpecial = true;
+                }
+                if (weaponController.lifesteal > 0.01f)
+                {
+                    sb.AppendLine($"  • Wampiryzm: <b>+{weaponController.lifesteal:0.#} HP / zabójstwo</b>");
+                    anySpecial = true;
+                }
+            }
+
+            if (!anySpecial)
+            {
+                sb.AppendLine("  <color=#8E9AA8>Brak aktywnych atrybutów specjalnych.</color>");
+            }
+
+            _weaponInspectBodyText.text = sb.ToString();
         }
 
         private void Update()
@@ -720,6 +1114,7 @@ namespace FPS.Systems.UI
         private void RefreshInventoryAndCraftingUI()
         {
             RefreshHotbarUI();
+            RefreshWeaponInspectUI();
             if (resourceInventory != null)
             {
                 for (int i = 0; i < _spawnedInventorySlots.Count && i < resourceInventory.SlotCount; i++)
