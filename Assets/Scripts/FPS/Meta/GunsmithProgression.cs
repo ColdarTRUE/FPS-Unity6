@@ -392,6 +392,12 @@ namespace FPS.Systems
                 displayName = "Kolimator taktyczny", shortBonusText = "-15% rozrzutu  |  -10% odrzutu",
                 skillPointCost = 2, spreadBonusPct = -15f, recoilBonusPct = -10f
             });
+            s_catalog.Add(new GunsmithAttachmentDef
+            {
+                id = "nova_optic_holo", weapon = GunsmithWeaponId.NovaShotgun, slot = AttachmentSlotType.Optic,
+                displayName = "Celownik holograficzny", shortBonusText = "+2 DMG/śrut  |  -20% rozrzutu  |  -14% odrzutu",
+                skillPointCost = 3, damageBonus = 2f, spreadBonusPct = -20f, recoilBonusPct = -14f
+            });
 
             // ==================== OBRZYN (SAWED-OFF) ====================
             s_catalog.Add(new GunsmithAttachmentDef
@@ -444,6 +450,12 @@ namespace FPS.Systems
                 displayName = "Chwyt taktyczny + muszka", shortBonusText = "-22% odrzutu  |  -14% rozrzutu",
                 skillPointCost = 2, recoilBonusPct = -22f, spreadBonusPct = -14f
             });
+            s_catalog.Add(new GunsmithAttachmentDef
+            {
+                id = "sawed_optic_laser", weapon = GunsmithWeaponId.SawedOff, slot = AttachmentSlotType.Optic,
+                displayName = "Moduł laserowy CQB", shortBonusText = "+14% szybkostrzelności  |  -22% rozrzutu  |  -12% odrzutu",
+                skillPointCost = 3, attackSpeedBonusPct = 14f, spreadBonusPct = -22f, recoilBonusPct = -12f
+            });
 
             // ==================== REWOLWER (6 NABOJÓW) ====================
             s_catalog.Add(new GunsmithAttachmentDef
@@ -495,6 +507,12 @@ namespace FPS.Systems
                 id = "revolver_optic_reflex", weapon = GunsmithWeaponId.Revolver, slot = AttachmentSlotType.Optic,
                 displayName = "Celownik refleksyjny", shortBonusText = "+8 DMG  |  -26% rozrzutu",
                 skillPointCost = 2, damageBonus = 8f, spreadBonusPct = -26f
+            });
+            s_catalog.Add(new GunsmithAttachmentDef
+            {
+                id = "revolver_optic_scope", weapon = GunsmithWeaponId.Revolver, slot = AttachmentSlotType.Optic,
+                displayName = "Luneta rewolwerowa 2x", shortBonusText = "+10 DMG  |  -30% rozrzutu  |  -15% odrzutu",
+                skillPointCost = 3, damageBonus = 10f, spreadBonusPct = -30f, recoilBonusPct = -15f
             });
         }
 

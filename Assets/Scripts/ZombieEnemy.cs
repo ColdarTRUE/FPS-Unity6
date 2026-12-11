@@ -81,6 +81,9 @@ public class ZombieEnemy : MonoBehaviour
     public GameObject ArmorHelmetVisual => _armorHelmetVisual;
     private float _nextAttackTime;
     private float _nextPathUpdateTime;
+    private Vector3 _lastProgressPos;
+    private float _stuckTimer;
+    private float _bypassAvoidanceUntil;
     private float _slowUntilTime;
     private float _activeSlowMultiplier = 1f;
     private Vector3 _knockbackVelocity;
@@ -438,6 +441,17 @@ public class ZombieEnemy : MonoBehaviour
         _agent.speed = moveSpeed;
         float desiredStop = isExploder ? explosionTriggerDistance * 0.75f : attackRange * 0.75f;
         _agent.stoppingDistance = Mathf.Max(0.5f, desiredStop);
+
+        // Anty-klinowanie hordy: zróżnicowany priorytet unikania, mniejszy promień kolizji agenta i brak hamowania na zakrętach
+        _agent.avoidancePriority = UnityEngine.Random.Range(25, 76);
+        _agent.obstacleAvoidanceType = ObstacleAvoidanceType.LowQualityObstacleAvoidance;
+        _agent.radius = Mathf.Clamp(_agent.radius, 0.28f, 0.38f);
+        _agent.autoBraking = false;
+        _agent.autoRepath = true;
+        _agent.angularSpeed = Mathf.Max(_agent.angularSpeed, 360f);
+        _agent.acceleration = Mathf.Max(_agent.acceleration, 18f);
+        _lastProgressPos = transform.position;
+        _stuckTimer = 0f;
     }
 
     private void Update()
@@ -468,6 +482,50 @@ public class ZombieEnemy : MonoBehaviour
         {
             _nextPathUpdateTime = Time.time + 0.15f;
             _agent.SetDestination(_playerTransform.position);
+        }
+
+        // Wykrywanie i rozbijanie zaklinowania w grupie / na krawędzi przeszkody
+        if (_agent != null && _agent.enabled && _agent.isOnNavMesh)
+        {
+            if (_bypassAvoidanceUntil > 0f && Time.time >= _bypassAvoidanceUntil)
+            {
+                _bypassAvoidanceUntil = 0f;
+                _agent.obstacleAvoidanceType = ObstacleAvoidanceType.LowQualityObstacleAvoidance;
+            }
+
+            float distToTarget = Vector3.Distance(transform.position, _playerTransform.position);
+            if (distToTarget > attackRange + 0.65f)
+            {
+                if (Vector3.SqrMagnitude(transform.position - _lastProgressPos) < 0.09f)
+                {
+                    _stuckTimer += Time.deltaTime;
+                    if (_stuckTimer >= 1.05f)
+                    {
+                        _stuckTimer = 0f;
+                        _agent.obstacleAvoidanceType = ObstacleAvoidanceType.NoObstacleAvoidance;
+                        _bypassAvoidanceUntil = Time.time + 0.65f;
+
+                        Vector3 toPlayer = (_playerTransform.position - transform.position);
+                        toPlayer.y = 0f;
+                        Vector3 side = Vector3.Cross(Vector3.up, toPlayer.sqrMagnitude > 0.01f ? toPlayer.normalized : transform.forward);
+                        Vector3 flankPos = transform.position + side * (UnityEngine.Random.value < 0.5f ? 1.8f : -1.8f) + toPlayer.normalized * 1.4f;
+                        if (NavMesh.SamplePosition(flankPos, out NavMeshHit flankHit, 3.5f, NavMesh.AllAreas))
+                            _agent.SetDestination(flankHit.position);
+                        else
+                            _agent.SetDestination(_playerTransform.position);
+                    }
+                }
+                else
+                {
+                    _lastProgressPos = transform.position;
+                    _stuckTimer = 0f;
+                }
+            }
+            else
+            {
+                _lastProgressPos = transform.position;
+                _stuckTimer = 0f;
+            }
         }
 
         // Sprawdzamy dystans w płaszczyźnie poziomej / 3D do gracza
