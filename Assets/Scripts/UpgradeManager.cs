@@ -892,14 +892,14 @@ public class UpgradeManager : MonoBehaviour
 
             case UpgradeType.MeleeDamage:
                 scaled = 6f;
-                title = $"Mocniejsza pałka +6 DMG ({nextLvl}/{maxLvl})";
-                desc = "Zwiększa bazowe obrażenia broni białej o +6 DMG (łącznie +30 na 5/5).";
+                title = $"Mocniejsza broń biała +6 DMG ({nextLvl}/{maxLvl})";
+                desc = "Zwiększa bazowe obrażenia wszystkich broni białych (Pałka, Katana) o +6 DMG (łącznie +30 na 5/5).";
                 break;
 
             case UpgradeType.MeleeRange:
                 scaled = 0.2f;
-                title = $"Zasięg pałki +0.2 m ({nextLvl}/{maxLvl})";
-                desc = "Wydłuża zasięg ciosu bronią białą o +0.2 m (łącznie +1.0 m na 5/5).";
+                title = $"Zasięg broni białej +0.2 m ({nextLvl}/{maxLvl})";
+                desc = "Wydłuża zasięg ciosu wszystkich broni białych o +0.2 m (łącznie +1.0 m na 5/5).";
                 break;
 
             case UpgradeType.MeleeCleave:
@@ -924,8 +924,8 @@ public class UpgradeManager : MonoBehaviour
 
             case UpgradeType.MeleeStun:
                 scaled = 4f;
-                title = $"Ogłuszanie pałką +4% ({nextLvl}/{maxLvl})";
-                desc = "Dodaje +4% szansy na ogłuszenie zombie na 1 s (łącznie +20% na 5/5).";
+                title = $"Ogłuszanie bronią białą +4% ({nextLvl}/{maxLvl})";
+                desc = "Dodaje +4% szansy na ogłuszenie zombie każdą bronią białą na 1 s (łącznie +20% na 5/5).";
                 break;
         }
 
@@ -1028,12 +1028,12 @@ public class UpgradeManager : MonoBehaviour
             new UpgradeCardData { title = "Podpalające pociski (+12%)", description = "Trafienie z broni palnej daje +12% szansy na Podpalenie (60% na 5/5).", type = UpgradeType.BurnBullets, value = 12f },
             new UpgradeCardData { title = "Mrożące pociski (+12%)", description = "Trafienie z broni palnej daje +12% szansy na Zamrożenie (60% na 5/5).", type = UpgradeType.FreezeBullets, value = 12f },
             new UpgradeCardData { title = "Zatruta pułapka (+3)", description = "Pułapki podłogowe nakładają +3 Trucizny/tick (+15 na 5/5).", type = UpgradeType.PoisonFloorTrap, value = 3f },
-            new UpgradeCardData { title = "Mocniejsza pałka (+6 DMG)", description = "Zwiększa obrażenia broni białej o +6 DMG (+30 na 5/5).", type = UpgradeType.MeleeDamage, value = 6f },
-            new UpgradeCardData { title = "Zasięg pałki (+0.2 m)", description = "Wydłuża zasięg ciosu bronią białą o +0.2 m (+1.0 m na 5/5).", type = UpgradeType.MeleeRange, value = 0.2f },
-            new UpgradeCardData { title = "Zamach obszarowy", description = "Trafiasz dodatkowych zombie (+1 na 1/5, +2 na 3/5, +3 na 5/5).", type = UpgradeType.MeleeCleave, value = 1f },
-            new UpgradeCardData { title = "Szybszy zamach (-6% / +8%)", description = "Skraca czas zamachu o -6% i wzmacnia odrzut o +8% (-30% / +40% na 5/5).", type = UpgradeType.MeleeSpeedAndKnockback, value = 6f },
+            new UpgradeCardData { title = "Mocniejsza broń biała (+6 DMG)", description = "Zwiększa obrażenia wszystkich broni białych o +6 DMG (+30 na 5/5).", type = UpgradeType.MeleeDamage, value = 6f },
+            new UpgradeCardData { title = "Zasięg broni białej (+0.2 m)", description = "Wydłuża zasięg ciosu wszystkich broni białych o +0.2 m (+1.0 m na 5/5).", type = UpgradeType.MeleeRange, value = 0.2f },
+            new UpgradeCardData { title = "Zamach obszarowy", description = "Trafiasz dodatkowych zombie bronią białą (+1 na 1/5, +2 na 3/5, +3 na 5/5).", type = UpgradeType.MeleeCleave, value = 1f },
+            new UpgradeCardData { title = "Szybszy zamach (-6% / +8%)", description = "Skraca czas zamachu broni białej o -6% i wzmacnia odrzut o +8% (-30% / +40% na 5/5).", type = UpgradeType.MeleeSpeedAndKnockback, value = 6f },
             new UpgradeCardData { title = "Zasięg zbierania (+0.4 m)", description = "Zwiększa promień zbierania o +0.4 m (+2.0 m na 5/5).", type = UpgradeType.PickupRadius, value = 0.4f },
-            new UpgradeCardData { title = "Ogłuszanie pałką (+4%)", description = "Dodaje +4% szansy na ogłuszenie 1 s (+20% na 5/5).", type = UpgradeType.MeleeStun, value = 4f }
+            new UpgradeCardData { title = "Ogłuszanie bronią białą (+4%)", description = "Dodaje +4% szansy na ogłuszenie 1 s każdą bronią białą (+20% na 5/5).", type = UpgradeType.MeleeStun, value = 4f }
         };
     }
 }

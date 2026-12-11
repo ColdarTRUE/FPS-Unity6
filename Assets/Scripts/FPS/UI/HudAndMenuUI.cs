@@ -255,6 +255,8 @@ namespace FPS.Systems.UI
 
             if (isOpen)
             {
+                if (hotbarController != null && hotbarController.IsInventoryMenuOpen)
+                    hotbarController.SetInventoryMenuOpen(false);
                 if (interactPromptText != null)
                     interactPromptText.gameObject.SetActive(false);
                 if (trapInspectPanel != null)
@@ -312,6 +314,8 @@ namespace FPS.Systems.UI
                 return;
             if (isOpen)
             {
+                if (hotbarController != null && hotbarController.IsInventoryMenuOpen)
+                    hotbarController.SetInventoryMenuOpen(false);
                 if (interactPromptText != null)
                     interactPromptText.gameObject.SetActive(false);
                 if (trapInspectPanel != null)
@@ -368,7 +372,7 @@ namespace FPS.Systems.UI
                 int scalePct = Mathf.RoundToInt(PlayerProgression.GetFloorTrapScaleMultiplier() * 100f);
 
                 upgradesSummaryText.text =
-                    $"<b>PAŁKA:</b> <color=#FFD95A>{batDmg:0} DMG</color> | <color=#FFD95A>{batRange:0.0} m</color> | Ogłuszenie: <color=#FFE65A>{stunPct}%</color>   " +
+                    $"<b>BROŃ BIAŁA:</b> <color=#FFD95A>{batDmg:0} DMG</color> | <color=#FFD95A>{batRange:0.0} m</color> | Ogłuszenie: <color=#FFE65A>{stunPct}%</color>   " +
                     $"<b>PUŁAPKI:</b> <color=#7BFF8A>{floorHp} użyć</color> ({scalePct}%)   <b>ZBIERANIE:</b> <color=#5CE1FF>{pickupRad:0.0} m</color>";
             }
 
@@ -388,7 +392,7 @@ namespace FPS.Systems.UI
             }
             if (PlayerProgression.MeleeRangeLevel > 0)
             {
-                sb.AppendLine($"• <b>Zasięg pałki</b> [{PlayerProgression.MeleeRangeLevel}/{PlayerProgression.MaxMeleeRangeLevel}] — +{PlayerProgression.GetMeleeRangeBonus():0.0} m zasięgu.");
+                sb.AppendLine($"• <b>Zasięg broni białej</b> [{PlayerProgression.MeleeRangeLevel}/{PlayerProgression.MaxMeleeRangeLevel}] — +{PlayerProgression.GetMeleeRangeBonus():0.0} m zasięgu.");
                 anyPermanent = true;
             }
             if (PlayerProgression.TrapDurabilityLevel > 0)
@@ -409,7 +413,7 @@ namespace FPS.Systems.UI
             }
             if (PlayerProgression.MeleeStunLevel > 0)
             {
-                sb.AppendLine($"• <b>Ogłuszanie pałką</b> [{PlayerProgression.MeleeStunLevel}/{PlayerProgression.MaxMeleeStunLevel}] — +{Mathf.RoundToInt(PlayerProgression.GetMeleeStunChanceBonus() * 100f)}% szansy na ogłuszenie (1s).");
+                sb.AppendLine($"• <b>Ogłuszanie bronią białą</b> [{PlayerProgression.MeleeStunLevel}/{PlayerProgression.MaxMeleeStunLevel}] — +{Mathf.RoundToInt(PlayerProgression.GetMeleeStunChanceBonus() * 100f)}% szansy na ogłuszenie (1s).");
                 anyPermanent = true;
             }
             if (PlayerProgression.VampirismLevel > 0)
@@ -424,12 +428,12 @@ namespace FPS.Systems.UI
             }
             if (PlayerProgression.InfinityMeleeRangePurchases > 0)
             {
-                sb.AppendLine($"• <b>[Infinity] Zasięg pałki</b> [x{PlayerProgression.InfinityMeleeRangePurchases}] — +{PlayerProgression.GetInfinityMeleeRangeBonus():0.1} m.");
+                sb.AppendLine($"• <b>[Infinity] Zasięg broni białej</b> [x{PlayerProgression.InfinityMeleeRangePurchases}] — +{PlayerProgression.GetInfinityMeleeRangeBonus():0.1} m.");
                 anyPermanent = true;
             }
             if (PlayerProgression.InfinityMeleeDamagePurchases > 0)
             {
-                sb.AppendLine($"• <b>[Infinity] Obrażenia pałki</b> [x{PlayerProgression.InfinityMeleeDamagePurchases}] — +{PlayerProgression.GetInfinityMeleeDamageBonus():0} DMG.");
+                sb.AppendLine($"• <b>[Infinity] Obrażenia broni białej</b> [x{PlayerProgression.InfinityMeleeDamagePurchases}] — +{PlayerProgression.GetInfinityMeleeDamageBonus():0} DMG.");
                 anyPermanent = true;
             }
             if (PlayerProgression.MedkitHealLevel > 0)

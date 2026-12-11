@@ -324,8 +324,9 @@ public class PlayerStats : MonoBehaviour
 
     /// <summary>
     /// Włącza lub wyłącza sterowanie postacią, kamerą i bronią z pakietu Starter Assets.
+    /// Gdy allowGravityAndReloadInMenu == true (np. otwarty ekwipunek TAB), zachowuje działanie grawitacji i przeładowania w tle.
     /// </summary>
-    public void SetPlayerControlState(bool active)
+    public void SetPlayerControlState(bool active, bool allowGravityAndReloadInMenu = false)
     {
         if (starterInputs != null)
         {
@@ -342,13 +343,13 @@ public class PlayerStats : MonoBehaviour
         }
 
         if (firstPersonController != null)
-            firstPersonController.enabled = active;
+            firstPersonController.enabled = active || allowGravityAndReloadInMenu;
 
         if (playerInput != null)
             playerInput.enabled = active;
 
         if (weaponController != null)
-            weaponController.enabled = active;
+            weaponController.enabled = active || allowGravityAndReloadInMenu;
 
         if (crosshairUI != null)
             crosshairUI.SetActive(active);

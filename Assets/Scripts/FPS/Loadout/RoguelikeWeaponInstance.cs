@@ -233,7 +233,6 @@ namespace FPS.Systems
                     RoguelikeAffixType.CritChance,
                     RoguelikeAffixType.CritDamage,
                     RoguelikeAffixType.FreezeChance,
-                    RoguelikeAffixType.ExplosiveRounds,
                     RoguelikeAffixType.FireRateBonus,
                     RoguelikeAffixType.BaseDamageBonus,
                     RoguelikeAffixType.KillLifesteal
@@ -301,7 +300,10 @@ namespace FPS.Systems
                 {
                     int pct = Mathf.Clamp(Mathf.RoundToInt(UnityEngine.Random.Range(15f, 30f) * tierScale), 15, 55);
                     inst.freezeChance = Mathf.Clamp01(inst.freezeChance + pct / 100f);
-                    inst.affixes.Add(new RoguelikeAffix { type = type, value = pct, displayText = $"+{pct}% Szansy na zamrożenie celu" });
+                    string freezeLabel = inst.IsMelee
+                        ? $"+{pct}% Szansy na zamrożenie przy ciosie"
+                        : $"+{pct}% Szansy na zamrożenie celu";
+                    inst.affixes.Add(new RoguelikeAffix { type = type, value = pct, displayText = freezeLabel });
                     break;
                 }
                 case RoguelikeAffixType.ExplosiveRounds:
@@ -323,7 +325,10 @@ namespace FPS.Systems
                 {
                     int pct = Mathf.Clamp(Mathf.RoundToInt(UnityEngine.Random.Range(12f, 22f) * tierScale), 12, 42);
                     inst.fireRate *= (1f + pct / 100f);
-                    inst.affixes.Add(new RoguelikeAffix { type = type, value = pct, displayText = $"+{pct}% Szybkostrzelności" });
+                    string speedLabel = inst.IsMelee
+                        ? $"+{pct}% Szybkości ataku"
+                        : $"+{pct}% Szybkostrzelności";
+                    inst.affixes.Add(new RoguelikeAffix { type = type, value = pct, displayText = speedLabel });
                     break;
                 }
                 case RoguelikeAffixType.BaseDamageBonus:

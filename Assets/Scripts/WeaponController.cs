@@ -1737,23 +1737,37 @@ public class WeaponController : MonoBehaviour
         bool allowMeleeDismember = katanaActive;
         bool isBluntBat = !katanaActive;
 
+        RoguelikeWeaponInstance rMelee = (_activeRoguelikeInstance != null && _activeRoguelikeInstance.IsMelee)
+            ? _activeRoguelikeInstance
+            : null;
+
         for (int i = 0; i < hitCount; i++)
         {
             ZombieEnemy zombie = candidates[i];
             Vector3 meleeHitPos = zombie.transform.position + Vector3.up * 1.15f;
             Vector3 meleeDir = (meleeHitPos - origin.position).normalized;
+
+            float dealtMeleeDmg = meleeDamage;
+            bool isMeleeCrit = false;
+            if (rMelee != null && rMelee.critChance > 0f && UnityEngine.Random.value <= rMelee.critChance)
+            {
+                isMeleeCrit = true;
+                dealtMeleeDmg *= Mathf.Max(1.25f, rMelee.critDamageMultiplier);
+            }
+
             bool killed = zombie.TakeDamage(
-                meleeDamage,
+                dealtMeleeDmg,
                 meleeHitPos,
                 meleeDir,
-                isHeadshot: false,
+                isHeadshot: isMeleeCrit,
                 isMelee: true,
                 allowBlood: allowMeleeBlood,
                 allowDismemberment: allowMeleeDismember,
                 isBluntImpact: isBluntBat
             );
-            DamageNumberPopup.Spawn(zombie.transform.position + Vector3.up * 1.5f, meleeDamage, meleeDamageColor, 1.1f);
-            HitmarkerUI.ShowHit(isHeadshot: false, isKill: killed);
+            Color popupCol = isMeleeCrit ? new Color(1f, 0.35f, 0.15f, 1f) : meleeDamageColor;
+            DamageNumberPopup.Spawn(zombie.transform.position + Vector3.up * 1.5f, dealtMeleeDmg, popupCol, isMeleeCrit ? 1.35f : 1.1f);
+            HitmarkerUI.ShowHit(isHeadshot: isMeleeCrit, isKill: killed);
 
             if (!killed)
             {
@@ -1772,6 +1786,11 @@ public class WeaponController : MonoBehaviour
                     zombie.ApplyStun(meleeStunDuration);
                 }
 
+                if (rMelee != null && rMelee.freezeChance > 0f && UnityEngine.Random.value <= rMelee.freezeChance)
+                {
+                    zombie.ApplyFreeze(freezeSlowFactor, freezeDuration);
+                }
+
                 float skillSlow = PlayerProgression.GetSkillSlowPercent();
                 if (skillSlow > 0f)
                 {
@@ -1782,6 +1801,12 @@ public class WeaponController : MonoBehaviour
             if (killed)
             {
                 ApplyVampirismHeal(zombie.transform.position);
+                if (rMelee != null && rMelee.lifestealOnKill > 0f && playerStats != null)
+                {
+                    float rHeal = playerStats.HealAndReturnAmount(rMelee.lifestealOnKill);
+                    if (rHeal > 0.01f)
+                        DamageNumberPopup.Spawn(zombie.transform.position + Vector3.up * 1.9f, rHeal, new Color(0.25f, 1f, 0.45f, 1f), 1.0f);
+                }
             }
         }
     }

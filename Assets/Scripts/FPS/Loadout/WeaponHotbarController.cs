@@ -177,9 +177,11 @@ namespace FPS.Systems
             if (kb == null)
                 return;
 
-            // Klawisz TAB: otwieranie / zamykanie ekwipunku (surowce + podzakładka Crafting)
+            // Klawisz TAB: otwieranie / zamykanie ekwipunku (zablokowane podczas ekranu wyboru ulepszenia)
             if (kb.tabKey.wasPressedThisFrame)
             {
+                if (!IsInventoryMenuOpen && UpgradeManager.IsUpgradeScreenOpen)
+                    return;
                 ToggleInventoryMenu();
                 return;
             }
@@ -304,11 +306,16 @@ namespace FPS.Systems
 
         public void SetInventoryMenuOpen(bool open)
         {
+            // Blokada otwierania ekwipunku podczas aktywnego okna wyboru ulepszeń (Level Up)
+            if (open && UpgradeManager.IsUpgradeScreenOpen)
+                return;
+
             IsInventoryMenuOpen = open;
 
             if (playerStats != null)
             {
-                playerStats.SetPlayerControlState(!open);
+                // Przy otwartym ekwipunku nie wyłączamy grawitacji (FirstPersonController) ani trwającego przeładowania (WeaponController)
+                playerStats.SetPlayerControlState(!open, allowGravityAndReloadInMenu: open);
             }
             else
             {
