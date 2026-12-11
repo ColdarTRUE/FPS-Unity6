@@ -26,6 +26,13 @@ namespace FPS.Systems
         {
             bool hasExtendedMuzzle = false;
 
+            // Dodatki rozszerzone (+2 na zakładkę): tworzymy brakujące obiekty Att_<id> z siatek low-poly przy pierwszym użyciu
+            if (activeIds != null)
+            {
+                foreach (string id in activeIds)
+                    AttachmentProceduralVisuals.EnsureVisual(transform, id);
+            }
+
             foreach (Transform t in GetComponentsInChildren<Transform>(true))
             {
                 if (t.name == "MuzzlePoint" && !_muzzleCached)

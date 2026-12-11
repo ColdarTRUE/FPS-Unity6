@@ -514,6 +514,78 @@ namespace FPS.Systems
                 displayName = "Luneta rewolwerowa 2x", shortBonusText = "+10 DMG  |  -30% rozrzutu  |  -15% odrzutu",
                 skillPointCost = 3, damageBonus = 10f, spreadBonusPct = -30f, recoilBonusPct = -15f
             });
+
+            AddExtraAttachmentsBatch();
+        }
+
+        private static void AddExtra(GunsmithWeaponId weapon, AttachmentSlotType slot, string id, string name, string text, int cost,
+            float dmg = 0f, float atkSpd = 0f, int mag = 0, float reload = 0f, float recoil = 0f, float spread = 0f, float knock = 0f, float stun = 0f)
+        {
+            s_catalog.Add(new GunsmithAttachmentDef
+            {
+                id = id, weapon = weapon, slot = slot, displayName = name, shortBonusText = text, skillPointCost = cost,
+                damageBonus = dmg, attackSpeedBonusPct = atkSpd, magazineBonus = mag, reloadTimeBonusPct = reload,
+                recoilBonusPct = recoil, spreadBonusPct = spread, knockbackBonusPct = knock, meleeStunBonus = stun
+            });
+        }
+
+        /// <summary>Dodatkowe 2 dodatki w KAŻDEJ zakładce każdej z 7 broni (wizualizacja 3D: AttachmentProceduralVisuals).</summary>
+        private static void AddExtraAttachmentsBatch()
+        {
+            const GunsmithWeaponId Bat = GunsmithWeaponId.Bat, Kat = GunsmithWeaponId.Katana, Pis = GunsmithWeaponId.Pistol,
+                Rif = GunsmithWeaponId.Rifle, Nov = GunsmithWeaponId.NovaShotgun, Saw = GunsmithWeaponId.SawedOff, Rev = GunsmithWeaponId.Revolver;
+
+            // Pałka
+            AddExtra(Bat, AttachmentSlotType.BatHead, "bat_head_nails", "Gwoździe ciesielskie", "+7 DMG  |  +15% odrzutu", 2, dmg: 7f, knock: 15f);
+            AddExtra(Bat, AttachmentSlotType.BatHead, "bat_head_steelcap", "Stalowa nasadka", "+12 DMG  |  +6% ogłuszenia  |  -8% szybkości", 3, dmg: 12f, atkSpd: -8f, stun: 0.06f);
+            AddExtra(Bat, AttachmentSlotType.BatGrip, "bat_grip_leather", "Skórzana owijka", "+10% szybkości zamachu  |  +4 DMG", 1, dmg: 4f, atkSpd: 10f);
+            AddExtra(Bat, AttachmentSlotType.BatGrip, "bat_grip_weighted", "Obciążony koniec", "+8 DMG  |  +20% odrzutu  |  -6% szybkości", 2, dmg: 8f, atkSpd: -6f, knock: 20f);
+
+            // Katana
+            AddExtra(Kat, AttachmentSlotType.KatanaBlade, "katana_blade_dual", "Podwójnie hartowane ostrze", "+12 DMG  |  +8% szybkości cięcia", 3, dmg: 12f, atkSpd: 8f);
+            AddExtra(Kat, AttachmentSlotType.KatanaBlade, "katana_blade_frost", "Lodowa stal", "+9 DMG  |  +15% ogłuszenia", 3, dmg: 9f, stun: 0.15f);
+            AddExtra(Kat, AttachmentSlotType.KatanaGrip, "katana_grip_leather", "Skórzany oplot", "+12% szybkości cięcia  |  +3 DMG", 1, dmg: 3f, atkSpd: 12f);
+            AddExtra(Kat, AttachmentSlotType.KatanaGrip, "katana_grip_pommel", "Stalowa głowica tsuka", "+7 DMG  |  +20% odrzutu", 2, dmg: 7f, knock: 20f);
+
+            // Pistolet
+            AddExtra(Pis, AttachmentSlotType.Muzzle, "pistol_muzzle_flashhider", "Płomieniochron", "-18% odrzutu  |  -10% rozrzutu", 1, recoil: -18f, spread: -10f);
+            AddExtra(Pis, AttachmentSlotType.Muzzle, "pistol_muzzle_ported", "Lufa z portami", "-30% odrzutu  |  +2 DMG", 2, dmg: 2f, recoil: -30f);
+            AddExtra(Pis, AttachmentSlotType.Magazine, "pistol_mag_double", "Magazynek dwurzędowy", "+3 naboje  |  +8% czasu przeładowania", 2, mag: 3, reload: 8f);
+            AddExtra(Pis, AttachmentSlotType.Magazine, "pistol_mag_quickdraw", "Magazynek Quickdraw", "-18% czasu przeładowania  |  +2 naboje", 2, mag: 2, reload: -18f);
+            AddExtra(Pis, AttachmentSlotType.Optic, "pistol_optic_irons", "Wysokie szczerbinki", "-14% rozrzutu", 1, spread: -14f);
+            AddExtra(Pis, AttachmentSlotType.Optic, "pistol_optic_micro", "Mikro kolimator", "+4 DMG  |  -18% rozrzutu  |  +6% szybkostrzelności", 2, dmg: 4f, atkSpd: 6f, spread: -18f);
+
+            // Karabin
+            AddExtra(Rif, AttachmentSlotType.Muzzle, "rifle_muzzle_flashhider", "Płomieniochron karabinowy", "-20% odrzutu  |  -10% rozrzutu", 2, recoil: -20f, spread: -10f);
+            AddExtra(Rif, AttachmentSlotType.Muzzle, "rifle_muzzle_slotted", "Nasadka szczelinowa", "-35% odrzutu  |  +3 DMG", 3, dmg: 3f, recoil: -35f);
+            AddExtra(Rif, AttachmentSlotType.Magazine, "rifle_mag_extended", "Powiększony magazynek (+10)", "+10 nabojów  |  +10% czasu przeładowania", 2, mag: 10, reload: 10f);
+            AddExtra(Rif, AttachmentSlotType.Magazine, "rifle_mag_quickpull", "Magazynek z pętlą", "-20% czasu przeładowania  |  +2 naboje", 2, mag: 2, reload: -20f);
+            AddExtra(Rif, AttachmentSlotType.Optic, "rifle_optic_reddot", "Kolimator Red Dot", "+4 DMG  |  -14% rozrzutu  |  -8% odrzutu", 1, dmg: 4f, recoil: -8f, spread: -14f);
+            AddExtra(Rif, AttachmentSlotType.Optic, "rifle_optic_acog", "Celownik ACOG 4x", "+9 DMG  |  -30% rozrzutu", 3, dmg: 9f, spread: -30f);
+
+            // Strzelba Nova
+            AddExtra(Nov, AttachmentSlotType.Muzzle, "nova_muzzle_wide", "Rozproszony czok", "+4 DMG/śrut  |  +18% rozrzutu", 2, dmg: 4f, spread: 18f);
+            AddExtra(Nov, AttachmentSlotType.Muzzle, "nova_muzzle_shroud", "Osłona lufy", "-12% odrzutu  |  -8% rozrzutu", 1, recoil: -12f, spread: -8f);
+            AddExtra(Nov, AttachmentSlotType.Magazine, "nova_mag_sidesaddle", "Sidesaddle (nabojnica boczna)", "-12% czasu ładowania  |  +1 nabój", 2, mag: 1, reload: -12f);
+            AddExtra(Nov, AttachmentSlotType.Magazine, "nova_mag_tube10", "Tuba 12-nabojowa", "+4 naboje  |  +10% czasu ładowania", 3, mag: 4, reload: 10f);
+            AddExtra(Nov, AttachmentSlotType.Optic, "nova_optic_ghost", "Ghost ring", "-18% rozrzutu", 1, spread: -18f);
+            AddExtra(Nov, AttachmentSlotType.Optic, "nova_optic_laser", "Laser celowniczy", "-16% rozrzutu  |  +8% szybkostrzelności", 2, atkSpd: 8f, spread: -16f);
+
+            // Obrzyn
+            AddExtra(Saw, AttachmentSlotType.Muzzle, "sawed_muzzle_flare", "Nasadka błyskowa", "+3 DMG/śrut  |  -12% odrzutu", 2, dmg: 3f, recoil: -12f);
+            AddExtra(Saw, AttachmentSlotType.Muzzle, "sawed_muzzle_spread", "Rozpraszacz śrutu", "+5 DMG/śrut  |  +18% rozrzutu", 2, dmg: 5f, spread: 18f);
+            AddExtra(Saw, AttachmentSlotType.Magazine, "sawed_mag_bandolier", "Pas na naboje", "-20% czasu ładowania  |  +1 nabój", 2, mag: 1, reload: -20f);
+            AddExtra(Saw, AttachmentSlotType.Magazine, "sawed_mag_speedcarrier", "Karuzelowy podajnik", "-34% czasu ładowania", 3, reload: -34f);
+            AddExtra(Saw, AttachmentSlotType.Optic, "sawed_optic_bead", "Mosiężna muszka", "-12% rozrzutu", 1, spread: -12f);
+            AddExtra(Saw, AttachmentSlotType.Optic, "sawed_optic_flashlight", "Latarka taktyczna", "-10% rozrzutu  |  +6% szybkostrzelności", 2, atkSpd: 6f, spread: -10f);
+
+            // Rewolwer
+            AddExtra(Rev, AttachmentSlotType.Muzzle, "revolver_muzzle_snub", "Krótka lufa szybkiego dobycia", "+14% szybkostrzelności  |  +10% rozrzutu", 2, atkSpd: 14f, spread: 10f);
+            AddExtra(Rev, AttachmentSlotType.Muzzle, "revolver_muzzle_ported", "Lufa z portami", "-30% odrzutu  |  +3 DMG", 2, dmg: 3f, recoil: -30f);
+            AddExtra(Rev, AttachmentSlotType.Magazine, "revolver_mag_moonclip", "Moon clip", "-24% czasu przeładowania", 2, reload: -24f);
+            AddExtra(Rev, AttachmentSlotType.Magazine, "revolver_mag_match", "Komory dopasowane (Match)", "+6 DMG  |  -10% rozrzutu", 3, dmg: 6f, spread: -10f);
+            AddExtra(Rev, AttachmentSlotType.Optic, "revolver_optic_laser", "Laser rewolwerowy", "-20% rozrzutu  |  +8% szybkostrzelności", 2, atkSpd: 8f, spread: -20f);
+            AddExtra(Rev, AttachmentSlotType.Optic, "revolver_optic_irons", "Regulowane szczerbinki", "-15% rozrzutu  |  +3 DMG", 1, dmg: 3f, spread: -15f);
         }
 
         public static AttachmentSlotType[] GetSlotsForWeapon(GunsmithWeaponId weapon)

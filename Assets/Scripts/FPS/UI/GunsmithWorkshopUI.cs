@@ -333,7 +333,7 @@ namespace FPS.Systems.UI
             cbRt.offsetMin = new Vector2(16f, 16f);
             cbRt.offsetMax = new Vector2(-16f, -80f);
             VerticalLayoutGroup vlg = cardsBox.AddComponent<VerticalLayoutGroup>();
-            vlg.spacing = 14f;
+            vlg.spacing = 10f;
             vlg.childControlWidth = true;
             vlg.childControlHeight = false;
             vlg.childForceExpandWidth = true;
@@ -582,7 +582,7 @@ namespace FPS.Systems.UI
                 GameObject card = new GameObject("AttCard_" + def.id, typeof(RectTransform));
                 card.transform.SetParent(_attachmentCardsContainer, false);
                 LayoutElement le = card.AddComponent<LayoutElement>();
-                le.preferredHeight = 112f;
+                le.preferredHeight = 104f;
 
                 Color bgCol = equipped
                     ? new Color(0.10f, 0.24f, 0.16f, 0.98f)
