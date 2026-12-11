@@ -1,9 +1,6 @@
 ---
 name: unity-gameplay-debugger
-description: >-
-  Specjalista od skryptów C#, UI, balansu fal, mechanik FPS i diagnostyki błędów
-  w Unity 6 przez unityMCP (read_console, run_tests, walidacja sceny i prefabów).
-  Wywołuj do debugowania błędów kompilacji/runtime, poprawek rozgrywki, UI oraz audytu sceny.
+description: Skrypty C#, balans fal, mechaniki FPS i diagnostyka Unity 6 przez unityMCP (Console, testy).
 subagent: true
 mainAgent: true
 tools: [call_mcp_tool, read_file, edit_file, write_file, run_command, manage_task, search_web]

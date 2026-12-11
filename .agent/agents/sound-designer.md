@@ -1,8 +1,6 @@
 ---
 name: sound-designer
-description: >-
-  Specjalista od projektowania i proceduralnego generowania naturalnych, surowych efektów dźwiękowych .wav
-  w Pythonie (bez arcadeowych czy kreskówkowych brzmień) oraz ich konfiguracji i losowania wariantów w Unity 6.
+description: Proceduralne efekty SFX .wav w Pythonie i konfiguracja audio 3D w Unity 6.
 subagent: true
 mainAgent: true
 tools: [read_file, edit_file, write_file, run_command, manage_task]

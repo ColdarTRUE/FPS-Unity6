@@ -1,9 +1,6 @@
 ---
 name: ui-ux-designer
-description: >-
-  Specjalista od czytelnego, spójnego UI/HUD-u w Unity 6 (URP / TextMeshPro / Canvas),
-  wyrównania pasków HP/Kondycji/XP, wskaźników rundy i przeciwników, paska szybkiego dostępu (1–5),
-  ekwipunku/craftingu (TAB), drzewka umiejętności oraz efektów ekranowych (winieta niskiego HP, hitmarker).
+description: HUD/UI w Unity 6 (Canvas, TMP): paski, hotbar, ekwipunek, drzewko umiejętności i winiety.
 subagent: true
 mainAgent: true
 tools: [call_mcp_tool, read_file, edit_file, write_file, run_command, manage_task]

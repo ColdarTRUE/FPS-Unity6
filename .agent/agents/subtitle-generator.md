@@ -1,9 +1,6 @@
 ---
 name: subtitle-generator
-description: >-
-  Specjalista od automatycznego generowania, transkrypcji i synchronizacji napisów (subtitles)
-  dla plików głosowych komentatora w Unity 6 przy użyciu lokalnego modelu Whisper (Tools/generate_subtitles.py)
-  oraz Assets/Resources/AnnouncerSubtitles.json.
+description: Transkrypcja głosów komentatora (Whisper) i aktualizacja AnnouncerSubtitles.json.
 subagent: true
 mainAgent: true
 tools: [read_file, edit_file, write_file, run_command, manage_task]

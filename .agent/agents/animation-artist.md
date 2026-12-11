@@ -1,9 +1,6 @@
 ---
 name: animation-artist
-description: >-
-  Specjalista od animacji proceduralnych i klatkowych w Unity 6 (URP): płynnych zamachów bronią białą (PAŁKA),
-  wielofazowych przeładowań pistoletu i karabinu, animacji chodu i ataku zombie, animacji zapłonu/eksplozji,
-  synchronizacji dłoni FPP z bronią oraz naturalnego wyczucia ruchu (krzywe ease-in/out, łuki, bez sztywnych przejść).
+description: Animacje FPP/TPS (pałka, przeładowania, ręce), chód/atak zombie i płynność ruchu w Unity 6.
 subagent: true
 mainAgent: true
 tools: [read_file, edit_file, write_file, run_command, manage_task]

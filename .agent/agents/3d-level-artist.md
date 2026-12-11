@@ -1,10 +1,6 @@
 ---
 name: 3d-level-artist
-description: >-
-  Specjalista od Blender MCP, modelowania low-poly, eksportu .fbx do Assets/Models/,
-  materiałów Unity 6 URP, oświetlenia i kompozycji areny FPS.
-  Wywołuj do tworzenia i podmiany modeli 3D, rekwizytów, broni, przeciwników,
-  poprawek materiałów URP oraz aranżacji poziomu.
+description: Blender MCP, modele low-poly (.fbx), materiały URP, oświetlenie i kompozycja areny.
 subagent: true
 mainAgent: true
 tools: [call_mcp_tool, read_file, edit_file, write_file, run_command, manage_task, search_web]
