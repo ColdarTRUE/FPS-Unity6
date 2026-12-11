@@ -15,8 +15,9 @@ namespace FPS.Systems.UI
     /// </summary>
     public class MainMenuUI : MonoBehaviour
     {
-        [Header("Sceny Singleplayer (Arena / Otwarty Świat)")]
+        [Header("Sceny Singleplayer (Arena / Duża Arena Roguelike / Otwarty Świat)")]
         [SerializeField] private string arenaSceneName = "SampleScene";
+        [SerializeField] private string roguelikeArenaSceneName = "RoguelikeArenaScene";
         [SerializeField] private string openWorldSceneName = "OpenWorldScene";
 
         [Header("Panele Menu")]
@@ -344,6 +345,13 @@ namespace FPS.Systems.UI
             Time.timeScale = 1f;
             PlayerProgression.ApplySavedSettings();
             SceneManager.LoadScene(arenaSceneName);
+        }
+
+        public void StartRoguelikeArenaMode()
+        {
+            Time.timeScale = 1f;
+            PlayerProgression.ApplySavedSettings();
+            SceneManager.LoadScene(roguelikeArenaSceneName);
         }
 
         public void StartOpenWorldMode()
@@ -692,7 +700,7 @@ namespace FPS.Systems.UI
             boxRt.anchorMin = new Vector2(0.5f, 0.5f);
             boxRt.anchorMax = new Vector2(0.5f, 0.5f);
             boxRt.pivot = new Vector2(0.5f, 0.5f);
-            boxRt.sizeDelta = new Vector2(920f, 520f);
+            boxRt.sizeDelta = new Vector2(1260f, 540f);
             boxRt.anchoredPosition = Vector2.zero;
             box.GetComponent<Image>().color = new Color(0.09f, 0.11f, 0.16f, 0.98f);
 
@@ -703,8 +711,8 @@ namespace FPS.Systems.UI
             hRt.anchorMin = new Vector2(0.5f, 1f);
             hRt.anchorMax = new Vector2(0.5f, 1f);
             hRt.pivot = new Vector2(0.5f, 1f);
-            hRt.sizeDelta = new Vector2(820f, 58f);
-            hRt.anchoredPosition = new Vector2(0f, -24f);
+            hRt.sizeDelta = new Vector2(960f, 58f);
+            hRt.anchoredPosition = new Vector2(0f, -22f);
             TMP_Text headerTxt = headerObj.GetComponent<TextMeshProUGUI>();
             headerTxt.font = sharedFont;
             headerTxt.text = "WYBIERZ TRYB SINGLE PLAYER";
@@ -717,23 +725,38 @@ namespace FPS.Systems.UI
             CreateModeCard(
                 box.transform,
                 "ArenaCard",
-                new Vector2(-215f, 10f),
-                new Vector2(390f, 310f),
+                new Vector2(-400f, 12f),
+                new Vector2(374f, 320f),
                 new Color(0.14f, 0.22f, 0.34f, 0.98f),
                 new Color(0.24f, 0.56f, 0.88f, 1f),
                 "ARENA",
-                "Zamknięta arena bojowa (50 × 50 m)\n\n• Klasyczne fale zombie i skrzynka na 5. fali\n• Szybka akcja i obrona zwartego terenu\n• Pełne wyposażenie, umiejętności i pułapki",
+                "Klasyczna arena bojowa (50 × 50 m)\n\n• Fale zombie i skrzynka na 5. fali\n• Szybka akcja i zwarty teren\n• Twoje dodatki z Rusznikarza i drzewko",
                 "ZAGRAJ: ARENA",
                 sharedFont,
                 StartArenaMode
             );
 
-            // Karta 2: OTWARTY ŚWIAT
+            // Karta 2: DUŻA ARENA (ROGUELIKE)
+            CreateModeCard(
+                box.transform,
+                "RoguelikeArenaCard",
+                new Vector2(0f, 12f),
+                new Vector2(374f, 320f),
+                new Color(0.26f, 0.14f, 0.34f, 0.98f),
+                new Color(0.76f, 0.38f, 0.96f, 1f),
+                "DUŻA ARENA (ROGUELIKE)",
+                "2× większa arena (72 × 72 m)\n\n• Start wyłącznie z bazową Pałką\n• Skrzynka na środku od 2. fali co rundę\n• 5 rzadkości broni, losowe dodatki i afiksy!",
+                "ZAGRAJ: ROGUELIKE",
+                sharedFont,
+                StartRoguelikeArenaMode
+            );
+
+            // Karta 3: OTWARTY ŚWIAT
             CreateModeCard(
                 box.transform,
                 "OpenWorldCard",
-                new Vector2(215f, 10f),
-                new Vector2(390f, 310f),
+                new Vector2(400f, 12f),
+                new Vector2(374f, 320f),
                 new Color(0.14f, 0.28f, 0.22f, 0.98f),
                 new Color(0.22f, 0.68f, 0.44f, 1f),
                 "OTWARTY ŚWIAT",

@@ -455,11 +455,19 @@ namespace FPS.Systems
             _currentTppWeaponObj.transform.localRotation = Quaternion.Euler(localEuler);
             _currentTppWeaponObj.transform.localScale = Vector3.one * localScale;
 
-            // Stosujemy zamontowane u Rusznikarza dodatki 3D również na modelu TPS i cieniu gracza
+            // Stosujemy dodatki 3D na modelu TPS i cieniu gracza (w Roguelike: z instancji broni, w klasycznym: z Rusznikarza)
             WeaponAttachmentVisuals tppAtt = _currentTppWeaponObj.GetComponent<WeaponAttachmentVisuals>();
             if (tppAtt == null) tppAtt = _currentTppWeaponObj.AddComponent<WeaponAttachmentVisuals>();
             tppAtt.weaponId = weaponId;
-            tppAtt.ApplyFromProgression();
+            if (RoguelikeArenaManager.IsRoguelikeMode && hotbarController != null)
+            {
+                RoguelikeWeaponInstance rInst = RoguelikeArenaManager.Instance.GetEquippedInstance(hotbarController.ActiveSlotIndex);
+                tppAtt.ApplyActiveAttachmentIds(rInst != null ? rInst.rolledAttachmentIds : null);
+            }
+            else
+            {
+                tppAtt.ApplyFromProgression();
+            }
 
             foreach (Collider col in _currentTppWeaponObj.GetComponentsInChildren<Collider>(true))
                 Destroy(col);

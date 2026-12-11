@@ -53,6 +53,7 @@ namespace FPS.Systems
     public struct GunsmithWeaponComputedStats
     {
         public float damage;
+        public int pelletCount;
         public float attackSpeedOrFireRate;
         public int magazineCapacity;
         public float reloadTime;
@@ -63,6 +64,8 @@ namespace FPS.Systems
         public float knockbackMultiplier;
         public float meleeStunBonus;
         public bool isSuppressed;
+
+        public float TotalCloseRangeDamage => damage * Mathf.Max(1, pelletCount);
     }
 
     /// <summary>
@@ -620,36 +623,46 @@ namespace FPS.Systems
             return ids;
         }
 
-        public static GunsmithWeaponComputedStats ComputeWeaponStats(GunsmithWeaponId weapon, string previewOverrideId = null, bool includeSkillTree = false)
+        public static GunsmithWeaponComputedStats ComputeWeaponStats(
+            GunsmithWeaponId weapon,
+            string previewOverrideId = null,
+            bool includeSkillTree = false,
+            bool ignoreGunsmithAttachments = false,
+            HashSet<string> customAttachmentIdsOverride = null)
         {
             EnsureInitialized();
             GunsmithWeaponComputedStats stats = GetBaseStats(weapon);
 
-            HashSet<string> activeIds = GetEquippedIdsForWeapon(weapon, previewOverrideId);
+            HashSet<string> activeIds = customAttachmentIdsOverride != null
+                ? customAttachmentIdsOverride
+                : (ignoreGunsmithAttachments ? null : GetEquippedIdsForWeapon(weapon, previewOverrideId));
             float speedBonusPct = 0f;
             float reloadBonusPct = 0f;
             float recoilBonusPct = 0f;
             float spreadBonusPct = 0f;
             float knockbackBonusPct = 0f;
 
-            foreach (string id in activeIds)
+            if (activeIds != null)
             {
-                GunsmithAttachmentDef def = FindById(id);
-                if (def == null) continue;
+                foreach (string id in activeIds)
+                {
+                    GunsmithAttachmentDef def = FindById(id);
+                    if (def == null) continue;
 
-                stats.damage += def.damageBonus;
-                stats.magazineCapacity += def.magazineBonus;
-                speedBonusPct += def.attackSpeedBonusPct;
-                reloadBonusPct += def.reloadTimeBonusPct;
-                recoilBonusPct += def.recoilBonusPct;
-                spreadBonusPct += def.spreadBonusPct;
-                knockbackBonusPct += def.knockbackBonusPct;
-                stats.meleeStunBonus += def.meleeStunBonus;
-                if (def.isSuppressed) stats.isSuppressed = true;
+                    stats.damage += def.damageBonus;
+                    stats.magazineCapacity += def.magazineBonus;
+                    speedBonusPct += def.attackSpeedBonusPct;
+                    reloadBonusPct += def.reloadTimeBonusPct;
+                    recoilBonusPct += def.recoilBonusPct;
+                    spreadBonusPct += def.spreadBonusPct;
+                    knockbackBonusPct += def.knockbackBonusPct;
+                    stats.meleeStunBonus += def.meleeStunBonus;
+                    if (def.isSuppressed) stats.isSuppressed = true;
+                }
             }
 
             stats.attackSpeedOrFireRate *= (1f + speedBonusPct / 100f);
-            float minReload = (weapon == GunsmithWeaponId.NovaShotgun || weapon == GunsmithWeaponId.SawedOff) ? 0.20f : 0.35f;
+            float minReload = (weapon == GunsmithWeaponId.NovaShotgun || weapon == GunsmithWeaponId.SawedOff) ? 0.22f : 0.35f;
             stats.reloadTime = Mathf.Max(minReload, stats.reloadTime * (1f + reloadBonusPct / 100f));
             stats.recoilMultiplier = Mathf.Clamp(1f + recoilBonusPct / 100f, 0.25f, 1.5f);
             stats.spreadMultiplier = Mathf.Clamp(1f + spreadBonusPct / 100f, 0.25f, 1.5f);
@@ -657,27 +670,30 @@ namespace FPS.Systems
 
             if (includeSkillTree)
             {
+                CustomizationComputedBonuses custom = CharacterCustomizationProgression.ComputeActiveBonuses();
                 if (weapon == GunsmithWeaponId.Bat || weapon == GunsmithWeaponId.Katana)
                 {
-                    stats.damage += PlayerProgression.GetMeleeDamageSkillBonus() + PlayerProgression.GetInfinityMeleeDamageBonus();
-                    stats.attackSpeedOrFireRate *= PlayerProgression.GetMeleeSpeedSkillMultiplier();
+                    stats.damage += PlayerProgression.GetMeleeDamageSkillBonus() + PlayerProgression.GetInfinityMeleeDamageBonus() + custom.meleeDamageBonus;
+                    stats.attackSpeedOrFireRate *= PlayerProgression.GetMeleeSpeedSkillMultiplier() * custom.meleeSpeedMultiplier;
                     stats.meleeStunBonus += PlayerProgression.GetMeleeStunChanceBonus();
                 }
-                else if (weapon == GunsmithWeaponId.Pistol)
-                {
-                    stats.damage *= PlayerProgression.GetPistolDamageSkillMultiplier();
-                    stats.magazineCapacity += PlayerProgression.GetPistolMagSkillBonus();
-                    stats.reloadTime = Mathf.Max(0.25f, stats.reloadTime * PlayerProgression.GetPistolReloadSkillMultiplier());
-                    stats.recoilMultiplier = Mathf.Clamp(stats.recoilMultiplier * PlayerProgression.GetPistolRecoilSkillMultiplier(), 0.20f, 1.5f);
-                    stats.spreadMultiplier = Mathf.Clamp(stats.spreadMultiplier * PlayerProgression.GetPistolSpreadSkillMultiplier(), 0.20f, 1.5f);
-                }
-                else if (weapon == GunsmithWeaponId.Rifle)
+                else if (weapon == GunsmithWeaponId.Rifle || weapon == GunsmithWeaponId.NovaShotgun)
                 {
                     stats.damage *= PlayerProgression.GetRifleDamageSkillMultiplier();
-                    stats.magazineCapacity += PlayerProgression.GetRifleMagSkillBonus();
-                    stats.reloadTime = Mathf.Max(0.25f, stats.reloadTime * PlayerProgression.GetRifleReloadSkillMultiplier());
-                    stats.recoilMultiplier = Mathf.Clamp(stats.recoilMultiplier * PlayerProgression.GetRifleRecoilSkillMultiplier(), 0.20f, 1.5f);
-                    stats.spreadMultiplier = Mathf.Clamp(stats.spreadMultiplier * PlayerProgression.GetRifleSpreadSkillMultiplier(), 0.20f, 1.5f);
+                    if (weapon == GunsmithWeaponId.Rifle)
+                        stats.magazineCapacity += PlayerProgression.GetRifleMagSkillBonus();
+                    stats.reloadTime = Mathf.Max(minReload, stats.reloadTime * PlayerProgression.GetRifleReloadSkillMultiplier() * custom.reloadTimeMultiplier);
+                    stats.recoilMultiplier = Mathf.Clamp(stats.recoilMultiplier * PlayerProgression.GetRifleRecoilSkillMultiplier() * custom.recoilMultiplier, 0.20f, 1.5f);
+                    stats.spreadMultiplier = Mathf.Clamp(stats.spreadMultiplier * PlayerProgression.GetRifleSpreadSkillMultiplier() * custom.spreadMultiplier, 0.20f, 1.5f);
+                }
+                else // Pistol, Revolver, SawedOff
+                {
+                    stats.damage *= PlayerProgression.GetPistolDamageSkillMultiplier();
+                    if (weapon == GunsmithWeaponId.Pistol)
+                        stats.magazineCapacity += PlayerProgression.GetPistolMagSkillBonus();
+                    stats.reloadTime = Mathf.Max(minReload, stats.reloadTime * PlayerProgression.GetPistolReloadSkillMultiplier() * custom.reloadTimeMultiplier);
+                    stats.recoilMultiplier = Mathf.Clamp(stats.recoilMultiplier * PlayerProgression.GetPistolRecoilSkillMultiplier() * custom.recoilMultiplier, 0.20f, 1.5f);
+                    stats.spreadMultiplier = Mathf.Clamp(stats.spreadMultiplier * PlayerProgression.GetPistolSpreadSkillMultiplier() * custom.spreadMultiplier, 0.20f, 1.5f);
                 }
             }
 
@@ -685,7 +701,7 @@ namespace FPS.Systems
             return stats;
         }
 
-        private static GunsmithWeaponComputedStats GetBaseStats(GunsmithWeaponId weapon)
+        public static GunsmithWeaponComputedStats GetBaseStats(GunsmithWeaponId weapon)
         {
             switch (weapon)
             {
@@ -693,6 +709,7 @@ namespace FPS.Systems
                     return new GunsmithWeaponComputedStats
                     {
                         damage = 32f,
+                        pelletCount = 1,
                         attackSpeedOrFireRate = 1.82f, // ~1 / 0.55s
                         magazineCapacity = 0,
                         reloadTime = 0f,
@@ -707,6 +724,7 @@ namespace FPS.Systems
                     return new GunsmithWeaponComputedStats
                     {
                         damage = 38f,
+                        pelletCount = 1,
                         attackSpeedOrFireRate = 2.05f,
                         magazineCapacity = 0,
                         reloadTime = 0f,
@@ -721,6 +739,7 @@ namespace FPS.Systems
                     return new GunsmithWeaponComputedStats
                     {
                         damage = 25f,
+                        pelletCount = 1,
                         attackSpeedOrFireRate = 3.3f,
                         magazineCapacity = 7,
                         reloadTime = 2.50f,
@@ -735,6 +754,7 @@ namespace FPS.Systems
                     return new GunsmithWeaponComputedStats
                     {
                         damage = 16f, // x6 śrucin = 96 DMG z bliska
+                        pelletCount = 6,
                         attackSpeedOrFireRate = 1.15f,
                         magazineCapacity = 8,
                         reloadTime = 0.80f, // czas ładowania 1 naboju
@@ -749,6 +769,7 @@ namespace FPS.Systems
                     return new GunsmithWeaponComputedStats
                     {
                         damage = 21f, // x7 śrucin = 147 DMG z bardzo bliska
+                        pelletCount = 7,
                         attackSpeedOrFireRate = 1.35f,
                         magazineCapacity = 5,
                         reloadTime = 0.80f, // czas ładowania 1 naboju
@@ -763,6 +784,7 @@ namespace FPS.Systems
                     return new GunsmithWeaponComputedStats
                     {
                         damage = 54f,
+                        pelletCount = 1,
                         attackSpeedOrFireRate = 1.95f,
                         magazineCapacity = 6, // klasyczny bębenek na 6 nabojów
                         reloadTime = 2.40f,
@@ -777,6 +799,7 @@ namespace FPS.Systems
                     return new GunsmithWeaponComputedStats
                     {
                         damage = 30f,
+                        pelletCount = 1,
                         attackSpeedOrFireRate = 8.6f,
                         magazineCapacity = 24,
                         reloadTime = 3.00f,

@@ -87,14 +87,33 @@ namespace FPS.Systems
             ParticleSystem sparks = SpawnGoldenSparks();
             Light glowLight = SpawnGoldenGlowLight();
 
-            // 2. Losowanie broni palnej ze skrzyni (Karabin / Pistolet / Strzelba Nova / Obrzyn)
-            GunsmithWeaponId rolledWeapon = RollCrateWeapon(hotbar);
+            // 2. Losowanie broni palnej ze skrzyni (w trybie Roguelike: instancja z rzadkością, losowymi dodatkami i afiksami!)
+            RoguelikeWeaponInstance rolledRoguelike = null;
+            GunsmithWeaponId rolledWeapon;
+            if (RoguelikeArenaManager.IsRoguelikeMode)
+            {
+                WaveManager wmRef = FindAnyObjectByType<WaveManager>();
+                int curWave = wmRef != null ? Mathf.Max(2, wmRef.CurrentRound) : 2;
+                rolledRoguelike = RoguelikeWeaponInstance.RollRandom(curWave);
+                rolledWeapon = rolledRoguelike.weaponId;
+            }
+            else
+            {
+                rolledWeapon = RollCrateWeapon(hotbar);
+            }
+
             int chosenSlot;
             string weaponName;
             AmmoType ammoType;
             int ammoAmount;
             switch (rolledWeapon)
             {
+                case GunsmithWeaponId.Katana:
+                    chosenSlot = (int)HotbarSlotType.MeleeWeapon;
+                    weaponName = "KATANA";
+                    ammoType = AmmoType.Pistol;
+                    ammoAmount = pistolStarterAmmo;
+                    break;
                 case GunsmithWeaponId.NovaShotgun:
                     chosenSlot = (int)HotbarSlotType.PrimaryWeapon;
                     weaponName = "STRZELBA NOVA";
@@ -127,6 +146,9 @@ namespace FPS.Systems
                     break;
             }
 
+            if (rolledRoguelike != null)
+                weaponName = $"[{RoguelikeWeaponInstance.GetRarityLabel(rolledRoguelike.rarity)}] {rolledRoguelike.weaponDisplayName.ToUpperInvariant()}";
+
             int medkitsToDrop = 1;
             float bonusChance = PlayerProgression.GetMedkitBonusDropChance();
             if (bonusChance > 0f && Random.value < bonusChance)
@@ -139,7 +161,6 @@ namespace FPS.Systems
             {
                 elapsed += Time.deltaTime;
                 float t = Mathf.Clamp01(elapsed / Mathf.Max(0.05f, lidOpenDuration));
-                // Lekkie przeregulowanie sprężyste dla ciężkiego wieka
                 float ease = 1f - Mathf.Pow(1f - t, 3f);
                 float overshoot = Mathf.Sin(t * Mathf.PI) * 0.06f;
 
@@ -151,7 +172,7 @@ namespace FPS.Systems
                 if (!lootSpawned && t >= 0.42f)
                 {
                     lootSpawned = true;
-                    SpawnPhysicalCrateLoot(hotbar, rolledWeapon, chosenSlot, weaponName, ammoType, ammoAmount, medkitsToDrop);
+                    SpawnPhysicalCrateLoot(hotbar, rolledWeapon, chosenSlot, weaponName, ammoType, ammoAmount, medkitsToDrop, rolledRoguelike);
                 }
 
                 yield return null;
@@ -161,7 +182,7 @@ namespace FPS.Systems
                 _lidPivot.localRotation = _lidClosedRot * Quaternion.Euler(lidOpenAngle, 0f, 0f);
 
             if (!lootSpawned)
-                SpawnPhysicalCrateLoot(hotbar, rolledWeapon, chosenSlot, weaponName, ammoType, ammoAmount, medkitsToDrop);
+                SpawnPhysicalCrateLoot(hotbar, rolledWeapon, chosenSlot, weaponName, ammoType, ammoAmount, medkitsToDrop, rolledRoguelike);
 
             // 4. Skrzynia pozostaje otwarta na arenie przez kilka sekund ze złotymi iskrami
             float stayElapsed = 0f;
@@ -224,16 +245,20 @@ namespace FPS.Systems
             string weaponName,
             AmmoType ammoType,
             int ammoAmount,
-            int medkitCount)
+            int medkitCount,
+            RoguelikeWeaponInstance roguelikeInst = null)
         {
             Vector3 spawnOrigin = transform.position + Vector3.up * 0.48f;
             float groundY = transform.position.y + 0.22f;
 
-            // 1) Broń palna na ziemię (kierunek w przód-prawo) — wyłącznie z aktywnymi dodatkami gracza (bez cudzych/wszystkich Att_*)
+            // 1) Broń na ziemię — w Roguelike z wylosowanymi dodatkami instancji, w klasycznym z aktywnymi dodatkami gracza
             WeaponSlotData slotData = null;
+            GameObject visualPrefabOverride = null;
             if (hotbar != null)
             {
-                if (rolledWeapon == GunsmithWeaponId.NovaShotgun && hotbar.novaShotgunSlotData != null)
+                if (rolledWeapon == GunsmithWeaponId.Katana)
+                    visualPrefabOverride = hotbar.katanaViewModelPrefab;
+                else if (rolledWeapon == GunsmithWeaponId.NovaShotgun && hotbar.novaShotgunSlotData != null)
                     slotData = hotbar.novaShotgunSlotData;
                 else if (rolledWeapon == GunsmithWeaponId.SawedOff && hotbar.sawedOffSlotData != null)
                     slotData = hotbar.sawedOffSlotData;
@@ -245,21 +270,24 @@ namespace FPS.Systems
             GameObject weaponDrop = CreateLootObject(
                 $"Drop_{weaponName}",
                 spawnOrigin,
-                slotData != null ? slotData.viewModelPrefab : null,
-                new Color(1f, 0.80f, 0.24f, 1f),
+                visualPrefabOverride != null ? visualPrefabOverride : (slotData != null ? slotData.viewModelPrefab : null),
+                roguelikeInst != null ? RoguelikeWeaponInstance.GetRarityColor(roguelikeInst.rarity) : new Color(1f, 0.80f, 0.24f, 1f),
                 new Vector3(0.38f, 0.14f, 0.10f),
                 1.15f
             );
             WeaponAttachmentVisuals dropAtt = weaponDrop.GetComponentInChildren<WeaponAttachmentVisuals>(true);
             if (dropAtt == null) dropAtt = weaponDrop.AddComponent<WeaponAttachmentVisuals>();
             dropAtt.weaponId = rolledWeapon;
-            dropAtt.ApplyFromProgression();
+            if (roguelikeInst != null)
+                dropAtt.ApplyActiveAttachmentIds(roguelikeInst.rolledAttachmentIds);
+            else
+                dropAtt.ApplyFromProgression();
 
             CrateLootPickup wPickup = weaponDrop.AddComponent<CrateLootPickup>();
             Vector3 wDir = (transform.forward * 0.85f + transform.right * 0.55f).normalized;
             wPickup.InitializeAndLaunch(
                 CrateLootKind.FirearmWeapon, weaponName, chosenSlot, ammoType, 1,
-                wDir * 2.35f + Vector3.up * 4.4f, groundY + 0.08f, 0.55f, rolledWeapon
+                wDir * 2.35f + Vector3.up * 4.4f, groundY + 0.08f, 0.55f, rolledWeapon, roguelikeInst
             );
 
             // 2) Apteczka(i) na ziemię (kierunek w przód-lewo)

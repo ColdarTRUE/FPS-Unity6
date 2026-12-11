@@ -51,7 +51,7 @@ namespace FPS.Systems
         public bool IsRifleUnlocked => IsSlotUnlocked((int)HotbarSlotType.PrimaryWeapon);
         public bool IsPistolUnlocked => IsSlotUnlocked((int)HotbarSlotType.SecondaryWeapon);
         public bool HasAnyFirearmUnlocked => IsRifleUnlocked || IsPistolUnlocked;
-        public bool IsKatanaSelected => GunsmithProgression.StartingWeapon == GunsmithWeaponId.Katana;
+        public bool IsKatanaSelected => !RoguelikeArenaManager.IsRoguelikeMode && GunsmithProgression.StartingWeapon == GunsmithWeaponId.Katana;
 
         public event Action<int, WeaponSlotData> OnActiveSlotChanged;
         public event Action<int> OnSlotUnlocked;
@@ -79,7 +79,10 @@ namespace FPS.Systems
                 _unlockedSlots[startingSlotIndex] = true;
             }
 
-            GunsmithWeaponId startWep = GunsmithProgression.StartingWeapon;
+            // W trybie Duża Arena / Roguelike Arena gracz ZAWSZE zaczyna wyłącznie z bazową Pałką!
+            GunsmithWeaponId startWep = RoguelikeArenaManager.IsRoguelikeMode
+                ? GunsmithWeaponId.Bat
+                : GunsmithProgression.StartingWeapon;
             if (startWep == GunsmithWeaponId.Pistol)
             {
                 int pistolIdx = (int)HotbarSlotType.SecondaryWeapon;
@@ -112,7 +115,9 @@ namespace FPS.Systems
 
         private void Start()
         {
-            GunsmithWeaponId startWep = GunsmithProgression.StartingWeapon;
+            GunsmithWeaponId startWep = RoguelikeArenaManager.IsRoguelikeMode
+                ? GunsmithWeaponId.Bat
+                : GunsmithProgression.StartingWeapon;
             int initialSlot = startingSlotIndex;
             AmmoPool ammoPool = FindAnyObjectByType<AmmoPool>();
 
@@ -319,7 +324,7 @@ namespace FPS.Systems
                 _currentViewModel.transform.localPosition = Vector3.zero;
                 _currentViewModel.transform.localRotation = Quaternion.identity;
 
-                // Stosujemy zamontowane u Rusznikarza dodatki 3D na widoku FPP
+                // Stosujemy dodatki 3D na widoku FPP (w Roguelike: z wylosowanej instancji broni, w klasycznym: z Rusznikarza)
                 WeaponAttachmentVisuals attVis = _currentViewModel.GetComponent<WeaponAttachmentVisuals>();
                 if (attVis == null) attVis = _currentViewModel.AddComponent<WeaponAttachmentVisuals>();
                 if (data.ammoType == AmmoType.Shotgun)
@@ -342,7 +347,16 @@ namespace FPS.Systems
                             ? GunsmithWeaponId.Pistol
                             : (spawnKatana ? GunsmithWeaponId.Katana : GunsmithWeaponId.Bat));
                 }
-                attVis.ApplyFromProgression();
+
+                if (RoguelikeArenaManager.IsRoguelikeMode)
+                {
+                    RoguelikeWeaponInstance rInst = RoguelikeArenaManager.Instance.GetEquippedInstance(_activeSlotIndex);
+                    attVis.ApplyActiveAttachmentIds(rInst != null ? rInst.rolledAttachmentIds : null);
+                }
+                else
+                {
+                    attVis.ApplyFromProgression();
+                }
 
                 // Podpinamy widoczną dłoń i przedramię FPP zsynchronizowane z ruchem broni/pałki
                 if (fppArmPrefab != null)

@@ -272,6 +272,9 @@ public class WeaponController : MonoBehaviour
     private bool _gunsmithIsSuppressed;
     private GunsmithWeaponId _activeGunsmithWeaponId = GunsmithWeaponId.Pistol;
     private float _gunsmithDamageDelta;
+    private float _runDamageMultiplier = 1f;
+    private float _lastAppliedWeaponDamage = -1f;
+    private RoguelikeWeaponInstance _activeRoguelikeInstance;
     private float _gunsmithFireRateMult = 1f;
     private float _gunsmithRecoilMult = 1f;
     private float _gunsmithSpreadMult = 1f;
@@ -1507,8 +1510,10 @@ public class WeaponController : MonoBehaviour
 
         CaptureGunsmithBaseFirearmStats();
 
-        // Cofamy poprzedni delta z Rusznikarza, aby wielokrotne przełączanie broni nie kumulowało bonusów
-        damage -= _gunsmithDamageDelta;
+        // Zachowujemy mnożnik obrażeń z kart Level-Up (DamagePercent), jeśli gracz zdobył ulepszenia w trakcie rundy
+        if (_lastAppliedWeaponDamage > 0.01f && Mathf.Abs(damage - _lastAppliedWeaponDamage) > 0.005f)
+            _runDamageMultiplier *= (damage / _lastAppliedWeaponDamage);
+
         if (_gunsmithFireRateMult > 0.01f)
             fireRate /= _gunsmithFireRateMult;
 
@@ -1531,53 +1536,70 @@ public class WeaponController : MonoBehaviour
         }
 
         _activeGunsmithWeaponId = gId;
-        GunsmithWeaponComputedStats gStats = GunsmithProgression.ComputeWeaponStats(gId);
         bool isShotgunWeapon = weaponData.ammoType == AmmoType.Shotgun;
-        bool isSawedOff = gId == GunsmithWeaponId.SawedOff;
+        bool isRifleWeapon = weaponData.ammoType == AmmoType.Rifle;
         bool isRevolver = gId == GunsmithWeaponId.Revolver;
-        float baseWeaponDmg = isShotgunWeapon ? (isSawedOff ? 21f : 16f) : (isRevolver ? 54f : (gId == GunsmithWeaponId.Rifle ? 30f : 25f));
-        float baseWeaponRoF = isShotgunWeapon ? (isSawedOff ? 1.35f : 1.15f) : (isRevolver ? 1.95f : (gId == GunsmithWeaponId.Rifle ? 8.6f : 3.3f));
-        int baseWeaponMag = isShotgunWeapon ? (isSawedOff ? 5 : 8) : (isRevolver ? 6 : (gId == GunsmithWeaponId.Rifle ? 24 : 7));
-        float baseWeaponReload = isShotgunWeapon ? 0.80f : (isRevolver ? 2.40f : (gId == GunsmithWeaponId.Rifle ? 3.00f : 2.50f));
+
+        // Tryb Roguelike Arena: sprawdzamy czy w aktywnym slocie jest wylosowana instancja broni z afiksami
+        int activeIdx = hotbarController != null ? hotbarController.ActiveSlotIndex : -1;
+        _activeRoguelikeInstance = RoguelikeArenaManager.IsRoguelikeMode && activeIdx >= 0
+            ? RoguelikeArenaManager.Instance.GetEquippedInstance(activeIdx)
+            : null;
+
+        // Jedno źródło prawdy (GunsmithProgression.ComputeWeaponStats): 100% zgodności obrażeń i statystyk z UI Rusznikarza!
+        GunsmithWeaponComputedStats baseRef = GunsmithProgression.GetBaseStats(gId);
+        GunsmithWeaponComputedStats finalStats = GunsmithProgression.ComputeWeaponStats(
+            gId,
+            previewOverrideId: null,
+            includeSkillTree: true,
+            ignoreGunsmithAttachments: RoguelikeArenaManager.IsRoguelikeMode);
+
+        float computedDamage = finalStats.damage;
+        float computedRoF = finalStats.attackSpeedOrFireRate;
+        int computedMag = finalStats.magazineCapacity;
+        float computedReload = finalStats.reloadTime;
+        float computedRecoilMult = finalStats.recoilMultiplier;
+        float computedSpreadMult = finalStats.spreadMultiplier;
+        bool computedSuppressed = finalStats.isSuppressed;
+
+        if (_activeRoguelikeInstance != null && _activeRoguelikeInstance.weaponId == gId)
+        {
+            computedDamage = _activeRoguelikeInstance.damage;
+            computedRoF = _activeRoguelikeInstance.fireRate;
+            computedMag = _activeRoguelikeInstance.magazineCapacity;
+            computedReload = _activeRoguelikeInstance.reloadTime;
+            computedRecoilMult = _activeRoguelikeInstance.recoilMultiplier;
+            computedSpreadMult = _activeRoguelikeInstance.spreadMultiplier;
+            computedSuppressed = _activeRoguelikeInstance.isSuppressed;
+        }
 
         isShotgunShellReload = isShotgunWeapon;
-        baseShotgunPellets = isShotgunWeapon ? (isSawedOff ? 7 : 6) : 1;
+        baseShotgunPellets = Mathf.Max(1, baseRef.pelletCount);
 
-        bool isRifleWeapon = weaponData.ammoType == AmmoType.Rifle;
-        float skillDmgMult = isRifleWeapon ? PlayerProgression.GetRifleDamageSkillMultiplier() : PlayerProgression.GetPistolDamageSkillMultiplier();
-        float skillRecoilMult = isRifleWeapon ? PlayerProgression.GetRifleRecoilSkillMultiplier() : PlayerProgression.GetPistolRecoilSkillMultiplier();
-        float skillSpreadMult = isRifleWeapon ? PlayerProgression.GetRifleSpreadSkillMultiplier() : PlayerProgression.GetPistolSpreadSkillMultiplier();
-        float skillReloadMult = isRifleWeapon ? PlayerProgression.GetRifleReloadSkillMultiplier() : PlayerProgression.GetPistolReloadSkillMultiplier();
-        int skillMagBonus = isRifleWeapon ? PlayerProgression.GetRifleMagSkillBonus() : PlayerProgression.GetPistolMagSkillBonus();
+        _gunsmithDamageDelta = computedDamage - baseRef.damage;
+        _gunsmithFireRateMult = Mathf.Max(0.5f, computedRoF / Mathf.Max(0.1f, baseRef.attackSpeedOrFireRate));
+        _gunsmithRecoilMult = Mathf.Clamp(computedRecoilMult, 0.20f, 1.5f);
+        _gunsmithSpreadMult = Mathf.Clamp(computedSpreadMult, 0.20f, 1.5f);
+        _gunsmithIsSuppressed = computedSuppressed;
 
-        CustomizationComputedBonuses customBonuses = CharacterCustomizationProgression.ComputeActiveBonuses();
-        _gunsmithDamageDelta = (gStats.damage * skillDmgMult) - baseWeaponDmg;
-        _gunsmithFireRateMult = Mathf.Max(0.5f, gStats.attackSpeedOrFireRate / baseWeaponRoF);
-        _gunsmithRecoilMult = Mathf.Clamp(gStats.recoilMultiplier * skillRecoilMult * customBonuses.recoilMultiplier, 0.20f, 1.5f);
-        _gunsmithSpreadMult = Mathf.Clamp(gStats.spreadMultiplier * skillSpreadMult * customBonuses.spreadMultiplier, 0.20f, 1.5f);
-        _gunsmithIsSuppressed = gStats.isSuppressed;
+        damage = computedDamage * _runDamageMultiplier;
+        _lastAppliedWeaponDamage = damage;
 
-        damage += _gunsmithDamageDelta;
         float runRoFBonusFactor = _baseFirearmFireRate > 0.01f ? (fireRate / _baseFirearmFireRate) : 1f;
-        _baseFirearmFireRate = baseWeaponRoF;
-        fireRate = baseWeaponRoF * runRoFBonusFactor * _gunsmithFireRateMult;
+        _baseFirearmFireRate = baseRef.attackSpeedOrFireRate;
+        fireRate = baseRef.attackSpeedOrFireRate * runRoFBonusFactor * _gunsmithFireRateMult;
 
-        // Osobna baza odrzutu modelu dla Pistoletu i Karabinu skalowana przez Rusznikarza i Drzewko Umiejętności
         float weaponBaseRecoilDist = isRifleWeapon ? 0.056f : 0.072f;
         float weaponBaseRecoilPitch = isRifleWeapon ? 5.4f : 7.8f;
         recoilDistance = weaponBaseRecoilDist * _gunsmithRecoilMult;
         recoilPitchAngle = weaponBaseRecoilPitch * _gunsmithRecoilMult;
-        spreadAngle = gStats.baseSpreadDegrees * _gunsmithSpreadMult;
-
-        int gunsmithMagBonus = (gStats.magazineCapacity - baseWeaponMag) + skillMagBonus;
-        float gunsmithReloadScale = (gStats.reloadTime / baseWeaponReload) * skillReloadMult;
+        spreadAngle = baseRef.baseSpreadDegrees * _gunsmithSpreadMult;
 
         currentAmmoType = weaponData.ammoType;
-        // Dla Rewolweru zachowujemy klasyczny 6-strzałowy bębenek (bez nieoczekiwanego powiększania przez pasywkę Pistoletu)
-        magazineCapacity = isRevolver
+        magazineCapacity = isRevolver && _activeRoguelikeInstance == null
             ? Mathf.Max(1, weaponData.magazineCapacity)
-            : Mathf.Max(1, weaponData.magazineCapacity + _bonusMagazineCapacity + gunsmithMagBonus);
-        reloadDuration = Mathf.Max(0.25f, weaponData.reloadTime * _reloadTimeMultiplier * gunsmithReloadScale * customBonuses.reloadTimeMultiplier);
+            : Mathf.Max(1, computedMag + _bonusMagazineCapacity);
+        reloadDuration = Mathf.Max(0.22f, computedReload * _reloadTimeMultiplier);
 
         if (refillMag)
             CurrentAmmoInMag = magazineCapacity;
@@ -1602,23 +1624,37 @@ public class WeaponController : MonoBehaviour
 
     private void ApplyGunsmithBatBonusesOnce()
     {
+        if (RoguelikeArenaManager.IsRoguelikeMode)
+        {
+            int meleeIdx = (int)HotbarSlotType.MeleeWeapon;
+            _activeRoguelikeInstance = RoguelikeArenaManager.Instance.GetEquippedInstance(meleeIdx);
+            if (_activeRoguelikeInstance != null && _activeRoguelikeInstance.IsMelee)
+            {
+                meleeDamage = _activeRoguelikeInstance.damage;
+                meleeSwingCooldown = Mathf.Max(0.20f, 1f / Mathf.Max(0.5f, _activeRoguelikeInstance.fireRate));
+                meleeKnockback = 0.45f * _activeRoguelikeInstance.knockbackMultiplier;
+                return;
+            }
+        }
+
         if (_gunsmithMeleeApplied)
             return;
 
         _gunsmithMeleeApplied = true;
         GunsmithWeaponId meleeId = IsUsingKatana ? GunsmithWeaponId.Katana : GunsmithWeaponId.Bat;
-        GunsmithWeaponComputedStats meleeStats = GunsmithProgression.ComputeWeaponStats(meleeId);
-        CustomizationComputedBonuses customMelee = CharacterCustomizationProgression.ComputeActiveBonuses();
-        float baseDmgRef = 32f;
-        float dmgBonus = (meleeStats.damage - baseDmgRef) + PlayerProgression.GetMeleeDamageSkillBonus() + customMelee.meleeDamageBonus;
-        float speedMult = Mathf.Max(0.5f, (meleeStats.attackSpeedOrFireRate / 1.82f) * PlayerProgression.GetMeleeSpeedSkillMultiplier() * customMelee.meleeSpeedMultiplier);
+        GunsmithWeaponComputedStats meleeStats = GunsmithProgression.ComputeWeaponStats(
+            meleeId,
+            previewOverrideId: null,
+            includeSkillTree: true,
+            ignoreGunsmithAttachments: RoguelikeArenaManager.IsRoguelikeMode);
 
-        meleeDamage += dmgBonus;
+        // Jedno źródło prawdy: obrażenia i szybkość broni białej 100% zgodne z UI Rusznikarza
+        meleeDamage = meleeStats.damage;
         if (IsUsingKatana)
             meleeRange += 0.35f;
-        meleeSwingCooldown = Mathf.Max(0.20f, meleeSwingCooldown / speedMult);
-        meleeKnockback *= meleeStats.knockbackMultiplier;
-        meleeStunChance = Mathf.Clamp01(meleeStunChance + meleeStats.meleeStunBonus);
+        meleeSwingCooldown = Mathf.Max(0.20f, 1f / Mathf.Max(0.5f, meleeStats.attackSpeedOrFireRate));
+        meleeKnockback = 0.45f * meleeStats.knockbackMultiplier;
+        meleeStunChance = Mathf.Clamp01(meleeStats.meleeStunBonus);
     }
 
     private void PerformMeleeSwing()
@@ -2028,8 +2064,11 @@ public class WeaponController : MonoBehaviour
         return GetActiveFalloffProfile().Evaluate(distance);
     }
 
-    private void FireSingleRay(Vector3 rayOrigin, Vector3 direction, Vector3 tracerStart, float pelletDamageMultiplier = 1f)
+    private void FireSingleRay(Vector3 rayOrigin, Vector3 direction, Vector3 tracerStart, float pelletDamageMultiplier = 1f, int remainingRicochets = -1)
     {
+        if (remainingRicochets < 0)
+            remainingRicochets = _activeRoguelikeInstance != null ? _activeRoguelikeInstance.ricochetBounces : 0;
+
         Ray ray = new Ray(rayOrigin, direction);
         Vector3 tracerEnd = rayOrigin + direction * range;
 
@@ -2082,9 +2121,16 @@ public class WeaponController : MonoBehaviour
                     float effectiveHeadshotMult = headshotActive ? FPS.Systems.PlayerProgression.GetHeadshotMultiplier() : 1.0f;
                     float falloffMult = EvaluateDamageFalloff(hit.distance);
                     float baseShotDamage = damage * pelletDamageMultiplier * falloffMult;
-                    float finalDamage = baseShotDamage * effectiveHeadshotMult;
-                    bool killed = zombie.TakeDamage(finalDamage, hit.point, direction, headshotActive, isMelee: false);
-                    HitmarkerUI.ShowHit(headshotActive, killed);
+
+                    // Afiks Roguelike: Szansa na trafienie krytyczne i mnożnik Crit Damage
+                    bool isRoguelikeCrit = _activeRoguelikeInstance != null
+                        && _activeRoguelikeInstance.critChance > 0f
+                        && UnityEngine.Random.value <= _activeRoguelikeInstance.critChance;
+                    float critMult = isRoguelikeCrit ? Mathf.Max(1.25f, _activeRoguelikeInstance.critDamageMultiplier) : 1f;
+
+                    float finalDamage = baseShotDamage * effectiveHeadshotMult * critMult;
+                    bool killed = zombie.TakeDamage(finalDamage, hit.point, direction, headshotActive || isRoguelikeCrit, isMelee: false);
+                    HitmarkerUI.ShowHit(headshotActive || isRoguelikeCrit, killed);
 
                     if (helmetBlocked)
                     {
@@ -2093,6 +2139,15 @@ public class WeaponController : MonoBehaviour
                             $"HEŁM ({Mathf.RoundToInt(finalDamage)})",
                             new Color(0.55f, 0.85f, 1.0f, 1f),
                             1.05f
+                        );
+                    }
+                    else if (isRoguelikeCrit)
+                    {
+                        DamageNumberPopup.SpawnLabel(
+                            hit.point + Vector3.up * 0.34f,
+                            $"CRIT {Mathf.RoundToInt(finalDamage)}!",
+                            new Color(1f, 0.82f, 0.16f, 1f),
+                            1.42f
                         );
                     }
                     else if (headshotActive)
@@ -2109,7 +2164,13 @@ public class WeaponController : MonoBehaviour
                         DamageNumberPopup.Spawn(hit.point + Vector3.up * 0.25f, finalDamage, shotDamageNumberColor);
                     }
 
-                    // Efekty statusowe pistoletu (Podpalenie / Zamrożenie)
+                    // Afiks Roguelike: Wybuchowe pociski AoE przy trafieniu
+                    if (_activeRoguelikeInstance != null && _activeRoguelikeInstance.explosiveRadius > 0.1f)
+                    {
+                        TriggerExplosiveAoe(hit.point, finalDamage * _activeRoguelikeInstance.explosiveDamageRatio, _activeRoguelikeInstance.explosiveRadius, zombie);
+                    }
+
+                    // Efekty statusowe (Podpalenie / Zamrożenie — łączy karty Level-Up oraz afiks Roguelike)
                     if (!killed)
                     {
                         if (burnChance > 0f && UnityEngine.Random.value <= burnChance)
@@ -2117,7 +2178,8 @@ public class WeaponController : MonoBehaviour
                             zombie.ApplyBurn(burnDamagePerTick, burnDuration);
                         }
 
-                        if (freezeChance > 0f && UnityEngine.Random.value <= freezeChance)
+                        float totalFreezeChance = Mathf.Clamp01(freezeChance + (_activeRoguelikeInstance != null ? _activeRoguelikeInstance.freezeChance : 0f));
+                        if (totalFreezeChance > 0f && UnityEngine.Random.value <= totalFreezeChance)
                         {
                             zombie.ApplyFreeze(freezeSlowFactor, freezeDuration);
                             DamageNumberPopup.SpawnLabel(
@@ -2138,6 +2200,8 @@ public class WeaponController : MonoBehaviour
                     if (killed)
                     {
                         ApplyVampirismHeal(hit.point);
+                        if (_activeRoguelikeInstance != null && _activeRoguelikeInstance.lifestealOnKill > 0f && playerStats != null)
+                            playerStats.Heal(_activeRoguelikeInstance.lifestealOnKill);
                     }
 
                     enemiesHit++;
@@ -2150,12 +2214,78 @@ public class WeaponController : MonoBehaviour
                 {
                     tracerEnd = hit.point;
                     SpawnPooledImpact(hit.point, hit.normal);
+
+                    // Afiks Roguelike: Wybuchowe pociski AoE również przy uderzeniu w ścianę/podłogę
+                    if (_activeRoguelikeInstance != null && _activeRoguelikeInstance.explosiveRadius > 0.1f)
+                    {
+                        TriggerExplosiveAoe(hit.point, damage * pelletDamageMultiplier * _activeRoguelikeInstance.explosiveDamageRatio, _activeRoguelikeInstance.explosiveRadius, null);
+                    }
+
+                    // Afiks Roguelike: Rykoszet od ścian/przeszkód w kierunku pobliskiego wroga lub pod kątem odbicia
+                    if (remainingRicochets > 0)
+                    {
+                        Vector3 bounceOrigin = hit.point + hit.normal * 0.06f;
+                        Vector3 bounceDir = ComputeRicochetDirection(bounceOrigin, Vector3.Reflect(direction, hit.normal).normalized);
+                        FireSingleRay(bounceOrigin, bounceDir, bounceOrigin, pelletDamageMultiplier * 0.85f, remainingRicochets - 1);
+                    }
                     break;
                 }
             }
         }
 
         StartCoroutine(SpawnTracerRoutine(tracerStart, tracerEnd));
+    }
+
+    private Vector3 ComputeRicochetDirection(Vector3 origin, Vector3 idealReflectedDir)
+    {
+        Collider[] nearby = Physics.OverlapSphere(origin, 18f, hitLayers, QueryTriggerInteraction.Ignore);
+        ZombieEnemy best = null;
+        float bestScore = -1f;
+        for (int i = 0; i < nearby.Length; i++)
+        {
+            ZombieEnemy z = nearby[i].GetComponentInParent<ZombieEnemy>();
+            if (z == null || z.IsDead) continue;
+            Vector3 toZ = (z.transform.position + Vector3.up * 1.1f) - origin;
+            float dist = toZ.magnitude;
+            if (dist < 0.6f) continue;
+            float dot = Vector3.Dot(idealReflectedDir, toZ / dist);
+            if (dot < 0.25f) continue; // tylko przed kierunkiem odbicia
+            float score = dot / (1f + dist * 0.12f);
+            if (score > bestScore)
+            {
+                bestScore = score;
+                best = z;
+            }
+        }
+        return best != null ? ((best.transform.position + Vector3.up * 1.1f) - origin).normalized : idealReflectedDir;
+    }
+
+    private void TriggerExplosiveAoe(Vector3 center, float aoeDamage, float radius, ZombieEnemy directTarget)
+    {
+        Collider[] cols = Physics.OverlapSphere(center, radius, hitLayers, QueryTriggerInteraction.Ignore);
+        HashSet<ZombieEnemy> hitSet = new HashSet<ZombieEnemy>();
+        if (directTarget != null) hitSet.Add(directTarget);
+
+        for (int i = 0; i < cols.Length; i++)
+        {
+            ZombieEnemy z = cols[i].GetComponentInParent<ZombieEnemy>();
+            if (z == null || z.IsDead || !hitSet.Add(z)) continue;
+            Vector3 pushDir = (z.transform.position - center).normalized;
+            bool killed = z.TakeDamage(aoeDamage, z.transform.position + Vector3.up, pushDir, false, isMelee: false);
+            DamageNumberPopup.Spawn(z.transform.position + Vector3.up * 1.4f, aoeDamage, new Color(1f, 0.45f, 0.12f, 1f));
+            if (killed && _activeRoguelikeInstance != null && _activeRoguelikeInstance.lifestealOnKill > 0f && playerStats != null)
+                playerStats.Heal(_activeRoguelikeInstance.lifestealOnKill);
+        }
+
+        // Lekki, krótkotrwały rozbłysk eksplozji URP (bez zaśmiecania hierarchii)
+        GameObject fx = new GameObject("ExplosiveRound_VFX");
+        fx.transform.position = center;
+        Light l = fx.AddComponent<Light>();
+        l.type = LightType.Point;
+        l.color = new Color(1f, 0.46f, 0.10f, 1f);
+        l.intensity = 6.5f;
+        l.range = radius * 1.9f;
+        Destroy(fx, 0.14f);
     }
 
     private Vector3 GetMuzzleWorldPosition(Transform camTransform)

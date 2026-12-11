@@ -674,9 +674,10 @@ namespace FPS.Systems.UI
             else
             {
                 bool isShotgun = _selectedWeapon == GunsmithWeaponId.NovaShotgun || _selectedWeapon == GunsmithWeaponId.SawedOff;
-                string dmgLabel = isShotgun ? "Obrażenia / śrut" : "Obrażenia";
                 string relSuffix = isShotgun ? " s/nab." : " s";
-                string dmgLine = FormatStatLine(dmgLabel, current.damage, preview.damage, "0", higherIsBetter: true);
+                string dmgLine = isShotgun
+                    ? FormatStatLine($"Obrażenia ({current.pelletCount}×{current.damage:0})", current.TotalCloseRangeDamage, preview.TotalCloseRangeDamage, "0", higherIsBetter: true, suffix: " DMG")
+                    : FormatStatLine("Obrażenia", current.damage, preview.damage, "0", higherIsBetter: true, suffix: " DMG");
                 string rofLine = FormatStatLine("Szybkostrzelność", current.attackSpeedOrFireRate, preview.attackSpeedOrFireRate, "0.0", higherIsBetter: true, suffix: " /s");
                 string magLine = FormatStatLine("Magazynek", current.magazineCapacity, preview.magazineCapacity, "0", higherIsBetter: true, suffix: " nab.");
                 string relLine = FormatStatLine("Przeładowanie", current.reloadTime, preview.reloadTime, "0.00", higherIsBetter: false, suffix: relSuffix);

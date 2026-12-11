@@ -18,6 +18,7 @@ namespace FPS.Systems
         public CrateLootKind lootKind;
         public int weaponSlotIndex = -1;
         public GunsmithWeaponId gunsmithWeaponId = GunsmithWeaponId.Pistol;
+        public RoguelikeWeaponInstance roguelikeWeapon;
         public string displayName = "Przedmiot";
         public AmmoType ammoType = AmmoType.Pistol;
         public int amount = 1;
@@ -44,12 +45,14 @@ namespace FPS.Systems
             Vector3 initialVelocity,
             float targetGroundY,
             float pickupGraceDelay = 0.55f,
-            GunsmithWeaponId weaponId = GunsmithWeaponId.Pistol)
+            GunsmithWeaponId weaponId = GunsmithWeaponId.Pistol,
+            RoguelikeWeaponInstance roguelikeInst = null)
         {
             lootKind = kind;
             displayName = label;
             weaponSlotIndex = slotIdx;
             gunsmithWeaponId = weaponId;
+            roguelikeWeapon = roguelikeInst;
             ammoType = aType;
             amount = Mathf.Max(1, qty);
             _velocity = initialVelocity;
@@ -69,11 +72,13 @@ namespace FPS.Systems
 
         private void CreateSubtleLootBeacon(CrateLootKind kind)
         {
-            Color beaconColor = kind == CrateLootKind.FirearmWeapon
-                ? new Color(1.00f, 0.80f, 0.24f, 1f)
-                : (kind == CrateLootKind.Medkit
-                    ? new Color(0.24f, 0.94f, 0.48f, 1f)
-                    : new Color(1.00f, 0.64f, 0.20f, 1f));
+            Color beaconColor = roguelikeWeapon != null
+                ? RoguelikeWeaponInstance.GetRarityColor(roguelikeWeapon.rarity)
+                : (kind == CrateLootKind.FirearmWeapon
+                    ? new Color(1.00f, 0.80f, 0.24f, 1f)
+                    : (kind == CrateLootKind.Medkit
+                        ? new Color(0.24f, 0.94f, 0.48f, 1f)
+                        : new Color(1.00f, 0.64f, 0.20f, 1f)));
 
             // Subtelne światło punktowe — czytelność dropu podczas pomarańczowego zachodu i nocy
             GameObject lightObj = new GameObject("LootGlowLight");

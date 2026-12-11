@@ -43,6 +43,8 @@ public class WaveManager : MonoBehaviour
     [Header("Przerwa przed 5. falą i Skrzynka z bronią")]
     [Tooltip("Przed tą falą uruchamia się wydłużona przerwa (15s) i pojawia się skrzynka na środku areny.")]
     public int crateWaveNumber = 5;
+    [Tooltip("Jeśli true (np. Duża Arena Roguelike), skrzynka pojawia się na środku od crateWaveNumber (np. 2. fali) w KAŻDEJ kolejnej przerwie między falami.")]
+    public bool spawnCrateEveryWaveFromMin = false;
     public float crateWaveBreakDuration = 15f;
     public GameObject weaponCratePrefab;
     public Vector3 crateSpawnPosition = new Vector3(0f, 0.5f, 0f);
@@ -106,8 +108,10 @@ public class WaveManager : MonoBehaviour
         {
             int nextRound = CurrentRound + 1;
 
-            bool isCrateBreak = (nextRound == crateWaveNumber);
-            float timer = isCrateBreak ? crateWaveBreakDuration : timeBetweenWaves;
+            bool isCrateBreak = spawnCrateEveryWaveFromMin
+                ? (nextRound >= crateWaveNumber)
+                : (nextRound == crateWaveNumber);
+            float timer = (nextRound == crateWaveNumber) ? crateWaveBreakDuration : timeBetweenWaves;
 
             if (isCrateBreak && weaponCratePrefab != null)
             {

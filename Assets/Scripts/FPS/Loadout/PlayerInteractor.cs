@@ -190,10 +190,23 @@ namespace FPS.Systems
             if (kb == null)
                 return;
 
-            // Klawisz E: otwieranie skrzynki z bronią (surowce i amunicja zbierają się automatycznie przy przejściu)
-            if (kb.eKey.wasPressedThisFrame && _focusedCrate != null)
+            // Klawisz E: otwieranie skrzynki lub podnoszenie/zamiana broni Roguelike (z podglądem statystyk)
+            if (kb.eKey.wasPressedThisFrame)
             {
-                TryOpenFocusedCrate();
+                if (_focusedCrate != null)
+                {
+                    TryOpenFocusedCrate();
+                }
+                else if (_focusedCrateLoot != null && _focusedCrateLoot.roguelikeWeapon != null && _focusedCrateLoot.CanBePickedUp)
+                {
+                    if (CollectCrateLoot(_focusedCrateLoot))
+                    {
+                        Destroy(_focusedCrateLoot.gameObject);
+                        _focusedCrateLoot = null;
+                        FPS.Systems.UI.RoguelikeLootTooltipUI.HideTooltip();
+                        PlayPickupSound();
+                    }
+                }
             }
 
             if (kb.fKey.wasPressedThisFrame)
@@ -621,6 +634,10 @@ namespace FPS.Systems
                 CrateLootPickup crateLoot = col.GetComponentInParent<CrateLootPickup>();
                 if (crateLoot != null && crateLoot.CanBePickedUp)
                 {
+                    // Bronie Roguelike z kartą statystyk wymagają świadomego podniesienia klawiszem [E] po obejrzeniu tooltipa
+                    if (crateLoot.roguelikeWeapon != null)
+                        continue;
+
                     if (PullOrCollect(crateLoot.transform, center))
                     {
                         if (CollectCrateLoot(crateLoot))
@@ -680,18 +697,25 @@ namespace FPS.Systems
                 case CrateLootKind.FirearmWeapon:
                     if (hotbarController != null)
                     {
+                        // Jeśli to wylosowana broń Roguelike, zapisujemy jej instancję (rzadkość, dodatki, afiksy) dla danego slotu przed wyposażeniem!
+                        if (loot.roguelikeWeapon != null && RoguelikeArenaManager.IsRoguelikeMode)
+                        {
+                            int targetSlot = loot.weaponSlotIndex >= 0 ? loot.weaponSlotIndex : (int)HotbarSlotType.PrimaryWeapon;
+                            RoguelikeArenaManager.Instance.SetEquippedInstance(targetSlot, loot.roguelikeWeapon);
+                        }
+
                         if (loot.gunsmithWeaponId == GunsmithWeaponId.NovaShotgun
                             || loot.gunsmithWeaponId == GunsmithWeaponId.SawedOff
                             || loot.gunsmithWeaponId == GunsmithWeaponId.Revolver)
                         {
                             hotbarController.EquipShotgunWeapon(loot.gunsmithWeaponId, switchImmediately: true);
-                            ShowTransientPrompt($"ZDOBYTO BROŃ: {loot.displayName}! (Odblokowano ulepszenia broni palnej)", 3.2f);
+                            ShowTransientPrompt($"ZDOBYTO BROŃ: {loot.displayName}!", 3.2f);
                             return true;
                         }
                         if (loot.weaponSlotIndex >= 0)
                         {
                             hotbarController.UnlockSlot(loot.weaponSlotIndex, equipImmediately: true);
-                            ShowTransientPrompt($"ZDOBYTO BROŃ: {loot.displayName}! (Odblokowano ulepszenia broni palnej)", 3.2f);
+                            ShowTransientPrompt($"ZDOBYTO BROŃ: {loot.displayName}!", 3.2f);
                             return true;
                         }
                     }
@@ -842,7 +866,28 @@ namespace FPS.Systems
                 }
             }
 
+            // Gdy nie celujemy bezpośrednio promieniem, ale stoimy tuż obok broni Roguelike (<= 2.8m), też pokazujemy tooltip!
+            if (aimedLoot == null && bestCrate == null && RoguelikeArenaManager.IsRoguelikeMode)
+            {
+                Collider[] nearLootCols = Physics.OverlapSphere(body.position, 2.8f, ~0, QueryTriggerInteraction.Collide);
+                float bestDist = float.MaxValue;
+                for (int i = 0; i < nearLootCols.Length; i++)
+                {
+                    CrateLootPickup lp = nearLootCols[i].GetComponentInParent<CrateLootPickup>();
+                    if (lp != null && lp.CanBePickedUp && lp.roguelikeWeapon != null)
+                    {
+                        float d = Vector3.Distance(body.position, lp.transform.position);
+                        if (d < bestDist) { bestDist = d; aimedLoot = lp; }
+                    }
+                }
+            }
+
             _focusedCrateLoot = aimedLoot;
+            if (_focusedCrateLoot != null && _focusedCrateLoot.roguelikeWeapon != null)
+                FPS.Systems.UI.RoguelikeLootTooltipUI.ShowForLoot(_focusedCrateLoot.roguelikeWeapon);
+            else
+                FPS.Systems.UI.RoguelikeLootTooltipUI.HideTooltip();
+
             SetFocusedTarget(null, null, bestCrate);
         }
 
@@ -860,8 +905,13 @@ namespace FPS.Systems
                 EmitPrompt(_focusedCrate.GetPromptText());
             else if (_focusedCrateLoot != null)
             {
-                string qty = _focusedCrateLoot.lootKind == CrateLootKind.Ammo ? $" x{_focusedCrateLoot.amount}" : string.Empty;
-                EmitPrompt($"{_focusedCrateLoot.displayName}{qty} — Podejdź, aby podnieść");
+                if (_focusedCrateLoot.roguelikeWeapon != null)
+                    EmitPrompt($"[E] Podnieś / Zamień: {_focusedCrateLoot.displayName}");
+                else
+                {
+                    string qty = _focusedCrateLoot.lootKind == CrateLootKind.Ammo ? $" x{_focusedCrateLoot.amount}" : string.Empty;
+                    EmitPrompt($"{_focusedCrateLoot.displayName}{qty} — Podejdź, aby podnieść");
+                }
             }
             else if (_focusedAmmoPickup != null)
                 EmitPrompt(_focusedAmmoPickup.GetPromptText(ammoPool));
